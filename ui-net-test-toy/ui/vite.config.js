@@ -124,5 +124,11 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
+    // Unit tests (npm test): Vitest in jsdom, with Testing Library's DOM matchers. e2e/ is Playwright's.
+    test: {
+      environment: "jsdom",
+      setupFiles: ["./src/tests/setup.ts"],
+      include: ["src/**/*.test.{ts,tsx}"],
+    },
   };
 });
