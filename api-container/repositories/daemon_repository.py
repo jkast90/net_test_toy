@@ -160,6 +160,8 @@ class DaemonRepository:
 
     def delete(self, name: str) -> None:
         cursor = self.conn.cursor()
+        # bgp_peers has no foreign key, so its rows would stay and be inherited by the next daemon of this name
+        cursor.execute("DELETE FROM bgp_peers WHERE local_daemon = ?", (name,))
         cursor.execute("DELETE FROM daemons WHERE name = ?", (name,))
         self.conn.commit()
         logger.info(f"Daemon '{name}' deleted")

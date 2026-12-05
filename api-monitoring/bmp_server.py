@@ -39,6 +39,29 @@ bmp_routes: defaultdict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
 )  # peer_key -> {advertised: [{prefix, timestamp}], received: []}
 bmp_stats: defaultdict[str, dict[str, Any]] = defaultdict(dict)  # peer_key -> stats
 flowspec_timestamps: dict[str, str] = {}  # flowspec_key -> timestamp
+peer_sources: dict[str, set[str]] = {}  # peer_key -> the BMP connections that reported it
+
+
+def note_peer(peer_key: str, peer_info: dict[str, Any], client_addr: str) -> None:
+    """Record a peer a connection reported, so it can be dropped when that session ends."""
+    bmp_peers.setdefault(peer_key, peer_info)
+    peer_sources.setdefault(peer_key, set()).add(client_addr)
+
+
+def forget_peer(peer_key: str) -> None:
+    """A peer whose session is gone is not listed, and its routes and statistics go with it."""
+    for store in (bmp_peers, bmp_routes, bmp_stats, peer_sources):
+        store.pop(peer_key, None)
+
+
+def forget_connection(client_addr: str) -> None:
+    """The BMP connection closed (or sent Termination): drop the peers only it reported. The monitored daemon is
+    gone or restarting, and a restart reports its current peers again with Peer Up."""
+    for peer_key in [k for k, sources in peer_sources.items() if client_addr in sources]:
+        peer_sources[peer_key].discard(client_addr)
+        if not peer_sources[peer_key]:
+            logger.info(f"[BMP] Dropping peer {peer_key}: its BMP session {client_addr} ended")
+            forget_peer(peer_key)
 
 
 @asynccontextmanager
@@ -630,6 +653,7 @@ async def handle_bmp_message(data: bytes, client_addr: str) -> None:
             if peer_info:
                 peer_key = f"{peer_info['address']}_{peer_info['as']}"
                 bmp_peers[peer_key] = peer_info
+                note_peer(peer_key, peer_info, client_addr)
                 logger.info(f"[BMP] Peer UP: {peer_info['address']} AS{peer_info['as']}")
 
         elif msg_type == BMP_MSG_TYPE_PEER_DOWN:
@@ -637,17 +661,15 @@ async def handle_bmp_message(data: bytes, client_addr: str) -> None:
             if peer_info:
                 peer_key = f"{peer_info['address']}_{peer_info['as']}"
                 logger.info(f"[BMP] Peer DOWN: {peer_info['address']} AS{peer_info['as']}")
-                # Keep peer in list but mark as down
-                if peer_key in bmp_peers:
-                    bmp_peers[peer_key]["state"] = "down"
+                # /peers lists the sessions that are current: a peer that went down is dropped, not kept as "down"
+                forget_peer(peer_key)
 
         elif msg_type == BMP_MSG_TYPE_ROUTE_MONITORING:
             peer_info, offset = parse_bmp_per_peer_header(payload)
             if peer_info:
                 peer_key = f"{peer_info['address']}_{peer_info['as']}"
                 # Ensure peer exists
-                if peer_key not in bmp_peers:
-                    bmp_peers[peer_key] = peer_info
+                note_peer(peer_key, peer_info, client_addr)
 
                 # Parse BGP UPDATE message that follows per-peer header
                 bgp_message = payload[offset:]
@@ -665,6 +687,7 @@ async def handle_bmp_message(data: bytes, client_addr: str) -> None:
 
         elif msg_type == BMP_MSG_TYPE_TERMINATION:
             logger.info(f"[BMP] Termination message from {client_addr}")
+            forget_connection(client_addr)
 
         else:
             logger.warning(f"[BMP] Unknown message type {msg_type} from {client_addr}")
@@ -704,6 +727,7 @@ async def handle_bmp_client(reader: asyncio.StreamReader, writer: asyncio.Stream
     except Exception as e:
         logger.error(f"[BMP] Error with client {client_addr}: {e}")
     finally:
+        forget_connection(str(client_addr))
         writer.close()
         await writer.wait_closed()
 

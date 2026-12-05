@@ -25,10 +25,22 @@ PEER_KEY = "192.0.2.1_65001"
 
 @pytest.fixture(autouse=True)
 def clean_state() -> Iterator[None]:
-    for store in (bmp_server.bmp_peers, bmp_server.bmp_routes, bmp_server.bmp_stats, bmp_server.flowspec_timestamps):
+    for store in (
+        bmp_server.bmp_peers,
+        bmp_server.bmp_routes,
+        bmp_server.bmp_stats,
+        bmp_server.flowspec_timestamps,
+        bmp_server.peer_sources,
+    ):
         store.clear()
     yield
-    for store in (bmp_server.bmp_peers, bmp_server.bmp_routes, bmp_server.bmp_stats, bmp_server.flowspec_timestamps):
+    for store in (
+        bmp_server.bmp_peers,
+        bmp_server.bmp_routes,
+        bmp_server.bmp_stats,
+        bmp_server.flowspec_timestamps,
+        bmp_server.peer_sources,
+    ):
         store.clear()
 
 
@@ -253,11 +265,57 @@ async def test_peer_up_registers_peer() -> None:
     assert peer["bgp_id"] == "1.1.1.1"
 
 
-async def test_peer_down_marks_state() -> None:
+async def test_peer_down_drops_the_peer_and_its_routes() -> None:
     await bmp_server.handle_bmp_message(bmp_message(bmp_server.BMP_MSG_TYPE_PEER_UP, per_peer_header()), "c1")
+    await bmp_server.handle_bmp_message(
+        route_monitoring(bgp_update(standard_attrs(), prefix_nlri("10.1.0.0", 24))), "c1"
+    )
     down = bmp_message(bmp_server.BMP_MSG_TYPE_PEER_DOWN, per_peer_header() + b"\x01")
     await bmp_server.handle_bmp_message(down, "c1")
-    assert bmp_server.bmp_peers[PEER_KEY]["state"] == "down"
+    assert PEER_KEY not in bmp_server.bmp_peers
+    assert PEER_KEY not in bmp_server.bmp_routes
+
+
+async def test_a_closed_bmp_session_drops_the_peers_only_it_reported() -> None:
+    up = bmp_message(bmp_server.BMP_MSG_TYPE_PEER_UP, per_peer_header())
+    other = bmp_message(bmp_server.BMP_MSG_TYPE_PEER_UP, per_peer_header(address="192.0.2.2"))
+    await bmp_server.handle_bmp_message(up, "c1")
+    await bmp_server.handle_bmp_message(up, "c2")  # both daemons report this peer
+    await bmp_server.handle_bmp_message(other, "c1")
+    bmp_server.forget_connection("c1")
+    assert set(bmp_server.bmp_peers) == {PEER_KEY}  # c2 still holds it
+    bmp_server.forget_connection("c2")
+    assert bmp_server.bmp_peers == {}
+
+
+async def test_termination_drops_the_connections_peers() -> None:
+    await bmp_server.handle_bmp_message(bmp_message(bmp_server.BMP_MSG_TYPE_PEER_UP, per_peer_header()), "c1")
+    await bmp_server.handle_bmp_message(bmp_message(bmp_server.BMP_MSG_TYPE_TERMINATION, b""), "c1")
+    assert bmp_server.bmp_peers == {}
+
+
+async def test_peers_of_a_disconnected_client_are_not_listed() -> None:
+    import asyncio
+
+    server = await asyncio.start_server(bmp_server.handle_bmp_client, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    reader, writer = await asyncio.open_connection("127.0.0.1", port)
+    writer.write(bmp_message(bmp_server.BMP_MSG_TYPE_PEER_UP, per_peer_header()))
+    await writer.drain()
+    for _ in range(50):
+        if bmp_server.bmp_peers:
+            break
+        await asyncio.sleep(0.02)
+    assert PEER_KEY in bmp_server.bmp_peers
+    writer.close()
+    await writer.wait_closed()
+    for _ in range(50):
+        if not bmp_server.bmp_peers:
+            break
+        await asyncio.sleep(0.02)
+    assert bmp_server.bmp_peers == {}
+    server.close()
+    await server.wait_closed()
 
 
 async def test_peer_down_for_unknown_peer_is_ignored() -> None:
