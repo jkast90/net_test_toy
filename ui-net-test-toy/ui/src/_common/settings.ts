@@ -1,4 +1,4 @@
-import { getDeploymentConfig } from "@deployment-config";
+import { getDeploymentConfig } from "./deploymentConfig";
 
 export function getWorkspaceApiBaseUrl(): string {
   // Prioritize user-configured localStorage over auto-detected values
@@ -79,7 +79,7 @@ export function getCognitoUIUrl(): string {
 // Auth settings
 export function getAuthEnabled(): boolean {
   // Check runtime config first (for Docker environment with DISABLE_AUTH)
-  const runtimeConfig = (window as any).RUNTIME_CONFIG;
+  const runtimeConfig = window.RUNTIME_CONFIG;
   if (runtimeConfig && runtimeConfig.DISABLE_AUTH !== undefined) {
     // DISABLE_AUTH is true when auth should be disabled
     return runtimeConfig.DISABLE_AUTH !== "true";

@@ -1,6 +1,8 @@
+// SKIPPED: this spec was written for the app this UI was forked from (links, notes, workspaces, a Cognito
+// redirect) and tests pages and flows that do not exist here. Kept for reference; see e2e/README.md.
 import { test, expect } from "@playwright/test";
 
-test.describe("Authentication Flow", () => {
+test.describe.skip("Authentication Flow", () => {
   test.beforeEach(async ({ page }) => {
     // Clear all cookies and localStorage before each test
     await page.context().clearCookies();

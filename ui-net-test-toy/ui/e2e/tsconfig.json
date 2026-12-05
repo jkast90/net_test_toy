@@ -1,0 +1,1 @@
+{ "extends": "../kast-config/tsconfig/e2e.json", "include": [".", "../playwright.config.ts"] }

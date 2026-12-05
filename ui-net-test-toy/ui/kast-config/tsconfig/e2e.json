@@ -1,0 +1,10 @@
+// copied from kast-config v0.12.1: tsconfig/e2e.json
+// update with scripts/sync-kast-config.sh
+{
+  "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "./base.json",
+  "compilerOptions": {
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["node"]
+  }
+}
