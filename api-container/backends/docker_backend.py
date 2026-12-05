@@ -340,8 +340,12 @@ class DockerBackend:
                 logger.error(f"Failed to remove daemon '{daemon['name']}': {e}")
                 results["errors"].append({"type": "daemon", "name": daemon["name"], "error": str(e)})
 
-        # Step 3: Remove all networks in this topology
-        networks = self.db.list_networks(topology_name=topology_name)
+        # Step 3: Remove all networks in this topology, except the management network: it is the compose network the
+        # manager, monitoring and UI are attached to, and removing it would disconnect them
+        management_network = (self.db.get_topology(topology_name) or {}).get(
+            "management_network"
+        ) or "netstream_lab_builder_network"
+        networks = [n for n in self.db.list_networks(topology_name=topology_name) if n["name"] != management_network]
         for network in networks:
             try:
                 # Check if network exists in Docker
