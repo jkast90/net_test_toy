@@ -628,10 +628,9 @@ class DaemonManager(BaseManager):
                     if topology_name:
                         from ..repositories.topology_config_repository import TopologyConfigRepository
 
-                        config_repo = TopologyConfigRepository(self.db.db_path)
-
                         # Step 1: Get explicit route advertisements for this daemon
-                        route_advertisements = config_repo.get_route_advertisements(topology_name)
+                        with TopologyConfigRepository(self.db.db_path) as config_repo:
+                            route_advertisements = config_repo.get_route_advertisements(topology_name)
                         daemon_ads = [ad for ad in route_advertisements if ad["target_daemon"] == name]
 
                         for ad in daemon_ads:
@@ -702,6 +701,16 @@ class DaemonManager(BaseManager):
             except Exception as e:
                 logger.error(f"[DaemonManager] Failed to restore routes for '{name}': {e}")
                 results["errors"].append({"type": "route_advertisements", "error": str(e)})
+
+            # NetFlow export is started with exec when a daemon is created or started, so a node that was
+            # re-created (pause and activate, a reboot) has none: start it unless it is running
+            try:
+                if not self._netflow_running(container):
+                    self._configure_netflow(name)
+                    results["netflow_started"] = True
+            except Exception as e:
+                logger.warning(f"[DaemonManager] Failed to start NetFlow export on '{name}': {e}")
+                results["errors"].append({"type": "netflow", "error": str(e)})
 
             # Restore the BMP session (the daemon forgets it when its node is recreated)
             try:
@@ -901,6 +910,12 @@ class DaemonManager(BaseManager):
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to deploy route advertisement on {daemon_name}: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to deploy route advertisement: {str(e)}") from e
+
+    @staticmethod
+    def _netflow_running(container: Any) -> bool:
+        """softflowd is running in the node (it has no process of its own to find with ps: read /proc)."""
+        result = container.exec_run(["sh", "-c", "grep -l softflowd /proc/[0-9]*/comm"])
+        return int(result.exit_code or 0) == 0
 
     def _configure_netflow(self, daemon_name: str) -> None:
         """
