@@ -134,10 +134,11 @@ class NetworkManager(BaseManager):
 
             # Check if network has containers
             containers = network.attrs.get("Containers", {})
-            if containers:
+            member_count = len(containers) or (len(self.backend.network_members(name)) if self.backend else 0)
+            if member_count:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Network '{name}' has {len(containers)} container(s) attached. Remove containers first.",
+                    detail=f"Network '{name}' has {member_count} container(s) attached. Remove containers first.",
                 )
 
             network.remove()

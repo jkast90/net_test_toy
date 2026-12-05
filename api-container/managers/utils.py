@@ -399,6 +399,19 @@ class ContainerUtils(BaseManager):
                     }
                     interfaces.append(interface)
 
+                # Data networks the backend wired (Docker does not list them as endpoints of the container)
+                if self.backend is not None and container.labels.get("netstream.type") in ("daemon", "host"):
+                    for data_net in self.backend.data_networks(container_name):
+                        network_row = self.db.get_network(data_net["name"]) or {}
+                        interfaces.append(
+                            {
+                                "network": data_net["name"],
+                                "ipv4": data_net["ips"][0].split("/")[0] if data_net["ips"] else "",
+                                "gateway": network_row.get("gateway", ""),
+                                "mac": "",
+                            }
+                        )
+
                 # Build base container info
                 container_info: dict[str, Any] = {
                     "id": container.short_id,

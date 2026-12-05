@@ -5,6 +5,7 @@ Provides endpoints for managing BGP daemon and host containers
 
 import asyncio
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -33,7 +34,11 @@ from ..utils import discover_monitoring_services
 from .container_manager import ContainerManager
 from .websocket_manager import bmp_manager, netflow_flows_manager, netflow_manager
 
-# Set up logging
+# Set up logging. main.py configures it too, but the compose service starts uvicorn on this module directly, which
+# left every logger.info of the managers and the backends silent.
+logging.basicConfig(
+    level=os.getenv("LOG_LEVEL", "INFO").upper(), format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
 logger = logging.getLogger("container-api")
 
 

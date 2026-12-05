@@ -212,6 +212,15 @@ class ContainerlabBackend:
                 return str(candidate)
         raise ClabError(f"network '{network['name']}' has no free address")
 
+    def _prune_allocations(self, topology: str, daemons: list[dict[str, Any]], hosts: list[dict[str, Any]]) -> None:
+        """Interface allocations follow the memberships in the database: one whose membership is gone (a deleted
+        topology, network or node, or a removed attachment) is released so a later attachment starts clean."""
+        wanted = {(d["name"], m["name"]) for d in daemons for m in self.db.get_daemon_networks(d["name"])}
+        wanted |= {(h["name"], m["name"]) for h in hosts for m in self.db.get_host_networks(h["name"])}
+        for allocation in self.db.clab.list_for_topology(topology):
+            if (allocation["node_name"], allocation["network_name"]) not in wanted:
+                self.db.clab.release(topology, allocation["node_name"], allocation["network_name"])
+
     def snapshot(self, topology: str) -> Snapshot:
         mgmt = self._management_network(topology)
         self._ensure_networks(topology, mgmt)
@@ -231,6 +240,7 @@ class ContainerlabBackend:
         net_by_name = {n["name"]: n for n in networks}
         daemons = self.db.list_daemons(topology_name=topology)
         hosts = [{**h, "api_port": self._host_api_port(h)} for h in self.db.list_hosts(topology_name=topology)]
+        self._prune_allocations(topology, daemons, hosts)
 
         attachments: list[dict[str, Any]] = []
         present = [d for d in daemons if d.get("desired_state") != "absent"] + [
@@ -390,7 +400,7 @@ class ContainerlabBackend:
                     else:
                         self._remove_exited(topology)
                         plan = self._dry_run(topology, path)
-                        surprise = [n for n in plan.get("recreated-nodes", []) if n not in expect_recreate]
+                        surprise = [n for n in (plan.get("recreated-nodes") or []) if n not in expect_recreate]
                         if surprise and not force:
                             raise HTTPException(
                                 status_code=409,
@@ -557,19 +567,19 @@ class ContainerlabBackend:
             self.db.clab.clear_state(topology_name)
 
     def pause(self, topology_name: str, results: dict[str, Any]) -> None:
-        for kind, rows in (("hosts", self.db.list_hosts(topology_name=topology_name)),) + (
-            ("daemons", self.db.list_daemons(topology_name=topology_name)),
-        ):
-            for row in rows:
-                try:
-                    container = self.client.containers.get(row["name"])
-                    if container.status in ("running", "restarting"):
-                        container.stop(timeout=10)
-                        results[f"{kind}_stopped"].append(row["name"])
-                except docker.errors.NotFound:
-                    continue
-                except Exception as e:
-                    results["errors"].append({"type": kind[:-1], "name": row["name"], "error": str(e)})
+        """Take the lab down but keep every definition. A stopped node cannot be re-wired by containerlab (and the
+        reconcile loop would restart it), so pausing removes the nodes and activate brings them back."""
+        stopped = {"daemons": results["daemons_stopped"], "hosts": results["hosts_stopped"]}
+        for d in self.db.list_daemons(topology_name=topology_name):
+            self.db.set_daemon_desired_state(d["name"], "absent")
+            stopped["daemons"].append(d["name"])
+        for h in self.db.list_hosts(topology_name=topology_name):
+            self.db.set_host_desired_state(h["name"], "absent")
+            stopped["hosts"].append(h["name"])
+        try:
+            self.apply(topology_name)
+        except ClabError as e:
+            results["errors"].append({"type": "lab", "name": lab_name(topology_name), "error": str(e)})
 
     # ------------------------------------------------------------------------------------------------------------
     # The seam: per node
@@ -709,6 +719,21 @@ class ContainerlabBackend:
         except (ClabError, HTTPException) as e:
             logger.warning(f"[ContainerlabBackend] could not converge lab for '{node_name}': {e}")
 
+    def network_members(self, network_name: str) -> list[str]:
+        members = [
+            d["name"]
+            for d in self.db.list_daemons()
+            if d.get("desired_state") != "absent"
+            and any(m["name"] == network_name for m in self.db.get_daemon_networks(d["name"]))
+        ]
+        members += [
+            h["name"]
+            for h in self.db.list_hosts()
+            if h.get("desired_state") != "absent"
+            and any(m["name"] == network_name for m in self.db.get_host_networks(h["name"]))
+        ]
+        return sorted(members)
+
     def data_networks(self, container_name: str) -> list[dict[str, Any]]:
         topology = self._topology_of(container_name)
         try:
@@ -717,7 +742,7 @@ class ContainerlabBackend:
             return []
         networks: list[dict[str, Any]] = []
         for allocation in self.db.clab.list_for_node(topology, container_name):
-            if allocation["via"] != "clab":
+            if allocation["via"] != "clab" or self._membership(container_name, allocation["network_name"]) is None:
                 continue
             ips: list[str] = []
             if container.status == "running":

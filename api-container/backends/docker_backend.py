@@ -442,6 +442,9 @@ class DockerBackend:
     def sync_wiring(self, node_name: str) -> None:
         return None
 
+    def network_members(self, network_name: str) -> list[str]:
+        return []
+
     def data_networks(self, container_name: str) -> list[dict[str, Any]]:
         return []
 

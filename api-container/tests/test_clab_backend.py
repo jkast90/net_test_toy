@@ -228,6 +228,12 @@ def test_an_unrequested_recreate_is_refused_unless_forced_or_expected(lab: Simpl
     assert lab.runner.verbs()[-1] == "deploy"
 
 
+def test_a_plan_with_null_lists_is_a_plan_with_nothing_recreated(lab: SimpleNamespace) -> None:
+    """containerlab prints null for the lists of a lab that is not deployed yet (found on the lab host)."""
+    lab.runner.plan = {"dry-run": True, "deployed-lab": False, "recreated-nodes": None, "added-nodes": None}
+    assert not lab.backend.apply("lab1").skipped
+
+
 def test_a_failed_deploy_is_recorded_and_retried(lab: SimpleNamespace) -> None:
     lab.runner.fail_next = True
     with pytest.raises(load("backends.clab_backend").ClabError, match="boom"):
@@ -279,6 +285,14 @@ def test_interface_allocations_are_stable_and_never_collide(lab: SimpleNamespace
     lab.db.clab.release("lab1", "gobgp1", "transit")
     again = lab.db.clab.allocate("lab1", "gobgp1", "transit")
     assert again["ifname"] == "eth2" and again["id"] > other["id"]
+
+
+def test_stale_allocations_are_released_and_not_reported_as_connected(lab: SimpleNamespace) -> None:
+    """A deleted topology left allocations behind, so a new topology's connect answered 'already connected'."""
+    lab.db.clab.allocate("lab1", "frr1", "transit")  # frr1 has no membership of transit
+    assert lab.backend.data_networks("frr1") == []
+    lab.backend.snapshot("lab1")
+    assert lab.db.clab.get("lab1", "frr1", "transit") is None
 
 
 def test_attach_applies_the_link_and_records_the_membership(lab: SimpleNamespace) -> None:
@@ -382,12 +396,23 @@ def test_materialize_converges_and_force_recreate_reconfigures(lab: SimpleNamesp
     assert lab.runner.verbs() == ["deploy:reconf"]
 
 
-def test_pause_stops_containers_without_removing_them(lab: SimpleNamespace) -> None:
+def test_pause_removes_the_nodes_but_keeps_the_definitions(lab: SimpleNamespace) -> None:
+    """A stopped node cannot be re-wired and the reconcile loop would restart it: pausing removes the nodes."""
+    lab.backend.apply("lab1")
     start_lab_containers(lab)
+    lab.runner.calls.clear()
     results: dict[str, Any] = {"hosts_stopped": [], "daemons_stopped": [], "errors": []}
     lab.backend.pause("lab1", results)
-    assert sorted(results["daemons_stopped"]) == ["frr1", "gobgp1"]
-    assert lab.docker.by_name["frr1"].status == "exited" and not lab.docker.by_name["frr1"].removed
+    assert sorted(results["daemons_stopped"]) == ["frr1", "gobgp1"] and results["errors"] == []
+    assert lab.db.get_daemon("frr1")["desired_state"] == "absent"
+    assert lab.runner.calls == [["destroy", "-t", "ntt_lab1.clab.yml", "--keep-mgmt-net"]]
+    assert lab.db.get_daemon("gobgp1") is not None
+
+
+def test_a_network_with_members_is_reported_by_the_backend(lab: SimpleNamespace) -> None:
+    assert lab.backend.network_members("transit") == ["gobgp1"]
+    lab.db.set_daemon_desired_state("gobgp1", "absent")
+    assert lab.backend.network_members("transit") == []
 
 
 def test_remove_and_ensure_node_flip_desired_state_and_apply(lab: SimpleNamespace) -> None:
