@@ -176,8 +176,8 @@ const connectionSlice = createSlice({
         Array<{
           name: string;
           daemon_type: string;
-          ip_address: string;
-          api_port: string;
+          // How a browser reaches the daemon: through its Container Manager's /proxy/{name}
+          baseUrl: string;
           status: string;
         }>
       >,
@@ -190,14 +190,7 @@ const connectionSlice = createSlice({
         const clientId = `local-${daemon.name}`;
         const existingClient = state.clients.find((c) => c.id === clientId);
 
-        const baseUrl = `http://${daemon.ip_address}:${daemon.api_port}`;
-
-        // console.log(`[syncLocalDaemons] Processing daemon: ${daemon.name}`, {
-        //   ip_address: daemon.ip_address,
-        //   api_port: daemon.api_port,
-        //   baseUrl,
-        //   existingClient: existingClient ? `${existingClient.name} - ${existingClient.baseUrl}` : 'NEW'
-        // });
+        const { baseUrl } = daemon;
 
         // Determine enabled daemons based on daemon_type
         const enabledDaemons: DaemonConfig[] = [
@@ -208,7 +201,6 @@ const connectionSlice = createSlice({
 
         if (existingClient) {
           // Update existing (don't change status - let connection poller handle that)
-          // console.log(`[syncLocalDaemons] Updating existing client ${existingClient.id} from ${existingClient.baseUrl} to ${baseUrl}`);
           existingClient.name = `${daemon.name} (Local)`;
           existingClient.baseUrl = baseUrl;
           existingClient.daemons = enabledDaemons;

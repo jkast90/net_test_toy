@@ -1,38 +1,45 @@
 import { useEffect } from "react";
-import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { useAppDispatch } from "../store/hooks";
 import { syncLocalDaemons } from "../store/connectionSlice";
-import { selectEnabledManagedHosts } from "../store/labManagerSelectors";
+import { useContainerManagers } from "../contexts/configHooks";
 import { labManagerService } from "../services/labManager/labManagerService";
 
 /**
- * Hook to auto-discover local daemons from Lab Manager API(s)
+ * Hook to auto-discover local daemons from the Container Manager(s)
  * Polls every 10 seconds to keep the client list in sync with running daemons
- * Fetches from ALL enabled Lab Manager hosts configured in Connection Manager
+ * Fetches from every Container Manager (the auto-detected one at :5010 and any added by hand); they are always enabled
  */
 export function useLocalDaemonDiscovery() {
   const dispatch = useAppDispatch();
-  const enabledHosts = useAppSelector(selectEnabledManagedHosts);
+  const { containerManagers } = useContainerManagers();
 
   useEffect(() => {
     const syncDaemons = async () => {
       try {
-        if (enabledHosts.length === 0) {
-          console.log("[useLocalDaemonDiscovery] No enabled Lab Manager hosts found");
+        if (containerManagers.length === 0) {
+          console.log("[useLocalDaemonDiscovery] No Container Managers found");
           dispatch(syncLocalDaemons([]));
           return;
         }
 
-        // console.log(`[useLocalDaemonDiscovery] Fetching daemons from ${enabledHosts.length} Lab Manager host(s)`);
-
-        // Use Lab Manager service to fetch daemons from all enabled hosts
-        const results = await labManagerService.getLabDataFromHosts(enabledHosts);
+        // Fetch the daemons of every Container Manager
+        const results = await labManagerService.getLabDataFromHosts(
+          containerManagers.map((cm) => ({ id: cm.id, url: cm.url, enabled: true })),
+        );
 
         // Combine all daemons from successful results
         const allDaemons = results
           .filter((result) => result.status === "connected")
-          .flatMap((result) => result.daemons);
+          .flatMap((result) => {
+            const manager = containerManagers.find((cm) => cm.id === result.hostId);
+            return result.daemons.map((daemon) => ({
+              name: daemon.name,
+              daemon_type: daemon.daemon_type,
+              status: daemon.status,
+              baseUrl: `${manager?.url ?? ""}/proxy/${daemon.name}`,
+            }));
+          });
 
-        // console.log('[useLocalDaemonDiscovery] Total daemons discovered:', allDaemons.length);
         dispatch(syncLocalDaemons(allDaemons));
       } catch (err) {
         console.error("[useLocalDaemonDiscovery] Error syncing daemons:", err);
@@ -47,5 +54,5 @@ export function useLocalDaemonDiscovery() {
     const interval = setInterval(syncDaemons, 10000);
 
     return () => clearInterval(interval);
-  }, [dispatch, enabledHosts]);
+  }, [dispatch, containerManagers]);
 }
