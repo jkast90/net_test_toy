@@ -2,7 +2,9 @@ FROM debian:bookworm
 
 # Install FRR build dependencies + gRPC support + RPKI support + StrongSwan
 RUN apt-get update && \
-    apt-get install -y \
+    apt-get install -y --no-install-recommends \
+    libprotobuf-dev libltdl-dev libfl-dev libpam-cap nftables gnupg less psmisc \
+    libstrongswan-standard-plugins libcharon-extauth-plugins \
     git build-essential autoconf automake libtool \
     libprotobuf-c-dev protobuf-c-compiler \
     libgrpc++-dev libgrpc-dev protobuf-compiler-grpc \
@@ -15,14 +17,15 @@ RUN apt-get update && \
     iproute2 iputils-ping net-tools tcpdump procps python3-pip \
     ca-certificates curl iptables softflowd \
     strongswan strongswan-swanctl \
-    && apt-get clean
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 # Clone FRR source
 RUN git clone --depth 1 --branch stable/9.1 https://github.com/FRRouting/frr.git /tmp/frr
 
 # Build FRR with gRPC and RPKI enabled
-RUN cd /tmp/frr && \
-    ./bootstrap.sh && \
+WORKDIR /tmp/frr
+RUN ./bootstrap.sh && \
     ./configure \
         --prefix=/usr \
         --sysconfdir=/etc/frr \
@@ -33,14 +36,15 @@ RUN cd /tmp/frr && \
         --enable-user=frr \
         --enable-group=frr \
         --enable-vty-group=frrvty && \
-    make -j$(nproc) && \
+    make -j"$(nproc)" && \
     make install && \
     mkdir -p /usr/share/frr && \
     cp /tmp/frr/grpc/frr-northbound.proto /usr/share/frr/ && \
-    cd / && rm -rf /tmp/frr
+    rm -rf /tmp/frr
+WORKDIR /
 
 # Install Python gRPC tools BEFORE generating bindings
-RUN pip3 install --break-system-packages grpcio grpcio-tools protobuf
+RUN pip3 install --no-cache-dir --break-system-packages grpcio==1.86.0 grpcio-tools==1.86.0 protobuf==7.36.2
 
 # Generate Python gRPC bindings for FRR
 RUN mkdir -p /usr/local/lib/frr-grpc && \

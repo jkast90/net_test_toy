@@ -1,20 +1,21 @@
 # frr-unified: FRR daemon + unified API in one container
-FROM bullseye-base
+# bullseye-base is the local base image; docker-bake.hcl injects it under this name
+ARG BULLSEYE_BASE=bullseye-base
+FROM ${BULLSEYE_BASE}
 
 # Copy default FRR configuration
 COPY docker_base/frr-unified/daemons /etc/frr/daemons
 COPY docker_base/frr-unified/frr.conf /etc/frr/frr.conf
 
 # Copy FlowSpec enforcer (converts FlowSpec routes to iptables rules)
+# and install Python dependencies for unified API
 COPY docker_base/frr-unified/flowspec_enforcer.py /usr/local/bin/flowspec_enforcer.py
-RUN chmod +x /usr/local/bin/flowspec_enforcer.py
-
-# Install Python dependencies for unified API
-RUN pip3 install --break-system-packages \
-    fastapi \
-    uvicorn[standard] \
-    starlette \
-    docker
+RUN chmod +x /usr/local/bin/flowspec_enforcer.py && \
+    pip3 install --no-cache-dir --break-system-packages \
+    fastapi==0.165.1 \
+    "uvicorn[standard]==0.55.0" \
+    starlette==1.10.0 \
+    docker==7.2.0
 
 WORKDIR /app
 

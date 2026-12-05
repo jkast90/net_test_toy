@@ -9,3 +9,8 @@ __pycache__
 .gitignore
 README.md
 .DS_Store
+.venv
+.mypy_cache
+.pytest_cache
+.ruff_cache
+tests

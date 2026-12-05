@@ -1,0 +1,6 @@
+# Distro package pins (apt, apk) break every time Debian or Alpine rotate a
+# package version, so they are not pinned: the base image tags are pinned and
+# Dependabot bumps them. Every other hadolint rule stays on.
+ignored:
+  - DL3008
+  - DL3018

@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/bin/bash
 # NetFlow wrapper script that reads configuration from mounted JSON file
 # This script monitors /etc/netflow/config.json and manages softflowd processes
 
