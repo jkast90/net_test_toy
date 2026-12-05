@@ -168,9 +168,16 @@ check_shell() {
 check_ansible() {
   require ansible-playbook "pipx install ansible-core, or apt install ansible"
   require ansible-lint "pipx install ansible-lint, or apt install ansible-lint"
+  require ansible-galaxy "it ships with ansible-core"
+  # The collections the playbooks use, in the playbook-adjacent ansible/collections
+  # directory that ansible and ansible-lint both discover on their own (ansible-core
+  # alone has no community.general or ansible.posix; --force, because a bundled copy
+  # elsewhere makes galaxy say "nothing to do" and install nothing here).
+  [ -d ansible/collections/ansible_collections/community/general ] && [ -d ansible/collections/ansible_collections/ansible/posix ] ||
+    ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections --force >/dev/null
   local playbook
   for playbook in ansible/*.yml; do
-    [ "$playbook" = ansible/inventory.yml ] && continue
+    case "$playbook" in ansible/inventory.yml | ansible/requirements.yml) continue ;; esac
     ansible-playbook -i ansible/inventory.yml --syntax-check "$playbook"
   done
   ansible-lint ansible

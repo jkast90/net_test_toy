@@ -203,24 +203,26 @@
           {{ ntt_external_parent_interface }}:
           {{ 'present' if external_parent.stat.exists else 'missing: plug in the USB NIC before deploying external networks' }}
 
+    # Loaded now and persisted (/etc/modules-load.d) by the module itself, not by a
+    # handler: a handler runs only when its file changes and the play finishes, and a
+    # play that wrote the file and then failed later left the modules unloaded once.
     - name: Load the kernel modules containerlab and the lab use, now and at boot
       become: true
-      ansible.builtin.copy:
-        dest: /etc/modules-load.d/containerlab.conf
-        content: "{{ lab_kernel_modules | join('\n') }}\n"
-        mode: "0644"
-      notify: Load kernel modules
+      community.general.modprobe:
+        name: "{{ item }}"
+        state: present
+        persistent: present
+      loop: "{{ lab_kernel_modules }}"
 
-    - name: Persist the sysctls
+    - name: Set and persist the sysctls
       become: true
-      ansible.builtin.copy:
-        dest: /etc/sysctl.d/99-containerlab.conf
-        content: |
-          {% for key, value in lab_sysctls.items() %}
-          {{ key }} = {{ value }}
-          {% endfor %}
-        mode: "0644"
-      notify: Apply sysctls
+      ansible.posix.sysctl:
+        name: "{{ item.key }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-containerlab.conf
+        sysctl_set: true
+        reload: true
+      loop: "{{ lab_sysctls | dict2items }}"
 
     - name: Install hadolint, checksum verified
       become: true
@@ -335,13 +337,3 @@
       ansible.builtin.debug:
         var: lab_versions.stdout_lines
 
-  handlers:
-    - name: Load kernel modules
-      become: true
-      ansible.builtin.command: modprobe --all {{ lab_kernel_modules | join(' ') }}
-      changed_when: true
-
-    - name: Apply sysctls
-      become: true
-      ansible.builtin.command: sysctl --system
-      changed_when: true

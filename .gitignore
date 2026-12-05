@@ -29,3 +29,6 @@ ui-net-test-toy/ssl/ca/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+
+# Ansible collections the check and make lab-host install (ansible/requirements.yml)
+ansible/collections/

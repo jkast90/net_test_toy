@@ -251,6 +251,8 @@ check:
 # Needs MINI_PC_USER and MINI_PC_PASSWORD in the environment:
 #   set -a; . ~/secrets/mini-pc.env; set +a
 lab-host:
+	test -d ansible/collections/ansible_collections/community/general || \
+	  ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections --force
 	ansible-playbook -i ansible/inventory.yml ansible/lab-host.yml
 
 ##############################################################################
