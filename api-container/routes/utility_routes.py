@@ -110,6 +110,7 @@ def setup_utility_routes(
             "name": "NetStream Container Management API",
             "version": "1.0",
             "description": "Manage BGP daemon and host containers",
+            **container_manager.backend.info(),
         }
 
     @router.get("/config")
