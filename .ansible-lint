@@ -1,0 +1,3 @@
+# ansible-lint: the installed collections (ansible/requirements.yml) are not ours to lint.
+exclude_paths:
+  - ansible/collections/

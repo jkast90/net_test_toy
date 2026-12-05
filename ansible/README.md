@@ -76,7 +76,8 @@ over the playbooks.
 
 `lab-host.yml` sets up the Linux lab host (`make lab-host`; credentials from the environment, never the repo). It is
 idempotent and installs, besides the tools the repo's checks use: the pinned containerlab `.deb` (checksum-verified and
-held), the kernel modules and sysctls the lab uses (each listed with its reason in the playbook), `/srv/ntt/labs` and the
+held), the kernel modules and sysctls the lab uses (each listed with its reason in the playbook), the labs directory
+(`~/ntt-labs`: under home because the snap Docker bind-mounts only paths there) and the
 interface-wait wrapper the containerlab backend mounts into every node, the containerlab runner image, Node and
 corepack for the UI, and a fast-forwarded clone of this repo at `~/src/net_test_toy` (a clone with another origin or a
 diverged history is moved aside, never deleted). After it, `make clab-doctor` reports anything missing. See

@@ -127,11 +127,13 @@ mounts the lab directory is only used with `TOPOLOGY_BACKEND=containerlab`.
 ## The lab host
 
 `make lab-host` (`ansible/lab-host.yml`) sets up a Linux host: the pinned containerlab `.deb` (checksum-verified,
-held), the kernel modules and sysctls, `/srv/ntt/labs` and the interface-wait wrapper, and the runner image.
-`make clab-doctor` reports what is missing. The version is pinned (0.83.0): `deploy`'s reconcile is young, so upgrade
-by changing the pin after the live suite passes (`api-container/tests/live`, [PARITY.md](../PARITY.md)). Until the
-play has created `/srv/ntt/labs`, set `NTT_LABS_DIR` to a directory you own and put `scripts/clab-wait-intfs.sh` in
-its `support/` subdirectory (that is how the live suite was run on the lab host).
+held), the kernel modules and sysctls, the labs directory (`~/ntt-labs`, the user's own) with the interface-wait
+wrapper in its `support/`, and the runner image. The labs directory lives under the home, not `/srv`, because
+Ubuntu's Docker is the snap, which can bind-mount only paths under home; `NTT_LABS_DIR` overrides it everywhere
+(the play, compose, the doctor, `make`), and it must be the same absolute path on the host, in the manager and in
+the runner. `make clab-doctor` reports what is missing. The version is pinned (0.83.0): `deploy`'s reconcile is
+young, so upgrade by changing the pin after the live suite passes (`api-container/tests/live`,
+[PARITY.md](../PARITY.md)).
 
 ## Operating it by hand
 

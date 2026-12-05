@@ -34,7 +34,9 @@
     containerlab_runner_image: ghcr.io/srl-labs/clab:{{ containerlab_version }}
     # Lab state: topology files and clab-<lab> directories. Bind-mounted at the SAME absolute path into the
     # manager and the runner container, because bind sources are host paths as the Docker daemon sees them.
-    ntt_labs_dir: /srv/ntt/labs
+    # Under the user's home, not /srv: Ubuntu's Docker is the snap, which can bind-mount
+    # only paths under home (a /srv source fails with "read-only file system").
+    ntt_labs_dir: "{{ ansible_env.HOME }}/ntt-labs"
 
     # Kernel modules, from containerlab's docs and the lab's own features (nothing else is loaded).
     #   veth, bridge          links and the Docker/containerlab bridges (containerlab "kind: bridge")
@@ -166,25 +168,19 @@
         groups: clab_admins
         append: true
 
-    - name: Create the lab state directories
-      become: true
+    - name: Create the lab state directories (the user's own, under home)
       ansible.builtin.file:
         path: "{{ item }}"
         state: directory
-        owner: root
-        group: root
         mode: "0755"
       loop:
         - "{{ ntt_labs_dir }}"
         - "{{ ntt_labs_dir }}/support"
 
     - name: Install the interface-wait wrapper every lab node runs its entrypoint through
-      become: true
       ansible.builtin.copy:
         src: "{{ playbook_dir }}/../scripts/clab-wait-intfs.sh"
         dest: "{{ ntt_labs_dir }}/support/clab-wait-intfs.sh"
-        owner: root
-        group: root
         mode: "0755"
 
     - name: Pull the containerlab runner image
@@ -336,4 +332,3 @@
     - name: Show the installed versions
       ansible.builtin.debug:
         var: lab_versions.stdout_lines
-
