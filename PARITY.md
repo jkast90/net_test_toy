@@ -89,7 +89,7 @@ API; the stack stayed running.
 | 2 NetFlow export | pass (M-1, M-2); the TCP flow of a plain transfer needed five minutes (F-8, fixed) |
 | 3 BMP | pass; was not persisted (F-6, fixed) |
 | 4 Pause and activate | pass; activate reported `bgp_peer` errors (F-4, fixed: it returns none) |
-| 5 Host reboot | partial: stack, nodes, links, addresses and the GoBGP session came back by themselves; the FRR to FRR session needed `reset-networking` (F-5, fixed and checked by removing a node; a full reboot has not been repeated) |
+| 5 Host reboot | partial: stack, nodes, links, addresses and the GoBGP session came back by themselves; the FRR to FRR session needed `reset-networking` (F-5, fixed and checked by removing a node; a full reboot was repeated with every feature active: see "Full reboot, 2026-12-05") |
 | 6 UI endpoints, API level | all but 13 of the 68 GETs probed answer 200 with sane JSON (2 FRR 501s are by design); the 404s and one 405 are in F-7 |
 
 **Reboot timings** (clock of the host; the command was issued at 17:09:23 UTC): kernel up 17:10:03 (+40 s); ssh answered
@@ -192,9 +192,60 @@ with `docker compose build _frr-unified _gobgp-unified` for the `api-routing` ch
 | F-7 | `GET /backends`, `GET /gre-tunnels` | 200 `{"default_backend":"containerlab",...}` and 200 `[]` |
 | F-8 | 2 MB HTTP transfer frr1 to frr2 over `transit2` | 4 TCP/8088 flows (protocol 6, 549 packets, 28642 bytes) in `/netflow/flows` about 65 s after, not 350 s |
 
-A full host reboot was not repeated here (it needs sudo). What a reboot adds to `docker rm -f` of a node is the manager
-starting after the nodes are gone, which the boot reconcile already handled on the first run; the daemons also restart
-their own restore. See the report for whether a second reboot is worth running.
+A full host reboot was not part of this round (it needs sudo); it follows below.
+
+### Full reboot, 2026-12-05
+
+One reboot of mini-pc with every feature active, after `git pull` (main at e1c9ad5), `docker restart container-manager`
+and an image check (frr-unified and gobgp-unified were built after fe55add, so the daemons' peer restore is in them).
+Topology `rbt`, built through the API only: frr1 (AS 65102), frr2 (AS 65103) and gobgp1 (AS 65101) on the bridge network
+`rbnet` (10.79.1.0/24); BGP sessions gobgp1-frr1, gobgp1-frr2 and frr1-frr2 over `rbnet`; an IPsec link frr1-frr2
+(tunnel 172.31.50.1/.2) with a fourth BGP session over the VTIs; a NetFlow tap on frr1's `rbnet` side
+(`POST /taps/create`); BMP on gobgp1 and frr1 (`configure-bmp`); activated. Before the reboot everything checked out:
+all four sessions Established (`show bgp summary`, `gobgp neighbor`), `ip -s xfrm state` 420 bytes / 5 packets after 5
+pings and `ip route show table 220` empty, `/bmp/peers` listing 10.79.1.11 and .12, tap flows between 10.79.1.x in
+`/netflow/flows`.
+
+The command was issued at 18:41:49 UTC (clock of the Mac and of the host, both NTP-synchronised); ssh was polled every
+20 s; from the first answer a script on the host logged the first time each condition held (polling every 2 s). Times
+are after the reboot command.
+
+| Step | Time (UTC) | After the command |
+| --- | --- | --- |
+| ssh answers | 18:42:38 | +49 s |
+| the three compose containers up | 18:42:50 | +61 s |
+| manager API answers (boot reconcile at 18:42:55: "drift: frr1, frr2, gobgp1, tap: exited") | 18:42:53 | +64 s |
+| nodes and the tap re-created, links and `rbnet` addresses present | 18:42:55 | +66 s |
+| frr1 to frr2 Established over `rbnet` | 18:43:13 | +84 s |
+| gobgp1 to frr1 and to frr2 Established | 18:43:18 | +89 s |
+| BMP: gobgp1 (10.79.1.11) listed in `/bmp/peers` | 18:43:24 | +95 s |
+| BMP: frr1 (10.79.1.12) listed | 18:43:27 | +98 s |
+| IPsec SA installed on both ends (IKEv2 `ESTABLISHED`, ROUTED policies, VTIs with their addresses) | 18:43:31 | +102 s |
+| traffic in the tunnel: 3 pings to 172.31.50.2 counted as 252 bytes / 3 packets on each SA (`ip -s xfrm state`) | 18:45:02 | +193 s (first look) |
+| BGP frr1 to frr2 over the tunnel Established | 18:45:13 | +204 s |
+| NetFlow: first post-reboot flows from the nodes' softflowd in `/netflow/flows` | 18:44:30 | +161 s |
+| NetFlow: the tap's flows (pings at 18:48:2x, 20 packets each way, exporter 192.168.70.112) | 18:54:12 | 5 min after the traffic |
+
+**Outcome: pass, with no manual call.** The manager's log shows the reconcile re-creating the three nodes and the tap,
+the daemons restoring their peers (with ASN and address), "Restored the configuration of re-created node" for all three
+nodes, and "Restored IPsec VPN link between frr1 and frr2" at 18:43:29. GoBGP's and FRR's BMP targets came back (F-6),
+the BGP sessions over `rbnet` came back without `reset-networking` (F-5), the tunnel was re-applied with no route in
+table 220 (F-1), and softflowd restarted with the short timeouts on re-created nodes (F-8). Three things worth knowing:
+
+* **The BGP session over the tunnel came 102 s after the SA.** The restore applies the neighbor before the tunnel has an
+  SA, so FRR's connect retry (120 s) decides the time. Nothing needed a hand, so it is left as is; a
+  `clear bgp ... soft` for sessions whose address is a tunnel address after the IPsec restore would remove the wait.
+* **The tap's flows take up to five minutes**: the tap runs pmacct with an ICMP idle timeout of 300 s and a TCP timeout
+  of 3600 s, so a ping shows 5 minutes after it ends and the BGP sessions' TCP flows not at all until they end. The
+  nodes' own softflowd (F-8) shows the same links within about a minute. Observed, not changed.
+* **Stale rows from earlier labs survive**: activating `rbt` configured a peer 10.78.1.11 (AS 65201) on a new `gobgp1`
+  (it stayed Active), and `/bmp/peers` still lists the 10.78.1.x peers of the earlier topologies. Peer rows of a
+  deleted daemon are not removed with it; not investigated.
+
+Cleaned up through the API: the IPsec link, the four sessions (each removed its neighbors from the daemons), the tap,
+`stop` (removes the nodes), the network and the topology; `GET /topologies` and `/daemons` are empty. The stale lab
+directories (`ntt_labfix`, `ntt_labcheck`, `ntt_parity`, `p1`, `p8`, `ntt_rbt`) were removed through Docker after
+`docker ps` showed no lab container; `~/ntt-labs` holds only `support/`. The stack is running.
 
 ## Not checked by hand
 
