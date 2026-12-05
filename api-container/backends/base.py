@@ -65,6 +65,9 @@ class TopologyBackend(Protocol):
     def sync_wiring(self, node_name: str) -> None:
         """Converge the lab to the database before the manager applies the node's in-container configuration."""
 
+    def network_members(self, network_name: str) -> list[str]:
+        """Nodes wired to a network that Docker does not list as its containers (data networks of the lab)."""
+
     def data_networks(self, container_name: str) -> list[dict[str, Any]]:
         """The data networks a node is wired to that Docker does not know about: [{name, ips, ifname}]."""
 

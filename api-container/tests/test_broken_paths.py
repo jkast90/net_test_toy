@@ -265,3 +265,22 @@ def test_container_utils_sync_helpers_use_the_sync_manager(db: Any) -> None:
     utils = load("managers.utils").ContainerUtils(SimpleNamespace(), db, sync_manager=recorder)
     assert utils.sync_daemons_to_db("t1") == {"synced": "daemons", "topology": "t1"}
     assert utils.sync_hosts_to_db() == {"synced": "hosts", "topology": "default"}
+
+
+def test_lab_topology_lists_the_data_networks_the_backend_wired(db: Any) -> None:
+    """GET /lab/topology reads Docker endpoints; networks a backend wired itself are added from the backend."""
+    add_daemon(db, "gobgp1")
+    db.create_network("transit", "10.0.1.0/24", "10.0.1.1", topology_name="default")
+    container = SimpleNamespace(
+        name="gobgp1", short_id="x", status="running", labels={"netstream.type": "daemon"}, attrs={}
+    )
+    client = SimpleNamespace(
+        containers=SimpleNamespace(list=lambda all=True: [container]), networks=SimpleNamespace(list=lambda: [])
+    )
+    backend = SimpleNamespace(
+        data_networks=lambda name: [{"name": "transit", "ips": ["10.0.1.11/24"], "ifname": "eth1"}]
+    )
+    utils = load("managers.utils").ContainerUtils(client, db)
+    utils.backend = backend
+    daemon = utils.get_lab_topology()["daemons"][0]
+    assert daemon["interfaces"] == [{"network": "transit", "ipv4": "10.0.1.11", "gateway": "10.0.1.1", "mac": ""}]

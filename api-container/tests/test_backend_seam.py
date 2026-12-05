@@ -39,5 +39,6 @@ def test_docker_backend_leaves_per_node_operations_to_the_managers(fake_client: 
     assert backend.attach("gobgp1", "transit", None) is None
     assert backend.detach("gobgp1", "transit") is None
     assert backend.data_networks("gobgp1") == []
+    assert backend.network_members("transit") == []
     assert backend.network_options("transit", "bridge") is None
     assert backend.create_tap({}) is None
