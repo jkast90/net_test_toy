@@ -58,7 +58,7 @@ host's data-network membership when it is connected (so a restarted host comes b
 | T-6 lab topology | unit | `test_lab_topology_lists_the_data_networks_the_backend_wired` |
 | T-7 restore | unit | `restore_lab_from_db` works again (`test_restore_lab_from_db_recreates_what_is_missing`); no live test |
 | T-8 persistence | pass | the live runs used the manager's own volume and migrations |
-| T-9 missing UI endpoints | n/a | left absent on purpose |
+| T-9 missing UI endpoints | n/a, except `bmp/stats` | left absent on purpose, except `GET /bmp/stats`, which the BMP page calls: implemented in 2b600b2 from the BMP server's state (`total_peers`, `active_peers`, `total_routes`, `total_prefixes`, `messages_per_second` over the last 60 s, `last_update`: the fields of the UI's `BMPStats`, which the statistics pane shows one card each). Live 2026-12-05: `GET :5002/bmp/stats` answers 200 through the monitoring API. `bmp/messages`, `bmp/config`, `bmp/peers/{id}` and the NetFlow `analysis`, `timeseries`, `config`, `alerts` stay absent: no component calls them |
 | T-10 live edits leave others alone | pass | `test_T10`, `test_N6_attach_and_detach...`, `test_P3_apply_touches_only_what_changed` |
 | O-1 GRE | pass | `test_O1` |
 | O-2 GRE link model | n/a | database only |
@@ -185,6 +185,19 @@ Established in 2 s. Nothing else needed a hand: containers, tap, data addresses 
   `/daemons` and `/hosts` are empty, but the lab directory `~/ntt-labs/ntt_uitest` stays in that case too (removed
   through Docker). The UI's Stop-then-Delete is what `e2e/live-lab.spec.ts` does; the step that deletes an active
   topology is `test.fixme` there (F-9). Owner: the API.
+  **Cause and fix** (eff2c1e): `DELETE /topologies/{name}` deleted the database rows and nothing else
+  (`container_manager.db.delete_topology`), so the lab kept running with no row to tear it down by, and the lab directory
+  stayed. `DELETE /daemons/{name}` on such an orphan (and `DELETE /hosts/{name}`) stops the container, then asks
+  containerlab to apply a topology that no longer has the node; containerlab reconciles only nodes it is told about, and
+  the topology was gone, so the stopped container stayed `Exited (137)`. Now `TopologyManager.delete_topology` tears the
+  lab down first (`teardown_topology`: containerlab `destroy`, or on the Docker backend the containers and networks),
+  asks the backend to `purge` (containerlab: removes `~/ntt-labs/<lab>` through the runner image, `rm -rf` in a container
+  with only the lab directory mounted, since containerlab wrote it as root), and only then deletes the rows; if the lab
+  cannot be removed the answer is 502 and the rows stay, so the delete can be repeated. The containerlab backend's
+  `remove_node` also removes any container still carrying the node's name. Unit tests with the runner and Docker faked.
+  **Live 2026-12-05** on mini-pc: an active topology with one daemon deleted in one call (1 s): no container, `/daemons`,
+  `/hosts` and `/topologies` empty, `~/ntt-labs` holds only `support/`; the full UI spec below deletes the running
+  `uitest` through the UI the same way (step 8). F-9 is fixed.
 
 ## Fixes and the re-check on the lab host (2026-12-05)
 
@@ -282,7 +295,9 @@ drives the real UI in Chromium against the lab on mini-pc through an ssh tunnel 
 Established neighbors on the dashboard, configures BMP and sees three peers, sees NetFlow top talkers, creates two hosts
 and runs a ping between them on the testing page, then stops and deletes the topology. Any console error, page error,
 failed request or HTTP error fails it, except 502/500 answers on `/proxy/<node>/` for a node that is starting,
-restarting or gone (about 50 per run, counted). Seven steps pass; the eighth is `test.fixme` (F-9).
+restarting or gone (50 to 80 per run, counted). With F-9 and `bmp/stats` fixed all eight steps pass live (step 7 stops
+the topology and brings it back, through the API because the UI's 30 s request limit is shorter than the lab's
+restart; step 8 deletes the running topology through the UI): `8 passed (2.2m)`.
 
 The first run found that the UI had not been driven since the containerlab port, in 8 places; all were UI defects and
 are fixed with unit tests (commits a4e93f0 to ff76ae2): the topology page could not create, edit, load or delete a
@@ -296,8 +311,8 @@ URLs instead of `/proxy/<node>`) and nothing loaded the neighbors; the first pag
 page's own server before the manager was found; two console warnings (an unstable top-talkers selector on every page, a
 WebSocket closed while connecting on the testing page).
 
-Seen and not changed: `/proxy/monitoring/bmp/stats` is 404 (T-9, absent on purpose), so "BMP Statistics" shows 0 total
-peers while three are listed; the testing page offers a host's data-network interface with its management address.
+Seen and since fixed: `/proxy/monitoring/bmp/stats` was 404 (T-9), so "BMP Statistics" showed 0 total peers while three
+were listed (now served, 2b600b2). Seen and not changed: the testing page offers a host's data-network interface with its management address.
 
 Cleaned up: `GET /topologies`, `/daemons` and `/hosts` are empty, `~/ntt-labs` holds only `support/` (`ntt_uitest` and
 `ntt_uitest2` removed through Docker), the stack is running.
