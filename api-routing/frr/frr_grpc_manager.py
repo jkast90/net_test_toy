@@ -6,10 +6,11 @@ Performance: 4x faster than vtysh for large datasets
 Architecture: Persistent gRPC connections, YANG-modeled data
 """
 
-import grpc
 import json
 import logging
-from typing import List, Dict, Optional
+from typing import Any
+
+import grpc
 
 try:
     import frr_northbound_pb2 as frr_pb2
@@ -24,6 +25,12 @@ logging.basicConfig(
 )
 logger = logging.getLogger("frr-grpc")
 
+# YANG paths into the bgpd control-plane protocol.
+_BGPD = (
+    "/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp"
+)
+_IPV4_UNICAST = _BGPD + "/afi-safis/afi-safi[afi-safi-name='frr-routing:ipv4-unicast']/ipv4-unicast"
+
 
 class FRRgRPCManager:
     """
@@ -37,7 +44,7 @@ class FRRgRPCManager:
     Data Format: YANG-modeled (JSON/XML)
     """
 
-    def __init__(self, grpc_host='localhost', bgpd_port=50052, zebra_port=50051):
+    def __init__(self, grpc_host: str = "localhost", bgpd_port: int = 50052, zebra_port: int = 50051) -> None:
         """
         Initialize gRPC connections to FRR daemons.
 
@@ -47,30 +54,35 @@ class FRRgRPCManager:
             zebra_port: Zebra daemon gRPC port (default: 50051)
         """
         # BGP daemon connection
-        self.bgpd_channel = grpc.insecure_channel(f'{grpc_host}:{bgpd_port}')
+        self.bgpd_channel = grpc.insecure_channel(f"{grpc_host}:{bgpd_port}")
         self.bgpd_stub = frr_grpc.NorthboundStub(self.bgpd_channel)
 
         # Zebra daemon connection
-        self.zebra_channel = grpc.insecure_channel(f'{grpc_host}:{zebra_port}')
+        self.zebra_channel = grpc.insecure_channel(f"{grpc_host}:{zebra_port}")
         self.zebra_stub = frr_grpc.NorthboundStub(self.zebra_channel)
 
         logger.info(f"[FRR gRPC] Connected to BGPd:{bgpd_port}, Zebra:{zebra_port}")
 
-    def get_capabilities(self) -> Dict:
+    def get_capabilities(self) -> dict[str, Any]:
         """Get FRR daemon capabilities"""
         request = frr_pb2.GetCapabilitiesRequest()
         response = self.bgpd_stub.GetCapabilities(request)
 
         # Convert enums to their integer values for JSON serialization
         return {
-            'frr_version': str(response.frr_version),
-            'supported_modules': [str(m) for m in response.supported_modules],
-            'supported_encodings': [int(e) for e in response.supported_encodings]
+            "frr_version": str(response.frr_version),
+            "supported_modules": [str(m) for m in response.supported_modules],
+            "supported_encodings": [int(e) for e in response.supported_encodings],
         }
 
-    def advertise_route(self, prefix: str, next_hop: str,
-                       community: str = None, as_path: str = None,
-                       med: int = None) -> Dict:
+    def advertise_route(
+        self,
+        prefix: str,
+        next_hop: str,
+        community: str | None = None,
+        as_path: str | None = None,
+        med: int | None = None,
+    ) -> dict[str, Any]:
         """
         Advertise BGP route via gRPC.
 
@@ -87,7 +99,7 @@ class FRRgRPCManager:
             Response dict with success status
         """
         # Build YANG path for BGP route configuration
-        path = f"/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp/afi-safis/afi-safi[afi-safi-name='frr-routing:ipv4-unicast']/ipv4-unicast/network-config[prefix='{prefix}']"
+        path = f"{_IPV4_UNICAST}/network-config[prefix='{prefix}']"
 
         # Create configuration request
         request = frr_pb2.SetRequest()
@@ -95,10 +107,7 @@ class FRRgRPCManager:
         update.path = path
 
         # Build configuration data (using JSON encoding)
-        config_data = {
-            "prefix": prefix,
-            "nexthop": next_hop
-        }
+        config_data: dict[str, Any] = {"prefix": prefix, "nexthop": next_hop}
 
         if community:
             config_data["community"] = community
@@ -111,14 +120,14 @@ class FRRgRPCManager:
 
         # Execute configuration
         try:
-            response = self.bgpd_stub.Set(request)
+            self.bgpd_stub.Set(request)
             logger.info(f"[FRR gRPC] Advertised route {prefix} via gRPC")
             return {"success": True, "message": f"Route {prefix} advertised"}
         except grpc.RpcError as e:
             logger.error(f"[FRR gRPC] Failed to advertise route: {e}")
             return {"success": False, "error": str(e)}
 
-    def withdraw_route(self, prefix: str) -> Dict:
+    def withdraw_route(self, prefix: str) -> dict[str, Any]:
         """
         Withdraw BGP route via gRPC.
 
@@ -128,21 +137,21 @@ class FRRgRPCManager:
         Returns:
             Response dict with success status
         """
-        path = f"/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp/afi-safis/afi-safi[afi-safi-name='frr-routing:ipv4-unicast']/ipv4-unicast/network-config[prefix='{prefix}']"
+        path = f"{_IPV4_UNICAST}/network-config[prefix='{prefix}']"
 
         request = frr_pb2.SetRequest()
         delete = request.delete.add()
         delete.path = path
 
         try:
-            response = self.bgpd_stub.Set(request)
+            self.bgpd_stub.Set(request)
             logger.info(f"[FRR gRPC] Withdrew route {prefix} via gRPC")
             return {"success": True, "message": f"Route {prefix} withdrawn"}
         except grpc.RpcError as e:
             logger.error(f"[FRR gRPC] Failed to withdraw route: {e}")
             return {"success": False, "error": str(e)}
 
-    def get_bgp_neighbors(self) -> List[Dict]:
+    def get_bgp_neighbors(self) -> list[dict[str, Any]]:
         """
         Get BGP neighbors via gRPC (streaming).
 
@@ -152,7 +161,9 @@ class FRRgRPCManager:
             List of neighbor dictionaries
         """
         request = frr_pb2.GetRequest()
-        request.path.append("/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp/neighbors")
+        request.path.append(
+            "/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp/neighbors"
+        )
         request.type = frr_pb2.GetRequest.ALL
         request.encoding = frr_pb2.JSON
 
@@ -169,7 +180,7 @@ class FRRgRPCManager:
             logger.error(f"[FRR gRPC] Failed to get neighbors: {e}")
             return []
 
-    def get_bgp_routes(self, prefix: str = None) -> List[Dict]:
+    def get_bgp_routes(self, prefix: str | None = None) -> list[dict[str, Any]]:
         """
         Get BGP routes via gRPC (streaming).
 
@@ -180,9 +191,9 @@ class FRRgRPCManager:
             List of route dictionaries
         """
         if prefix:
-            path = f"/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp/afi-safis/afi-safi[afi-safi-name='frr-routing:ipv4-unicast']/ipv4-unicast/network-config[prefix='{prefix}']"
+            path = f"{_IPV4_UNICAST}/network-config[prefix='{prefix}']"
         else:
-            path = "/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp/afi-safis/afi-safi[afi-safi-name='frr-routing:ipv4-unicast']/ipv4-unicast"
+            path = _IPV4_UNICAST
 
         request = frr_pb2.GetRequest()
         request.path.append(path)
@@ -201,8 +212,9 @@ class FRRgRPCManager:
             logger.error(f"[FRR gRPC] Failed to get routes: {e}")
             return []
 
-    def configure_neighbor(self, neighbor_ip: str, remote_asn: int,
-                          local_asn: int = None, description: str = None) -> Dict:
+    def configure_neighbor(
+        self, neighbor_ip: str, remote_asn: int, local_asn: int | None = None, description: str | None = None
+    ) -> dict[str, Any]:
         """
         Configure BGP neighbor via gRPC.
 
@@ -215,7 +227,7 @@ class FRRgRPCManager:
         Returns:
             Response dict with success status
         """
-        path = f"/frr-routing:routing/control-plane-protocols/control-plane-protocol[type='frr-bgp:bgp'][name='bgpd']/frr-bgp:bgp/neighbors/neighbor[remote-address='{neighbor_ip}']"
+        path = f"{_BGPD}/neighbors/neighbor[remote-address='{neighbor_ip}']"
 
         request = frr_pb2.SetRequest()
         update = request.update.add()
@@ -225,7 +237,7 @@ class FRRgRPCManager:
             "remote-address": neighbor_ip,
             "peer-group": "EBGP",
             "peer-type": "frr-bgp-types:external",
-            "remote-asn": remote_asn
+            "remote-asn": remote_asn,
         }
 
         if local_asn:
@@ -236,14 +248,14 @@ class FRRgRPCManager:
         update.value = json.dumps(config_data).encode()
 
         try:
-            response = self.bgpd_stub.Set(request)
+            self.bgpd_stub.Set(request)
             logger.info(f"[FRR gRPC] Configured neighbor {neighbor_ip} (AS {remote_asn})")
             return {"success": True, "message": f"Neighbor {neighbor_ip} configured"}
         except grpc.RpcError as e:
             logger.error(f"[FRR gRPC] Failed to configure neighbor: {e}")
             return {"success": False, "error": str(e)}
 
-    def save_config(self) -> Dict:
+    def save_config(self) -> dict[str, Any]:
         """
         Save running configuration to startup config.
 
@@ -268,7 +280,7 @@ class FRRgRPCManager:
             logger.error(f"[FRR gRPC] Failed to save config: {e}")
             return {"success": False, "error": str(e)}
 
-    def get_all_neighbors_full_state(self) -> list[dict]:
+    def get_all_neighbors_full_state(self) -> list[dict[str, Any]]:
         """
         Get full state of all BGP neighbors (stub implementation).
         TODO: Implement via gRPC GetCapabilities/Get RPC
@@ -276,7 +288,7 @@ class FRRgRPCManager:
         logger.warning("[FRR gRPC] get_all_neighbors_full_state() not yet implemented - returning empty list")
         return []
 
-    def close(self):
+    def close(self) -> None:
         """Close gRPC channels"""
         self.bgpd_channel.close()
         self.zebra_channel.close()

@@ -1,13 +1,16 @@
 """
 IPsec Manager - Manages StrongSwan IPsec tunnel operations
 """
-from fastapi import HTTPException
-from typing import List, Dict, Optional
-import docker
+
 import logging
 import re
 import secrets
-from .base import BaseManager
+from typing import Any
+
+import docker
+from fastapi import HTTPException
+
+from .base import BaseManager, as_text, stdout_text
 
 logger = logging.getLogger("container-manager")
 
@@ -19,13 +22,22 @@ class IPsecManager(BaseManager):
         """Generate a secure pre-shared key"""
         return secrets.token_urlsafe(length)
 
-    def _generate_swanctl_config(self, tunnel_name: str, local_ip: str, remote_ip: str,
-                                  tunnel_ip: str, tunnel_network: str, psk: str,
-                                  ike_version: int = 2,
-                                  ike_cipher: str = "aes256-sha256-modp2048",
-                                  esp_cipher: str = "aes256-sha256",
-                                  ike_lifetime: int = 86400, sa_lifetime: int = 3600,
-                                  dpd_delay: int = 30, dpd_timeout: int = 120) -> str:
+    def _generate_swanctl_config(
+        self,
+        tunnel_name: str,
+        local_ip: str,
+        remote_ip: str,
+        tunnel_ip: str,
+        tunnel_network: str,
+        psk: str,
+        ike_version: int = 2,
+        ike_cipher: str = "aes256-sha256-modp2048",
+        esp_cipher: str = "aes256-sha256",
+        ike_lifetime: int = 86400,
+        sa_lifetime: int = 3600,
+        dpd_delay: int = 30,
+        dpd_timeout: int = 120,
+    ) -> str:
         """Generate swanctl.conf configuration for a tunnel"""
         config = f"""connections {{
     {tunnel_name} {{
@@ -67,9 +79,16 @@ secrets {{
 """
         return config
 
-    def _generate_ipsec_conf(self, tunnel_name: str, local_ip: str, remote_ip: str,
-                             tunnel_ip: str, remote_tunnel_ip: str,
-                             psk: str, ike_version: int = 2) -> str:
+    def _generate_ipsec_conf(
+        self,
+        tunnel_name: str,
+        local_ip: str,
+        remote_ip: str,
+        tunnel_ip: str,
+        remote_tunnel_ip: str,
+        psk: str,
+        ike_version: int = 2,
+    ) -> str:
         """Generate ipsec.conf configuration (legacy format) with VTI support"""
         # Use point-to-point tunnel IPs as traffic selectors - this is what VTI expects
         config = f"""conn {tunnel_name}
@@ -92,12 +111,20 @@ secrets {{
 """
         return config
 
-    def create_ipsec_tunnel(self, container_name: str, tunnel_name: str, local_ip: str,
-                            remote_ip: str, tunnel_ip: str, tunnel_network: str = '30',
-                            psk: Optional[str] = None, ike_version: int = 2,
-                            ike_cipher: str = "aes256-sha256-modp2048",
-                            esp_cipher: str = "aes256-sha256",
-                            topology_name: Optional[str] = None) -> Dict:
+    def create_ipsec_tunnel(
+        self,
+        container_name: str,
+        tunnel_name: str,
+        local_ip: str,
+        remote_ip: str,
+        tunnel_ip: str,
+        tunnel_network: str = "30",
+        psk: str | None = None,
+        ike_version: int = 2,
+        ike_cipher: str = "aes256-sha256-modp2048",
+        esp_cipher: str = "aes256-sha256",
+        topology_name: str | None = None,
+    ) -> dict[str, Any]:
         """
         Create an IPsec tunnel on a container using StrongSwan.
 
@@ -127,13 +154,13 @@ secrets {{
         try:
             # Check if container_name is an external node
             external_nodes = self.db.list_external_nodes()
-            is_external_container = any(node['name'] == container_name for node in external_nodes)
+            is_external_container = any(node["name"] == container_name for node in external_nodes)
 
             if is_external_container:
                 logger.info(f"[IPsecManager] Container '{container_name}' is an external node, saving to database only")
 
                 if topology_name is None:
-                    topology_name = 'default'
+                    topology_name = "default"
 
                 self.db.create_ipsec_tunnel(
                     container_name=container_name,
@@ -146,7 +173,7 @@ secrets {{
                     ike_version=ike_version,
                     ike_cipher=ike_cipher,
                     esp_cipher=esp_cipher,
-                    topology_name=topology_name
+                    topology_name=topology_name,
                 )
 
                 return {
@@ -159,7 +186,7 @@ secrets {{
                     "psk": psk,
                     "status": "saved_to_database",
                     "is_external": True,
-                    "message": "External node - tunnel configuration saved to database only"
+                    "message": "External node - tunnel configuration saved to database only",
                 }
 
             # Get container
@@ -170,41 +197,39 @@ secrets {{
             if exit_code != 0:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"StrongSwan not installed on container '{container_name}'. Install with: apt-get install strongswan"
+                    detail=(
+                        f"StrongSwan not installed on container '{container_name}'. Install with: apt-get install "
+                        f"strongswan"
+                    ),
                 )
 
             # Generate configuration
             ipsec_secrets = f'{local_ip} {remote_ip} : PSK "{psk}"\n'
 
             # Write secrets file
-            exit_code, output = container.exec_run(
-                f"sh -c 'echo \"{ipsec_secrets}\" >> /etc/ipsec.secrets'"
-            )
+            exit_code, output = container.exec_run(f"sh -c 'echo \"{ipsec_secrets}\" >> /etc/ipsec.secrets'")
             if exit_code != 0:
-                logger.warning(f"Failed to write ipsec.secrets: {output.decode()}")
+                logger.warning(f"Failed to write ipsec.secrets: {as_text(output)}")
 
             # Generate and write ipsec.conf
             # Calculate remote tunnel IP (assume point-to-point /30 network)
             # In a /30, if we have .1, the peer is .2 and vice versa
-            tunnel_ip_parts = tunnel_ip.split('.')
+            tunnel_ip_parts = tunnel_ip.split(".")
             last_octet = int(tunnel_ip_parts[3])
             # For /30: x.x.x.1 pairs with x.x.x.2
             if last_octet % 2 == 1:
-                remote_tunnel_ip = '.'.join(tunnel_ip_parts[:3] + [str(last_octet + 1)])
+                remote_tunnel_ip = ".".join(tunnel_ip_parts[:3] + [str(last_octet + 1)])
             else:
-                remote_tunnel_ip = '.'.join(tunnel_ip_parts[:3] + [str(last_octet - 1)])
+                remote_tunnel_ip = ".".join(tunnel_ip_parts[:3] + [str(last_octet - 1)])
 
             ipsec_conf = self._generate_ipsec_conf(
-                tunnel_name, local_ip, remote_ip, tunnel_ip, remote_tunnel_ip,
-                psk, ike_version
+                tunnel_name, local_ip, remote_ip, tunnel_ip, remote_tunnel_ip, psk, ike_version
             )
 
             # Append to ipsec.conf
-            exit_code, output = container.exec_run(
-                f"sh -c 'cat >> /etc/ipsec.conf << \"EOF\"\n{ipsec_conf}\nEOF'"
-            )
+            exit_code, output = container.exec_run(f"sh -c 'cat >> /etc/ipsec.conf << \"EOF\"\n{ipsec_conf}\nEOF'")
             if exit_code != 0:
-                error_msg = output.decode() if output else "Unknown error"
+                error_msg = as_text(output) if output else "Unknown error"
                 raise Exception(f"Failed to write ipsec.conf: {error_msg}")
 
             # Create VTI interface for route-based VPN
@@ -215,7 +240,7 @@ secrets {{
                 f"ip link set {vti_name} up",
                 "sysctl -w net.ipv4.conf.all.forwarding=1",
                 f"sysctl -w net.ipv4.conf.{vti_name}.disable_policy=1",
-                f"sysctl -w net.ipv4.conf.{vti_name}.rp_filter=0"
+                f"sysctl -w net.ipv4.conf.{vti_name}.rp_filter=0",
             ]
 
             for cmd in commands:
@@ -231,27 +256,23 @@ secrets {{
 
             # Install the route policy (non-blocking)
             exit_code, output = container.exec_run(f"ipsec route {tunnel_name}")
-            route_output = output.decode() if output else ""
 
             # Try to initiate the connection with a timeout (5 seconds)
             # This is non-blocking since auto=route will handle on-demand negotiation
-            exit_code, output = container.exec_run(
-                f"timeout 5 ipsec up {tunnel_name} || true",
-                demux=True
-            )
-            ipsec_output = output[0].decode() if output and output[0] else ""
+            exit_code, output = container.exec_run(f"timeout 5 ipsec up {tunnel_name} || true", demux=True)
+            ipsec_output = stdout_text(output) if output else ""
 
             # Auto-detect topology if not provided
             if topology_name is None:
                 daemon = self.db.get_daemon(container_name)
                 if daemon:
-                    topology_name = daemon.get('topology_name', 'default')
+                    topology_name = daemon.get("topology_name", "default")
                 else:
                     host = self.db.get_host(container_name)
                     if host:
-                        topology_name = host.get('topology_name', 'default')
+                        topology_name = host.get("topology_name", "default")
                     else:
-                        topology_name = 'default'
+                        topology_name = "default"
 
             # Save to database
             self.db.create_ipsec_tunnel(
@@ -265,12 +286,12 @@ secrets {{
                 ike_version=ike_version,
                 ike_cipher=ike_cipher,
                 esp_cipher=esp_cipher,
-                topology_name=topology_name
+                topology_name=topology_name,
             )
 
             # Get tunnel status
             exit_code, status_output = container.exec_run(f"ipsec status {tunnel_name}")
-            status_info = status_output.decode() if status_output else ""
+            status_info = as_text(status_output) if status_output else ""
 
             result = {
                 "container_name": container_name,
@@ -284,7 +305,7 @@ secrets {{
                 "ike_version": ike_version,
                 "status": "created",
                 "ipsec_output": ipsec_output,
-                "status_info": status_info
+                "status_info": status_info,
             }
 
             logger.info(f"[IPsecManager] IPsec tunnel '{tunnel_name}' created on '{container_name}'")
@@ -292,14 +313,14 @@ secrets {{
 
         except docker.errors.NotFound:
             logger.error(f"[IPsecManager] Container '{container_name}' not found")
-            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found")
+            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found") from None
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[IPsecManager] Failed to create IPsec tunnel: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to create IPsec tunnel: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to create IPsec tunnel: {str(e)}") from e
 
-    def delete_ipsec_tunnel(self, container_name: str, tunnel_name: str) -> Dict:
+    def delete_ipsec_tunnel(self, container_name: str, tunnel_name: str) -> dict[str, Any]:
         """
         Delete an IPsec tunnel from a container.
 
@@ -333,17 +354,13 @@ secrets {{
             # Delete from database
             self.db.delete_ipsec_tunnel(container_name, tunnel_name)
 
-            return {
-                "container_name": container_name,
-                "tunnel_name": tunnel_name,
-                "status": "deleted"
-            }
+            return {"container_name": container_name, "tunnel_name": tunnel_name, "status": "deleted"}
 
         except Exception as e:
             logger.error(f"[IPsecManager] Failed to delete IPsec tunnel: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to delete IPsec tunnel: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to delete IPsec tunnel: {str(e)}") from e
 
-    def list_ipsec_tunnels(self, container_name: Optional[str] = None) -> List[Dict]:
+    def list_ipsec_tunnels(self, container_name: str | None = None) -> list[dict[str, Any]]:
         """
         List IPsec tunnels, optionally filtered by container.
 
@@ -355,7 +372,7 @@ secrets {{
         """
         return self.db.list_ipsec_tunnels(container_name)
 
-    def get_ipsec_tunnel_state(self, container_name: str, tunnel_name: str) -> Dict:
+    def get_ipsec_tunnel_state(self, container_name: str, tunnel_name: str) -> dict[str, Any]:
         """
         Get detailed state of an IPsec tunnel in a container.
 
@@ -381,16 +398,16 @@ secrets {{
                     "db_config": db_config,
                     "container_exists": False,
                     "tunnel_exists": False,
-                    "status": "container_not_found"
+                    "status": "container_not_found",
                 }
 
             # Get IPsec status
             exit_code, output = container.exec_run(f"ipsec status {tunnel_name}")
-            status_output = output.decode() if output else ""
+            status_output = as_text(output) if output else ""
 
             # Get detailed SA info
             exit_code, output = container.exec_run(f"ipsec statusall {tunnel_name}")
-            statusall_output = output.decode() if output else ""
+            statusall_output = as_text(output) if output else ""
 
             # Parse IKE SA state
             ike_established = "ESTABLISHED" in statusall_output
@@ -399,7 +416,7 @@ secrets {{
             # Extract stats
             bytes_in = None
             bytes_out = None
-            bytes_match = re.search(r'(\d+) bytes_i.*?(\d+) bytes_o', statusall_output)
+            bytes_match = re.search(r"(\d+) bytes_i.*?(\d+) bytes_o", statusall_output)
             if bytes_match:
                 bytes_in = int(bytes_match.group(1))
                 bytes_out = int(bytes_match.group(2))
@@ -408,7 +425,7 @@ secrets {{
             vti_name = f"vti-{tunnel_name[:8]}"
             exit_code, vti_output = container.exec_run(f"ip addr show {vti_name}")
             vti_exists = exit_code == 0
-            vti_info = vti_output.decode() if vti_output else ""
+            vti_info = as_text(vti_output) if vti_output else ""
 
             actual_state = {
                 "ike_established": ike_established,
@@ -418,7 +435,7 @@ secrets {{
                 "vti_exists": vti_exists,
                 "vti_info": vti_info,
                 "status_output": status_output,
-                "statusall_output": statusall_output
+                "statusall_output": statusall_output,
             }
 
             # Determine overall status
@@ -435,14 +452,14 @@ secrets {{
                 "container_exists": True,
                 "db_config": db_config,
                 "actual_state": actual_state,
-                "status": status
+                "status": status,
             }
 
         except Exception as e:
             logger.error(f"[IPsecManager] Failed to get tunnel state: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to get tunnel state: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get tunnel state: {str(e)}") from e
 
-    def restart_ipsec_tunnel(self, container_name: str, tunnel_name: str) -> Dict:
+    def restart_ipsec_tunnel(self, container_name: str, tunnel_name: str) -> dict[str, Any]:
         """
         Restart an IPsec tunnel connection.
 
@@ -462,28 +479,29 @@ secrets {{
             container.exec_run(f"ipsec down {tunnel_name}")
             exit_code, output = container.exec_run(f"ipsec up {tunnel_name}")
 
-            ipsec_output = output.decode() if output else ""
+            ipsec_output = as_text(output) if output else ""
 
             # Get new status
             exit_code, status_output = container.exec_run(f"ipsec status {tunnel_name}")
-            status_info = status_output.decode() if status_output else ""
+            status_info = as_text(status_output) if status_output else ""
 
             return {
                 "container_name": container_name,
                 "tunnel_name": tunnel_name,
                 "action": "restarted",
                 "output": ipsec_output,
-                "status": status_info
+                "status": status_info,
             }
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found")
+            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found") from None
         except Exception as e:
             logger.error(f"[IPsecManager] Failed to restart tunnel: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to restart tunnel: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to restart tunnel: {str(e)}") from e
 
-    def test_ipsec_tunnel_connectivity(self, container_name: str, tunnel_name: str,
-                                        remote_ip: Optional[str] = None) -> Dict:
+    def test_ipsec_tunnel_connectivity(
+        self, container_name: str, tunnel_name: str, remote_ip: str | None = None
+    ) -> dict[str, Any]:
         """
         Test connectivity through an IPsec tunnel.
 
@@ -504,23 +522,17 @@ secrets {{
             if not remote_ip:
                 db_config = self.db.get_ipsec_tunnel(container_name, tunnel_name)
                 if not db_config:
-                    raise HTTPException(
-                        status_code=404,
-                        detail=f"Tunnel '{tunnel_name}' not found in database"
-                    )
-                remote_ip = db_config.get('remote_ip')
+                    raise HTTPException(status_code=404, detail=f"Tunnel '{tunnel_name}' not found in database")
+                remote_ip = db_config.get("remote_ip")
 
             # Ping through the tunnel
-            exit_code, output = container.exec_run(
-                f"sh -c 'ping -c 4 -W 2 {remote_ip}'",
-                demux=False
-            )
+            exit_code, output = container.exec_run(f"sh -c 'ping -c 4 -W 2 {remote_ip}'", demux=False)
 
-            ping_output = output.decode() if output else ""
+            ping_output = as_text(output) if output else ""
 
             # Parse ping statistics
-            packets_match = re.search(r'(\d+) packets transmitted, (\d+) received', ping_output)
-            rtt_match = re.search(r'rtt min/avg/max/mdev = ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+) ms', ping_output)
+            packets_match = re.search(r"(\d+) packets transmitted, (\d+) received", ping_output)
+            rtt_match = re.search(r"rtt min/avg/max/mdev = ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+) ms", ping_output)
 
             if packets_match:
                 transmitted = int(packets_match.group(1))
@@ -531,7 +543,7 @@ secrets {{
                 received = 0
                 loss_percent = 100
 
-            result = {
+            result: dict[str, Any] = {
                 "container_name": container_name,
                 "tunnel_name": tunnel_name,
                 "remote_ip": remote_ip,
@@ -539,7 +551,7 @@ secrets {{
                 "packets_transmitted": transmitted,
                 "packets_received": received,
                 "packet_loss_percent": loss_percent,
-                "output": ping_output
+                "output": ping_output,
             }
 
             if rtt_match:
@@ -547,20 +559,20 @@ secrets {{
                     "min": float(rtt_match.group(1)),
                     "avg": float(rtt_match.group(2)),
                     "max": float(rtt_match.group(3)),
-                    "mdev": float(rtt_match.group(4))
+                    "mdev": float(rtt_match.group(4)),
                 }
 
             return result
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found")
+            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found") from None
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[IPsecManager] Failed to test connectivity: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to test connectivity: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to test connectivity: {str(e)}") from e
 
-    def diagnose_ipsec_tunnel(self, container_name: str, tunnel_name: str) -> Dict:
+    def diagnose_ipsec_tunnel(self, container_name: str, tunnel_name: str) -> dict[str, Any]:
         """
         Diagnose common IPsec tunnel issues.
 
@@ -575,12 +587,12 @@ secrets {{
 
         try:
             container = self.client.containers.get(container_name)
-            diagnostics = {
+            diagnostics: dict[str, Any] = {
                 "container_name": container_name,
                 "tunnel_name": tunnel_name,
                 "issues": [],
                 "recommendations": [],
-                "status": "healthy"
+                "status": "healthy",
             }
 
             # 1. Check if StrongSwan is running
@@ -593,7 +605,7 @@ secrets {{
 
             # 2. Check if connection exists in config
             exit_code, output = container.exec_run(f"ipsec status {tunnel_name}")
-            status_output = output.decode() if output else ""
+            status_output = as_text(output) if output else ""
 
             if "no matching" in status_output.lower() or exit_code != 0:
                 diagnostics["issues"].append(f"Connection '{tunnel_name}' not found in IPsec configuration")
@@ -603,7 +615,7 @@ secrets {{
 
             # 3. Check IKE SA status
             exit_code, output = container.exec_run(f"ipsec statusall {tunnel_name}")
-            statusall = output.decode() if output else ""
+            statusall = as_text(output) if output else ""
 
             if "ESTABLISHED" not in statusall:
                 diagnostics["issues"].append("IKE SA is not established")
@@ -629,7 +641,7 @@ secrets {{
             db_config = self.db.get_ipsec_tunnel(container_name, tunnel_name)
             if db_config:
                 # Check if remote is reachable
-                remote_ip = db_config.get('remote_ip')
+                remote_ip = db_config.get("remote_ip")
                 if remote_ip:
                     exit_code, _ = container.exec_run(f"ping -c 2 -W 2 {remote_ip}")
                     if exit_code != 0:
@@ -646,7 +658,7 @@ secrets {{
             return diagnostics
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found")
+            raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found") from None
         except Exception as e:
             logger.error(f"[IPsecManager] Failed to diagnose tunnel: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to diagnose tunnel: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to diagnose tunnel: {str(e)}") from e

@@ -2,36 +2,48 @@
 Container Management API
 Provides endpoints for managing BGP daemon and host containers
 """
+
+import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-import logging
-import httpx
 
-from .container_manager import ContainerManager
-from .websocket_manager import bmp_manager, netflow_manager, netflow_flows_manager
-from ..utils import discover_monitoring_services
-from ..managers.tap_manager import TapManager
 from ..managers.ipsec_manager import IPsecManager
+from ..managers.tap_manager import TapManager
+from ..routes import ipsec_routes
 
 # Import route setup functions
 from ..routes.daemon_routes import setup_daemon_routes
 from ..routes.host_routes import setup_host_routes
-from ..routes.network_routes import setup_network_routes
-from ..routes.topology_routes import setup_topology_routes
 from ..routes.lab_routes import setup_lab_routes
-from ..routes.tunnel_routes import setup_tunnel_routes
 from ..routes.netflow_routes import setup_netflow_routes
-from ..routes.websocket_routes import setup_websocket_routes
+from ..routes.network_routes import setup_network_routes
 from ..routes.proxy_routes import setup_proxy_routes
-from ..routes.utility_routes import setup_utility_routes
 from ..routes.tap_routes import setup_tap_routes
-from ..routes import ipsec_routes
-
+from ..routes.topology_routes import setup_topology_routes
+from ..routes.tunnel_routes import setup_tunnel_routes
+from ..routes.utility_routes import setup_utility_routes
+from ..routes.websocket_routes import setup_websocket_routes
+from ..utils import discover_monitoring_services
+from .container_manager import ContainerManager
+from .websocket_manager import bmp_manager, netflow_flows_manager, netflow_manager
 
 # Set up logging
 logger = logging.getLogger("container-api")
 
-app = FastAPI(title="NetStream Container Management API")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Run the startup step; there is nothing to do on shutdown."""
+    await connect_to_mgmt_network()
+    yield
+
+
+app = FastAPI(title="NetStream Container Management API", lifespan=lifespan)
 
 # Add CORS middleware
 app.add_middleware(
@@ -59,15 +71,12 @@ http_client = httpx.AsyncClient(timeout=30.0)
 
 # Setup utility routes first (needed for get_config)
 utility_router = setup_utility_routes(
-    app,
-    container_manager,
-    discover_monitoring_services,
-    container_manager.list_daemons,
-    container_manager.list_hosts
+    app, container_manager, discover_monitoring_services, container_manager.list_daemons, container_manager.list_hosts
 )
 
+
 # Get config function for proxy routes
-def get_config_func(request: Request):
+def get_config_func(request: Request) -> dict[str, Any]:
     """Get configuration for proxy routes"""
     import os
 
@@ -94,7 +103,7 @@ def get_config_func(request: Request):
         monitoring_info = {
             "url": None,
             "bmp": {"tcp_port": None, "endpoints": {}},
-            "netflow": {"udp_port": None, "endpoints": {}, "websocket": None}
+            "netflow": {"udp_port": None, "endpoints": {}, "websocket": None},
         }
 
     return {
@@ -113,10 +122,11 @@ def get_config_func(request: Request):
                 "websockets": {
                     "bgp_stream": f"ws://{base_host}:{daemon['api_port']}/bgp/ws/stream",
                     "neighbors": f"ws://{base_host}:{daemon['api_port']}/bgp/ws/neighbors",
-                    "routes": f"ws://{base_host}:{daemon['api_port']}/bgp/ws/routes"
-                }
+                    "routes": f"ws://{base_host}:{daemon['api_port']}/bgp/ws/routes",
+                },
             }
-            for daemon in daemons if daemon["status"] == "running"
+            for daemon in daemons
+            if daemon["status"] == "running"
         ],
         "hosts": [
             {
@@ -132,12 +142,14 @@ def get_config_func(request: Request):
                 "websockets": {
                     "tools_start": f"ws://{base_host}:{host['api_port']}/tools/ws/start",
                     "tools_active": f"ws://{base_host}:{host['api_port']}/tools/ws/active",
-                    "traffic_active": f"ws://{base_host}:{host['api_port']}/traffic/ws/active"
-                }
+                    "traffic_active": f"ws://{base_host}:{host['api_port']}/traffic/ws/active",
+                },
             }
-            for host in hosts if host["status"] == "running"
-        ]
+            for host in hosts
+            if host["status"] == "running"
+        ],
     }
+
 
 # Setup all routes
 daemon_router = setup_daemon_routes(app, container_manager)
@@ -147,7 +159,9 @@ topology_router = setup_topology_routes(app, container_manager)
 lab_router = setup_lab_routes(app, container_manager)
 tunnel_router = setup_tunnel_routes(app, container_manager)
 netflow_router = setup_netflow_routes(app, container_manager)
-tap_router = setup_tap_routes(app, tap_manager, discover_monitoring_services, container_manager.client, container_manager.db)
+tap_router = setup_tap_routes(
+    app, tap_manager, discover_monitoring_services, container_manager.client, container_manager.db
+)
 
 # Setup websocket routes (these are registered directly on app)
 setup_websocket_routes(
@@ -157,7 +171,7 @@ setup_websocket_routes(
     netflow_flows_manager,
     discover_monitoring_services,
     container_manager.client,
-    container_manager
+    container_manager,
 )
 
 # Setup proxy routes (these are registered directly on app)
@@ -175,14 +189,14 @@ app.include_router(netflow_router)
 app.include_router(utility_router)
 
 
-@app.on_event("startup")
-async def connect_to_mgmt_network():
+async def connect_to_mgmt_network() -> None:
     """
     Ensure the container-manager is connected to mgmt_network on startup.
     This enables Docker DNS resolution for host/daemon containers when proxying WebSocket connections.
     """
     try:
         import socket
+
         import docker
 
         # Get our own container name/ID
@@ -205,9 +219,9 @@ async def connect_to_mgmt_network():
 
         # Check if already connected
         container.reload()
-        current_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+        current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
-        if 'mgmt_network' in current_networks:
+        if "mgmt_network" in current_networks:
             logger.info("[Startup] Container-manager already connected to mgmt_network")
         else:
             mgmt_network.connect(container)

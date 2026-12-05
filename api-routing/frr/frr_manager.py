@@ -1,12 +1,12 @@
-from functools import lru_cache
 import ipaddress
 import json
 import logging
 import re
 import subprocess
 import sys
+from functools import lru_cache
 from pathlib import Path
-from typing import Optional, List, Dict
+from typing import Any
 
 from fastapi import HTTPException
 
@@ -27,25 +27,26 @@ logging.basicConfig(
 )
 logger = logging.getLogger("uvicorn.error")
 
+
 class FRRManager(BGPManagerInterface):
-    def __init__(self, asn: int, router_id: str, iface: str = "eth0", prefix_list: str = "OUT"):
+    def __init__(self, asn: int, router_id: str, iface: str = "eth0", prefix_list: str = "OUT") -> None:
         self.asn = asn
         self.router_id = router_id
         self.iface = iface
         self.prefix_list = prefix_list
 
-    def save_config(self) -> str:
+    def save_config(self) -> Any:
         """Save the current FRR configuration to disk"""
         return self._run("write")
 
-    def _run(self, command: str) -> str:
+    def _run(self, command: str) -> Any:  # the output text, or the parsed JSON for "json" commands
         try:
             output = subprocess.check_output(["vtysh", "-c", command], stderr=subprocess.STDOUT, text=True)
             if "json" in command:
                 try:
                     # Extract JSON from output (skip any warning messages before the JSON)
                     # Look for JSON starting on a new line (after warnings)
-                    lines = output.split('\n')
+                    lines = output.split("\n")
                     json_lines = []
                     found_json_start = False
 
@@ -53,16 +54,16 @@ class FRRManager(BGPManagerInterface):
                         # Skip empty lines and lines that look like warnings/errors
                         if not line.strip():
                             continue
-                        if line.strip().startswith('%') or line.strip().startswith('Configuration'):
+                        if line.strip().startswith("%") or line.strip().startswith("Configuration"):
                             continue
                         # Found start of JSON
-                        if line.strip().startswith('{') or line.strip().startswith('['):
+                        if line.strip().startswith("{") or line.strip().startswith("["):
                             found_json_start = True
                         if found_json_start:
                             json_lines.append(line)
 
                     if json_lines:
-                        json_text = '\n'.join(json_lines)
+                        json_text = "\n".join(json_lines)
                         output = json.loads(json_text)
                     else:
                         # Fallback: try parsing the whole thing
@@ -72,9 +73,9 @@ class FRRManager(BGPManagerInterface):
                     pass
             return output
         except subprocess.CalledProcessError as e:
-            raise HTTPException(status_code=500, detail=f"Command failed: {e.output.strip()}")
+            raise HTTPException(status_code=500, detail=f"Command failed: {e.output.strip()}") from e
 
-    def _configure(self, config_lines: list[str]) -> str:
+    def _configure(self, config_lines: list[str]) -> Any:
         """Run a block of configuration lines in config mode"""
         full = ["conf t"] + config_lines + ["end"]
         return self._run("\n".join(full))
@@ -84,13 +85,13 @@ class FRRManager(BGPManagerInterface):
         prefix: str,
         cidr: str,
         *,
-        next_hop:     Optional[str] = None,
-        community:     Optional[str] = None,   # "65000:1 65000:2"
-        ext_community: Optional[str] = None,  # "rt 65000:1 soo 65000:2"
+        next_hop: str | None = None,
+        community: str | None = None,  # "65000:1 65000:2"
+        ext_community: str | None = None,  # "rt 65000:1 soo 65000:2"
     ) -> None:
         """
-        • Installs a static route to *prefix/cidr* (via next_hop or Null0)  
-        • Adds the prefix to **ip prefix-list OUT**  
+        • Installs a static route to *prefix/cidr* (via next_hop or Null0)
+        • Adds the prefix to **ip prefix-list OUT**
         • For **every** community / ext-community token a *separate*
           ``route-map ADD_COMMS permit <seq>`` stanza is created.
 
@@ -108,11 +109,11 @@ class FRRManager(BGPManagerInterface):
           match ip address prefix-list OUT
           set extcommunity rt 65000:42 additive
         """
-        net        = f"{prefix}/{cidr}"
-        pfx_name   = prefix.replace(".", "_")       # e.g. 198_19_0_0
-        rmap_name  = "ADD_COMMS"
+        net = f"{prefix}/{cidr}"
+        pfx_name = prefix.replace(".", "_")  # e.g. 198_19_0_0
+        rmap_name = "ADD_COMMS"
 
-        pfx_seq_base  = self._next_seq(rf"^ip prefix-list {re.escape(pfx_name)} +seq +(\\d+) ")
+        pfx_seq_base = self._next_seq(rf"^ip prefix-list {re.escape(pfx_name)} +seq +(\\d+) ")
         rmap_seq_base = self._next_seq(rf"^route-map {re.escape(rmap_name)} +permit +(\\d+)")
 
         cfg: list[str] = [
@@ -122,88 +123,98 @@ class FRRManager(BGPManagerInterface):
 
         seq = rmap_seq_base
         for comm in _split_list(community):
-            cfg.extend((
-                f"route-map {rmap_name} permit {seq}",
-                f" match ip address prefix-list {pfx_name}",
-                f" set community {comm} additive",
-                f" continue",
-            ))
+            cfg.extend(
+                (
+                    f"route-map {rmap_name} permit {seq}",
+                    f" match ip address prefix-list {pfx_name}",
+                    f" set community {comm} additive",
+                    " continue",
+                )
+            )
             seq += 5  # keep things tidy (…,20,25,30,…)
 
         for xcomm in _split_list(ext_community):
-            cfg.extend((
-                f"route-map {rmap_name} permit {seq}",
-                f" match ip address prefix-list {pfx_name}",
-                f" set extcommunity {xcomm} additive",
-                f" continue",
-            ))
+            cfg.extend(
+                (
+                    f"route-map {rmap_name} permit {seq}",
+                    f" match ip address prefix-list {pfx_name}",
+                    f" set extcommunity {xcomm} additive",
+                    " continue",
+                )
+            )
             seq += 5
 
         if community == "" and ext_community == "":
-            cfg.extend((
-                f"route-map {rmap_name} permit {seq}",
-                f" match ip address prefix-list {pfx_name}",
-                f" on-match next",
-            ))
+            cfg.extend(
+                (
+                    f"route-map {rmap_name} permit {seq}",
+                    f" match ip address prefix-list {pfx_name}",
+                    " on-match next",
+                )
+            )
             seq += 5
-
 
         # -----------------------------------------------------------------
         # 3) BGP section - ensure redistribute static is enabled and add network statement
         # The network statement directly advertises the prefix into BGP, which works
         # even for connected networks where the static blackhole route doesn't install
         # -----------------------------------------------------------------
-        cfg.extend((
-            f"router bgp {self.asn}",
-            f" address-family ipv4 unicast",
-            f"  redistribute static",
-            f"  network {net}",
-        ))
+        cfg.extend(
+            (
+                f"router bgp {self.asn}",
+                " address-family ipv4 unicast",
+                "  redistribute static",
+                f"  network {net}",
+            )
+        )
         logger.info(cfg)
 
         self._configure(cfg)
         logger.info(
             "[FRR] Advertised %s  comm=%s  ext=%s  next-hop=%s",
-            net, community, ext_community, next_hop or "self",
+            net,
+            community,
+            ext_community,
+            next_hop or "self",
         )
         self.save_config()
         self.clear_bgp_soft()
 
-    def withdraw_route(self, prefix: str, cidr: str):
-        pfx_name   = prefix.replace(".", "_")       # e.g. 198_19_0_0
+    def withdraw_route(self, prefix: str, cidr: str) -> None:
+        pfx_name = prefix.replace(".", "_")  # e.g. 198_19_0_0
         iface = self._detect_iface(prefix)
         logger.info(iface)
         config = [
             f"no ip route {prefix}/{cidr} {iface}",
             f"router bgp {self.asn}",
-            f"address-family ipv4 unicast",
+            "address-family ipv4 unicast",
             f"no ip prefix-list {pfx_name}",
         ]
         self._configure(config)
         self.save_config()
         self.clear_bgp_soft()
 
-    def get_route_status(self, prefix: str, cidr: str) -> str:
+    def get_route_status(self, prefix: str, cidr: str) -> Any:
         return self._run(f"show bgp ipv4 unicast {prefix}/{cidr} json")
 
-    def get_neighbor_routes(self, ip: str) -> dict:
+    def get_neighbor_routes(self, ip: str) -> dict[str, Any]:
         neighbor_routes = {
             "received_routes": self.get_neighbor_received_routes(ip),
             "advertised_routes": self.get_neighbor_advertised_routes(ip),
         }
         return neighbor_routes
 
-    def get_neighbor_advertised_routes(self, ip):
+    def get_neighbor_advertised_routes(self, ip: str) -> list[dict[str, Any]]:
         output = self._run(f"show ip bgp neighbors {ip} advertised-routes json")
         parsed = self.parse_neighbor_routes(output)
         return parsed
-    
-    def get_neighbor_received_routes(self, ip):
+
+    def get_neighbor_received_routes(self, ip: str) -> list[dict[str, Any]]:
         output = self._run(f"show ip bgp neighbors {ip} received-routes json")
         parsed = self.parse_neighbor_routes(output)
         return parsed
 
-    def bring_up_neighbor(self, ip: str, remote_as: int):
+    def bring_up_neighbor(self, ip: str, remote_as: int) -> None:
         config = [
             f"router bgp {self.asn}",
             f"neighbor {ip} remote-as {remote_as}",
@@ -217,19 +228,19 @@ class FRRManager(BGPManagerInterface):
         remote_as: int,
         local_as: int,
         description: str,
-        out_policy: Optional[str] = None,
-        in_policy: Optional[str] = None,
-        local_address: Optional[str] = None,
-        ebgp_multihop: Optional[bool] = True,
-        ebgp_multihop_ttl: Optional[int] = 255,
-        auth_password: Optional[str] = None,
-        next_hop_self: Optional[bool] = None,
-    ):
+        out_policy: str | None = None,
+        in_policy: str | None = None,
+        local_address: str | None = None,
+        ebgp_multihop: bool | None = True,
+        ebgp_multihop_ttl: int | None = 255,
+        auth_password: str | None = None,
+        next_hop_self: bool | None = None,
+    ) -> None:
         update_source = local_address or self.router_id
         config = [
             f"router bgp {local_as}",
             f"neighbor {ip} remote-as {remote_as}",
-            f"neighbor {ip} description \"{description}\"",
+            f'neighbor {ip} description "{description}"',
             f"neighbor {ip} update-source {update_source}",
             f"neighbor {ip} graceful-restart",
         ]
@@ -243,7 +254,7 @@ class FRRManager(BGPManagerInterface):
             config.append(f"neighbor {ip} password {auth_password}")
 
         # AFI configuration - IPv4 Unicast
-        config.append(f"address-family ipv4 unicast")
+        config.append("address-family ipv4 unicast")
         config.append(f"neighbor {ip} activate")
         config.append(f"neighbor {ip} soft-reconfiguration inbound")
 
@@ -257,23 +268,23 @@ class FRRManager(BGPManagerInterface):
         if out_policy:
             config.append(f"neighbor {ip} route-map {out_policy} out")
 
-        config.append(f"exit-address-family")
+        config.append("exit-address-family")
 
         # AFI configuration - IPv4 FlowSpec (always enabled for all peers)
-        config.append(f"address-family ipv4 flowspec")
+        config.append("address-family ipv4 flowspec")
         config.append(f"neighbor {ip} activate")
-        config.append(f"exit-address-family")
+        config.append("exit-address-family")
 
         self._configure(config)
 
-    def shut_down_neighbor(self, ip: str):
+    def shut_down_neighbor(self, ip: str) -> None:
         config = [
             f"router bgp {self.asn}",
             f"neighbor {ip} shutdown",
         ]
         self._configure(config)
 
-    def delete_neighbor(self, ip: str):
+    def delete_neighbor(self, ip: str) -> None:
         """
         Delete a BGP neighbor completely.
         """
@@ -282,8 +293,8 @@ class FRRManager(BGPManagerInterface):
             f"no neighbor {ip}",
         ]
         self._configure(config)
-       
-    def create_or_update_policy(self, name: str, policy: PolicyDefinition):
+
+    def create_or_update_policy(self, name: str, policy: PolicyDefinition) -> None:
         cfg = []
         for term in policy.terms:
             cfg.append(f"route-map {name} permit {term.seq}")
@@ -299,8 +310,8 @@ class FRRManager(BGPManagerInterface):
                 cfg.append(" on-match next")
         self._configure(cfg)
         self.save_config()
-        
-    def get_all_neighbors_full_state(self) -> list[dict]:
+
+    def get_all_neighbors_full_state(self) -> list[dict[str, Any]]:
         try:
             summary = self._run("show ip bgp neighbors json")
         except Exception:
@@ -312,7 +323,7 @@ class FRRManager(BGPManagerInterface):
             try:
                 routes = self.get_neighbor_routes(neighbor_ip)
                 advertised_routes = routes["advertised_routes"]
-                received_routes = routes["received_routes"]  
+                received_routes = routes["received_routes"]
             except Exception as err:
                 logger.warning(f"[FRR] Failed to get routes for neighbor {neighbor_ip}: {err}")
                 advertised_routes = []
@@ -320,78 +331,64 @@ class FRRManager(BGPManagerInterface):
 
             families = {}
             for fam, fam_info in data.get("addressFamilyInfo", {}).items():
-                in_name  = fam_info.get("incomingUpdatePrefixFilterList")
+                in_name = fam_info.get("incomingUpdatePrefixFilterList")
                 out_name = fam_info.get("outgoingUpdatePrefixFilterList")
 
                 families[fam] = {
-                    "in_list":           in_name,
-                    "in_list_entries":   self._get_prefix_list_entries(in_name),
-                    "out_list":          out_name,
-                    "out_list_entries":  self._get_prefix_list_entries(out_name),
-                    "accepted":          fam_info.get("acceptedPrefixCounter"),
-                    "sent":              fam_info.get("sentPrefixCounter"),
+                    "in_list": in_name,
+                    "in_list_entries": self._get_prefix_list_entries(in_name),
+                    "out_list": out_name,
+                    "out_list_entries": self._get_prefix_list_entries(out_name),
+                    "accepted": fam_info.get("acceptedPrefixCounter"),
+                    "sent": fam_info.get("sentPrefixCounter"),
                 }
 
             msg_stats = data.get("messageStats", {})
 
             # Convert uptime from milliseconds to seconds and format
             from ..common.utils import format_uptime
+
             uptime_msec = data.get("bgpTimerUpMsec", 0)
             uptime_sec = uptime_msec // 1000  # Convert milliseconds to seconds
             uptime_formatted = format_uptime(uptime_sec) if uptime_sec > 0 else "N/A"
 
-            neighbors.append({
-                "neighbor_ip": neighbor_ip,
-                "remote_as": data.get("remoteAs"),
-                "local_as": data.get("localAs"),
-                "state": data.get("bgpState"),
-                "admin_shutdown": data.get("adminShutDown", False),
-                "description": data.get("nbrDesc"),
-                "hostname": data.get("hostname"),
-                "local_router_id": data.get("localRouterId"),
-                "remote_router_id": data.get("remoteRouterId"),
-                "uptime": uptime_sec,
-                "uptime_str": uptime_formatted,
-                "established_epoch": data.get("bgpTimerUpEstablishedEpoch"),
-                "msg_sent": msg_stats.get("totalSent"),
-                "msg_rcvd": msg_stats.get("totalRecv"),
-                "updates_sent": msg_stats.get("updatesSent"),
-                "updates_rcvd": msg_stats.get("updatesRecv"),
-                "update_source": data.get("updateSource"),
-                "families": families,
-                "advertised_routes": advertised_routes,
-                "received_routes": received_routes,
-            })
+            neighbors.append(
+                {
+                    "neighbor_ip": neighbor_ip,
+                    "remote_as": data.get("remoteAs"),
+                    "local_as": data.get("localAs"),
+                    "state": data.get("bgpState"),
+                    "admin_shutdown": data.get("adminShutDown", False),
+                    "description": data.get("nbrDesc"),
+                    "hostname": data.get("hostname"),
+                    "local_router_id": data.get("localRouterId"),
+                    "remote_router_id": data.get("remoteRouterId"),
+                    "uptime": uptime_sec,
+                    "uptime_str": uptime_formatted,
+                    "established_epoch": data.get("bgpTimerUpEstablishedEpoch"),
+                    "msg_sent": msg_stats.get("totalSent"),
+                    "msg_rcvd": msg_stats.get("totalRecv"),
+                    "updates_sent": msg_stats.get("updatesSent"),
+                    "updates_rcvd": msg_stats.get("updatesRecv"),
+                    "update_source": data.get("updateSource"),
+                    "families": families,
+                    "advertised_routes": advertised_routes,
+                    "received_routes": received_routes,
+                }
+            )
 
         logger.info(f"[FRR] Parsed {len(neighbors)} BGP neighbors")
         return neighbors
 
-    def delete_policy(self, name: str):
+    def delete_policy(self, name: str) -> None:
         self._configure([f"no route-map {name}"])
         self.save_config()
 
-    def create_or_update_prefix_list(self, name: str, definition: PrefixListDefinition):
-        """
-        Completely replaces the given prefix-list with the specified prefixes.
-        Assigns new seq numbers starting at 5 and incrementing by 5.
-        """
-        # Clear existing
-        self._configure([f"no ip prefix-list {name}"])
-
-        # Recreate
-        cfg = []
-        for idx, prefix in enumerate(definition.prefixes, start=1):
-            seq = idx * 5
-            cfg.append(f"ip prefix-list {name} seq {seq} permit {prefix}")
-
-        self._configure(cfg)
-        self.save_config()
-
-    def delete_prefix_list(self, name: str):
+    def delete_prefix_list(self, name: str) -> None:
         self._configure([f"no ip prefix-list {name}"])
         self.save_config()
 
-    def list_prefix_lists(self) -> List[dict]:
+    def list_prefix_lists(self) -> list[dict[str, Any]]:
         """
         Parse flat-style FRR prefix-list definitions from running-config.
 
@@ -406,7 +403,7 @@ class FRRManager(BGPManagerInterface):
             }
         """
         cfg = self._get_running_config()
-        prefix_map: dict[str, List[dict]] = {}
+        prefix_map: dict[str, list[dict[str, Any]]] = {}
 
         for line in cfg.splitlines():
             line = line.strip()
@@ -414,24 +411,20 @@ class FRRManager(BGPManagerInterface):
                 m = re.match(r"ip prefix-list (\S+) seq (\d+) (\w+)\s+(.+)", line)
                 if m:
                     name, seq, action, prefix = m.groups()
-                    prefix_map.setdefault(name, []).append({
-                        "seq": int(seq),
-                        "action": action,
-                        "prefix": prefix
-                    })
+                    prefix_map.setdefault(name, []).append({"seq": int(seq), "action": action, "prefix": prefix})
 
         return [{"name": name, "entries": entries} for name, entries in prefix_map.items()]
 
-    def list_route_maps(self) -> List[dict]:
+    def list_route_maps(self) -> list[dict[str, Any]]:
         """
         Return all route-map policies from the running config as:
         [{"name": "MAP_NAME", "terms": [{"seq": 10, ...}, ...]}, ...]
         """
         cfg = self._get_running_config()
-        route_maps = {}
-        current_name = None
-        current_seq = None
-        term = {}
+        route_maps: dict[str, list[dict[str, Any]]] = {}
+        current_name: str | None = None
+        current_seq: int | None = None
+        term: dict[str, Any] = {}
 
         for line in cfg.splitlines():
             line = line.strip()
@@ -462,14 +455,11 @@ class FRRManager(BGPManagerInterface):
 
         return [{"name": k, "terms": v} for k, v in route_maps.items()]
 
-
-    @lru_cache(maxsize=64)
-    def _get_prefix_list_entries(self, pl_name: str) -> list[str]:
+    def _fetch_prefix_list_entries(self, pl_name: str) -> list[str]:
         """
         Return the individual `seq` lines for *pl_name*.
 
-        Result is cached so multiple neighbours using the same list don't trigger
-        multiple vtysh calls.
+        Not cached itself; ``_get_prefix_list_entries`` caches it.
         """
         if not pl_name:
             return []
@@ -490,6 +480,10 @@ class FRRManager(BGPManagerInterface):
                 seen.add(line)
         return entries
 
+    def _get_prefix_list_entries(self, pl_name: str) -> list[str]:
+        """Cached ``_fetch_prefix_list_entries``, so neighbours sharing a list cost one vtysh call."""
+        return _cached_prefix_list_entries(self, pl_name)
+
     def _route_details(self, prefix: str) -> tuple[list[str], list[str], list[str]]:
         """
         Call ``show ip bgp ipv4 unicast <prefix> json`` and return
@@ -498,22 +492,21 @@ class FRRManager(BGPManagerInterface):
         """
         try:
             data = self._run(f"show bgp ipv4 unicast {prefix} json")
-            path  = (data.get("paths") or [{}])[0]        # first path only
+            path = (data.get("paths") or [{}])[0]  # first path only
             aspath = _to_list(path.get("aspath", {}).get("string", path.get("aspath")))
-            comms  = _to_list(path.get("community", {}).get("list",[]))
-            xcomm  = _to_list(path.get("extCommunity") or path.get("extendedCommunities"))
+            comms = _to_list(path.get("community", {}).get("list", []))
+            xcomm = _to_list(path.get("extCommunity") or path.get("extendedCommunities"))
             return aspath, comms, xcomm
-        except Exception as err:                          # pragma: no cover
+        except Exception as err:  # pragma: no cover
             logger.debug("No extra route info for %s - %s", prefix, err)
             return [], [], []
 
-    def _get_running_config(self):
+    def _get_running_config(self) -> Any:
         try:
             cfg = self._run("show running-config")
             return cfg
-        except Exception:                                   # pragma: no cover
+        except Exception:  # pragma: no cover
             logger.exception("Could not read running-config, default seq=5")
-
 
     def _next_seq(self, section_regex: str) -> int:
         """
@@ -537,23 +530,19 @@ class FRRManager(BGPManagerInterface):
         cfg = self._get_running_config()
 
         pat = re.compile(section_regex)
-        seqs = [
-            int(m.group(1))
-            for line in cfg
-            if (m := pat.match(line.lstrip())) is not None
-        ]
+        seqs = [int(m.group(1)) for line in cfg if (m := pat.match(line.lstrip())) is not None]
         nxt = (max(seqs) + 5) if seqs else 5
         # keep everything in multiples of 5 (nice & tidy)
         return (nxt + 4) // 5 * 5
 
-    def parse_neighbor_routes(self, parsed: dict) -> list[dict]:
+    def parse_neighbor_routes(self, parsed: dict[str, Any]) -> list[dict[str, Any]]:
         """
         Flatten the neighbour *advertised*/*received* routes and enrich every entry
         with **as_path**, **communities**, **ext_comms** by querying the global RIB
         when needed.
         """
 
-        routes: list[dict] = []
+        routes: list[dict[str, Any]] = []
 
         for key in ("advertisedRoutes", "receivedRoutes"):
             for pfx, r in parsed.get(key, {}).items():
@@ -561,34 +550,32 @@ class FRRManager(BGPManagerInterface):
 
                 # ── try to grab from neighbour JSON first ──────────────────────
                 as_path = _to_list(r.get("path") or r.get("aspath"))
-                comms   = _to_list(r.get("community") or r.get("communities"))
-                xcomms  = _to_list(
-                    r.get("extCommunity") or r.get("extendedCommunities")
-                )
+                comms = _to_list(r.get("community") or r.get("communities"))
+                xcomms = _to_list(r.get("extCommunity") or r.get("extendedCommunities"))
                 # ── if anything missing → query the global RIB for the prefix ──
                 # if not (as_path and comms and xcomms):
                 a2, c2, x2 = self._route_details(pfx.replace("\\/", "/"))
                 as_path = as_path or a2
-                comms   = comms   or c2
-                xcomms  = xcomms  or x2
+                comms = comms or c2
+                xcomms = xcomms or x2
 
-                new_route =   {
-                        "prefix":       pfx.replace("\\/", "/"),
-                        "next_hop":     r.get("nextHop", ""),
-                        "origin":       r.get("bgpOriginCode", ""),
-                        "as_path":      as_path,
-                        "communities":  comms,
-                        "ext_comms":    xcomms,
-                        "weight":       r.get("weight", 0),
-                        "metric":       r.get("metric", 0),
-                        "best":         applied.get(">", False),
-                        "valid":        applied.get("*", False),
-                    }
+                new_route = {
+                    "prefix": pfx.replace("\\/", "/"),
+                    "next_hop": r.get("nextHop", ""),
+                    "origin": r.get("bgpOriginCode", ""),
+                    "as_path": as_path,
+                    "communities": comms,
+                    "ext_comms": xcomms,
+                    "weight": r.get("weight", 0),
+                    "metric": r.get("metric", 0),
+                    "best": applied.get(">", False),
+                    "valid": applied.get("*", False),
+                }
                 routes.append(new_route)
 
         return routes
 
-    def create_or_update_prefix_list(self, name: str, definition: PrefixListDefinition):
+    def create_or_update_prefix_list(self, name: str, definition: PrefixListDefinition) -> None:
         """
         Completely replaces the given prefix-list with the specified prefixes.
         Assigns new seq numbers starting at 5 and incrementing by 5.
@@ -605,8 +592,7 @@ class FRRManager(BGPManagerInterface):
         self._configure(cfg)
         self.save_config()
 
-    @lru_cache(maxsize=256)
-    def _detect_iface(self, network: str) -> str:
+    def _lookup_iface(self, network: str) -> str:
         """
         Search *running-config* for a matching static-route line and return the
         interface name.  Falls back to **Null0**.
@@ -631,17 +617,18 @@ class FRRManager(BGPManagerInterface):
             logger.info(m)
             return m.group(1)
         try:
-            net_obj = ipaddress.ip_network(network, strict=False)
+            # Typed Any: supernet_of() raises TypeError for mixed IPv4/IPv6, which the loop below skips
+            net_obj: Any = ipaddress.ip_network(network, strict=False)
         except ValueError:
             return "Null0"
 
-        candidates: dict[int, str] = {}      # prefixlen  ➜  iface
+        candidates: dict[int, str] = {}  # prefixlen  ➜  iface
         for line in run_config.splitlines():
             if not line.startswith("ip route"):
                 continue
             try:
                 _, _, pfx, iface = line.split(maxsplit=3)
-                pnet = ipaddress.ip_network(pfx, strict=False)
+                pnet: Any = ipaddress.ip_network(pfx, strict=False)
                 if pnet.supernet_of(net_obj):
                     candidates[pnet.prefixlen] = iface.split()[0]
             except Exception:
@@ -654,7 +641,11 @@ class FRRManager(BGPManagerInterface):
 
         return "Null0"
 
-    def clear_bgp_soft(self):
+    def _detect_iface(self, network: str) -> str:
+        """Cached ``_lookup_iface`` (the answer is kept for the life of the manager)."""
+        return _cached_iface(self, network)
+
+    def clear_bgp_soft(self) -> None:
         self._run("clear ip bgp * soft")
 
     def add_bmp_server(
@@ -663,15 +654,16 @@ class FRRManager(BGPManagerInterface):
         port: int = 11019,
         route_monitoring_policy: str = "post-policy",
         statistics_timeout: int = 0,
-        route_mirroring_enabled: bool = False
-    ):
+        route_mirroring_enabled: bool = False,
+    ) -> None:
         """
         Add a BMP (BGP Monitoring Protocol) server to FRR.
 
         Args:
             address: BMP collector IP address
             port: BMP collector port (default: 11019)
-            route_monitoring_policy: Monitoring policy - 'pre-policy', 'post-policy', 'both', 'all' (default: post-policy)
+            route_monitoring_policy: Monitoring policy - 'pre-policy', 'post-policy', 'both', 'all'
+                (default: post-policy)
             statistics_timeout: Statistics interval in seconds (default: 0 = disabled)
             route_mirroring_enabled: Enable route mirroring (default: False)
 
@@ -685,7 +677,11 @@ class FRRManager(BGPManagerInterface):
                 policies = ["pre-policy", "post-policy"]
             else:
                 # Default to post-policy if invalid
-                policies = [route_monitoring_policy if route_monitoring_policy in ["pre-policy", "post-policy"] else "post-policy"]
+                policies = [
+                    route_monitoring_policy
+                    if route_monitoring_policy in ["pre-policy", "post-policy"]
+                    else "post-policy"
+                ]
 
             config_lines = [
                 f"router bgp {self.asn}",
@@ -704,12 +700,9 @@ class FRRManager(BGPManagerInterface):
 
             # Add route mirroring if enabled
             if route_mirroring_enabled:
-                config_lines.append(f"  bmp mirror")
+                config_lines.append("  bmp mirror")
 
-            config_lines.extend([
-                " exit",
-                "exit"
-            ])
+            config_lines.extend([" exit", "exit"])
 
             self._configure(config_lines)
             self.save_config()
@@ -718,30 +711,26 @@ class FRRManager(BGPManagerInterface):
             # Check if already configured
             if "already" in str(e.detail).lower():
                 logger.info(f"[BMP] BMP server {address}:{port} already configured")
-                raise HTTPException(status_code=409, detail="BMP server already configured")
-            logger.exception(f"Failed to add BMP server")
+                raise HTTPException(status_code=409, detail="BMP server already configured") from e
+            logger.exception("Failed to add BMP server")
             raise
         except Exception as e:
-            logger.exception(f"Failed to add BMP server")
-            raise HTTPException(status_code=500, detail=f"Failed to add BMP server: {str(e)}")
+            logger.exception("Failed to add BMP server")
+            raise HTTPException(status_code=500, detail=f"Failed to add BMP server: {str(e)}") from e
 
-    def delete_bmp_server(self, address: str, port: int = 11019):
+    def delete_bmp_server(self, address: str, port: int = 11019) -> None:
         """Delete a BMP server from FRR"""
         try:
-            config_lines = [
-                f"router bgp {self.asn}",
-                f" no bmp targets {address}",
-                "exit"
-            ]
+            config_lines = [f"router bgp {self.asn}", f" no bmp targets {address}", "exit"]
 
             self._configure(config_lines)
             self.save_config()
             logger.info(f"[BMP] Deleted BMP server {address}:{port}")
         except Exception as e:
-            logger.exception(f"Failed to delete BMP server")
-            raise HTTPException(status_code=500, detail=f"Failed to delete BMP server: {str(e)}")
+            logger.exception("Failed to delete BMP server")
+            raise HTTPException(status_code=500, detail=f"Failed to delete BMP server: {str(e)}") from e
 
-    def list_bmp_servers(self) -> List[dict]:
+    def list_bmp_servers(self) -> list[dict[str, Any]]:
         """List all BMP servers configured in FRR"""
         try:
             # Get running config and parse BMP section
@@ -752,21 +741,21 @@ class FRRManager(BGPManagerInterface):
             in_bmp_section = False
             current_target = None
 
-            for line in config.split('\n'):
+            for line in config.split("\n"):
                 line = line.strip()
 
                 # Start of BMP targets section
-                if line.startswith('bmp targets '):
-                    target_addr = line.replace('bmp targets ', '').strip()
+                if line.startswith("bmp targets "):
+                    target_addr = line.replace("bmp targets ", "").strip()
                     current_target = {
                         "address": target_addr,
                         "port": 11019,  # default
-                        "monitoring_policies": []
+                        "monitoring_policies": [],
                     }
                     in_bmp_section = True
 
                 # End of BMP targets section
-                elif line == 'exit' and in_bmp_section:
+                elif line == "exit" and in_bmp_section:
                     if current_target:
                         bmp_servers.append(current_target)
                         current_target = None
@@ -774,18 +763,18 @@ class FRRManager(BGPManagerInterface):
 
                 # Parse BMP configuration within section
                 elif in_bmp_section and current_target:
-                    if 'bmp connect' in line and 'port' in line:
+                    if "bmp connect" in line and "port" in line:
                         # Extract port number
                         parts = line.split()
-                        if 'port' in parts:
-                            port_idx = parts.index('port') + 1
+                        if "port" in parts:
+                            port_idx = parts.index("port") + 1
                             if port_idx < len(parts):
                                 try:
                                     current_target["port"] = int(parts[port_idx])
                                 except ValueError:
                                     pass
 
-                    elif 'bmp monitor' in line:
+                    elif "bmp monitor" in line:
                         # Extract monitoring policy
                         parts = line.split()
                         if len(parts) >= 4:
@@ -795,12 +784,25 @@ class FRRManager(BGPManagerInterface):
                             current_target["monitoring_policies"].append(f"{afi} {safi} {policy}")
 
             return bmp_servers
-        except Exception as e:
-            logger.exception(f"Failed to list BMP servers")
+        except Exception:
+            logger.exception("Failed to list BMP servers")
             # Return empty list instead of raising error
             return []
 
-def _to_list(raw) -> list[str]:
+
+# Caches live at module level (an lru_cache on a method would trip B019); the
+# manager is part of the cache key, exactly as the method caches keyed on self.
+@lru_cache(maxsize=64)
+def _cached_prefix_list_entries(manager: FRRManager, pl_name: str) -> list[str]:
+    return manager._fetch_prefix_list_entries(pl_name)
+
+
+@lru_cache(maxsize=256)
+def _cached_iface(manager: FRRManager, network: str) -> str:
+    return manager._lookup_iface(network)
+
+
+def _to_list(raw: Any) -> list[str]:
     """Normalise FRR community / ext-community blobs into a list[str]."""
     if not raw:
         return []
@@ -810,7 +812,8 @@ def _to_list(raw) -> list[str]:
         return [str(x) for x in raw.get("list", [])] or str(raw.get("string", "")).split()
     return [tok for tok in str(raw).split() if tok]
 
-def _split_list(val: Optional[str]) -> List[str]:
+
+def _split_list(val: str | None) -> list[str]:
     """
     Turn *None*  → []
          "65000:1 65000:2" → ["65000:1", "65000:2"]
@@ -818,4 +821,3 @@ def _split_list(val: Optional[str]) -> List[str]:
     if not val:
         return []
     return [p for p in val.split() if p]
-

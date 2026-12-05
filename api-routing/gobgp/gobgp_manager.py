@@ -1,10 +1,11 @@
 import logging
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Optional, List, Dict
+from typing import Any
 
 from fastapi import HTTPException
-from pygobgp import PyGoBGP, PeerNotFound
+from pygobgp import PeerNotFound, PyGoBGP
 
 from ..common.models import PolicyDefinition, PrefixListDefinition
 
@@ -33,13 +34,13 @@ def session_state_to_string(state: int) -> str:
         3: "OpenSent",
         4: "OpenConfirm",
         5: "OpenConfirm",  # Alternative value
-        6: "Established"
+        6: "Established",
     }
     return state_map.get(state, f"unknown({state})")
 
 
 class GoBGPManager(BGPManagerInterface):
-    def __init__(self, asn: int, router_id: str, host: str = "localhost", port: int = 50051):
+    def __init__(self, asn: int, router_id: str, host: str = "localhost", port: int = 50051) -> None:
         self.asn = asn
         self.router_id = router_id
         self.host = host
@@ -51,11 +52,11 @@ class GoBGPManager(BGPManagerInterface):
         prefix: str,
         cidr: str,
         *,
-        next_hop: Optional[str] = None,
-        community: Optional[str] = None,
-        ext_community: Optional[str] = None,
-        as_path: Optional[str] = None,
-        med: Optional[int] = None,
+        next_hop: str | None = None,
+        community: str | None = None,
+        ext_community: str | None = None,
+        as_path: str | None = None,
+        med: int | None = None,
     ) -> None:
         """
         Advertise a route via GoBGP using the PyGoBGP v3 gRPC API.
@@ -65,17 +66,17 @@ class GoBGPManager(BGPManagerInterface):
             full_prefix = f"{prefix}/{cidr}"
 
             # Build attributes dict for PyGoBGP
-            attributes = {}
+            attributes: dict[str, Any] = {}
 
             # AS path
             if as_path:
                 # Convert space-separated string to list
-                attributes['as_path'] = [int(asn) for asn in as_path.split()]
+                attributes["as_path"] = [int(asn) for asn in as_path.split()]
 
             # Communities
             if community:
                 # Convert space-separated string to list
-                attributes['communities'] = community.split()
+                attributes["communities"] = community.split()
 
             # Extended Communities
             if ext_community:
@@ -87,15 +88,15 @@ class GoBGPManager(BGPManagerInterface):
                 while i < len(parts):
                     if i + 1 < len(parts):
                         # Combine type and value (e.g., "rt" + "65000:100")
-                        ext_comms.append(f"{parts[i]} {parts[i+1]}")
+                        ext_comms.append(f"{parts[i]} {parts[i + 1]}")
                         i += 2
                     else:
                         i += 1
-                attributes['extended_communities'] = ext_comms
+                attributes["extended_communities"] = ext_comms
 
             # MED
             if med is not None:
-                attributes['med'] = med
+                attributes["med"] = med
 
             # Use PyGoBGP v3 API
             self.client.advertise_route(full_prefix, nh, attributes if attributes else None)
@@ -104,9 +105,9 @@ class GoBGPManager(BGPManagerInterface):
 
         except Exception as e:
             logger.exception(f"Failed to advertise route {prefix}/{cidr}")
-            raise HTTPException(status_code=500, detail=f"Failed to advertise route: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to advertise route: {str(e)}") from e
 
-    def withdraw_route(self, prefix: str, cidr: str):
+    def withdraw_route(self, prefix: str, cidr: str) -> None:
         """
         Withdraw a route from GoBGP using the PyGoBGP v3 gRPC API.
         """
@@ -120,32 +121,33 @@ class GoBGPManager(BGPManagerInterface):
 
         except Exception as e:
             logger.exception(f"Failed to withdraw route {prefix}/{cidr}")
-            raise HTTPException(status_code=500, detail=f"Failed to withdraw route: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to withdraw route: {str(e)}") from e
 
-    def get_route_status(self, prefix: str, cidr: str) -> dict:
+    def get_route_status(self, prefix: str, cidr: str) -> dict[str, Any]:
         """
         Get the status of a specific route in the RIB.
         """
         try:
-            routes = self.client.get_rib()
+            routes: list[dict[str, Any]] = self.client.get_rib()
             net = f"{prefix}/{cidr}"
             for route in routes:
                 if route.get("prefix") == net:
-                    return route
+                    found: dict[str, Any] = route
+                    return found
             return {"error": f"Route {net} not found"}
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to get route status: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get route status: {str(e)}") from e
 
-    def get_all_routes(self) -> List[dict]:
+    def get_all_routes(self) -> list[dict[str, Any]]:
         """Get all routes in the BGP RIB"""
         try:
-            routes = self.client.get_rib()
-            return routes
+            all_routes: list[dict[str, Any]] = self.client.get_rib()
+            return all_routes
         except Exception as e:
             logger.error(f"Failed to get all routes: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to get all routes: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get all routes: {str(e)}") from e
 
-    def get_neighbor_routes(self, ip: str) -> dict:
+    def get_neighbor_routes(self, ip: str) -> dict[str, Any]:
         """
         Get advertised and received routes for a specific neighbor.
         """
@@ -170,16 +172,16 @@ class GoBGPManager(BGPManagerInterface):
         remote_as: int,
         local_as: int,
         description: str,
-        out_policy: Optional[str] = None,
-        in_policy: Optional[str] = None,
-        local_address: Optional[str] = None,
+        out_policy: str | None = None,
+        in_policy: str | None = None,
+        local_address: str | None = None,
         ebgp_multihop: bool = True,
         ebgp_multihop_ttl: int = 255,
-        auth_password: Optional[str] = None,
+        auth_password: str | None = None,
         next_hop_self: bool = False,
         enable_flowspec: bool = True,
-        afi_safis: Optional[List[str]] = None,
-    ):
+        afi_safis: list[str] | None = None,
+    ) -> None:
         """
         Configure a BGP neighbor using PyGoBGP v3 API.
 
@@ -202,7 +204,7 @@ class GoBGPManager(BGPManagerInterface):
             # Delete if exists, then add (update pattern)
             try:
                 self.client.delete_neighbor(address=ip)
-            except:
+            except Exception:
                 pass
 
             # Use simplified PyGoBGP v3 API with FlowSpec enabled by default
@@ -213,17 +215,22 @@ class GoBGPManager(BGPManagerInterface):
                 peer_as=remote_as,
                 local_as=local_as,
                 enable_flowspec=enable_flowspec,
-                afi_safis=afi_safis
+                afi_safis=afi_safis,
             )
 
             if next_hop_self:
-                logger.warning(f"[GoBGP] next_hop_self requested for {ip}, but not supported via gRPC API - configure via GoBGP policy")
+                logger.warning(
+                    f"[GoBGP] next_hop_self requested for {ip}, "
+                    "but not supported via gRPC API - configure via GoBGP policy"
+                )
 
-            logger.info(f"[GoBGP] Configured neighbor {ip} (AS{remote_as}) with flowspec={enable_flowspec} - {description}")
+            logger.info(
+                f"[GoBGP] Configured neighbor {ip} (AS{remote_as}) with flowspec={enable_flowspec} - {description}"
+            )
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to configure neighbor: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to configure neighbor: {str(e)}") from e
 
-    def bring_up_neighbor(self, ip: str, remote_as: int):
+    def bring_up_neighbor(self, ip: str, remote_as: int) -> None:
         """
         Enable a BGP neighbor.
         """
@@ -236,9 +243,9 @@ class GoBGPManager(BGPManagerInterface):
         except PeerNotFound:
             self.configure_neighbor(ip, remote_as, self.asn, "")
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to bring up neighbor: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to bring up neighbor: {str(e)}") from e
 
-    def shut_down_neighbor(self, ip: str):
+    def shut_down_neighbor(self, ip: str) -> None:
         """
         Shut down a BGP neighbor by removing it.
         """
@@ -246,15 +253,15 @@ class GoBGPManager(BGPManagerInterface):
             self.client.delete_neighbor(address=ip)
             logger.info(f"[GoBGP] Shut down neighbor {ip}")
         except Exception as e:
-            raise HTTPException(status_code=500, detail=f"Failed to shut down neighbor: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to shut down neighbor: {str(e)}") from e
 
-    def delete_neighbor(self, ip: str):
+    def delete_neighbor(self, ip: str) -> None:
         """
         Delete a BGP neighbor (same as shut down).
         """
         self.shut_down_neighbor(ip)
 
-    def get_all_neighbors_full_state(self) -> List[dict]:
+    def get_all_neighbors_full_state(self) -> list[dict[str, Any]]:
         """
         Get all BGP neighbors with their full state information using PyGoBGP v3 API.
         """
@@ -269,22 +276,32 @@ class GoBGPManager(BGPManagerInterface):
                 updates_sent = 0
                 updates_rcvd = 0
 
-                if hasattr(peer.state, 'messages'):
-                    msg_sent = int(peer.state.messages.sent.total) if hasattr(peer.state.messages.sent, 'total') else 0
-                    msg_rcvd = int(peer.state.messages.received.total) if hasattr(peer.state.messages.received, 'total') else 0
-                    updates_sent = int(peer.state.messages.sent.update) if hasattr(peer.state.messages.sent, 'update') else 0
-                    updates_rcvd = int(peer.state.messages.received.update) if hasattr(peer.state.messages.received, 'update') else 0
+                if hasattr(peer.state, "messages"):
+                    msg_sent = int(peer.state.messages.sent.total) if hasattr(peer.state.messages.sent, "total") else 0
+                    msg_rcvd = (
+                        int(peer.state.messages.received.total) if hasattr(peer.state.messages.received, "total") else 0
+                    )
+                    updates_sent = (
+                        int(peer.state.messages.sent.update) if hasattr(peer.state.messages.sent, "update") else 0
+                    )
+                    updates_rcvd = (
+                        int(peer.state.messages.received.update)
+                        if hasattr(peer.state.messages.received, "update")
+                        else 0
+                    )
 
                 # Extract uptime (Timestamp protobuf object)
                 # Note: peer.timers.state.uptime is an epoch timestamp, not a duration
                 # We need to calculate the duration from now
-                from ..common.utils import format_uptime
                 import time
+
+                from ..common.utils import format_uptime
+
                 uptime = 0
                 uptime_str = "00:00:00"
-                if hasattr(peer, 'timers') and hasattr(peer.timers, 'state'):
+                if hasattr(peer, "timers") and hasattr(peer.timers, "state"):
                     uptime_val = peer.timers.state.uptime
-                    if uptime_val and hasattr(uptime_val, 'seconds'):
+                    if uptime_val and hasattr(uptime_val, "seconds"):
                         established_epoch = int(uptime_val.seconds)
                         current_time = int(time.time())
                         uptime = current_time - established_epoch  # Calculate duration
@@ -327,11 +344,11 @@ class GoBGPManager(BGPManagerInterface):
 
             logger.info(f"[GoBGP] Parsed {len(neighbors)} BGP neighbors")
             return neighbors
-        except Exception as e:
+        except Exception:
             logger.exception("[GoBGP] Failed to get BGP neighbor summary")
             return []
 
-    def create_or_update_policy(self, name: str, policy: PolicyDefinition):
+    def create_or_update_policy(self, name: str, policy: PolicyDefinition) -> None:
         """
         Create or update a BGP policy using gRPC DefinedSets and Statements.
 
@@ -339,49 +356,37 @@ class GoBGPManager(BGPManagerInterface):
         This is a placeholder for future implementation.
         """
         logger.warning(f"[GoBGP] Policy management via gRPC not yet fully implemented: {name}")
-        raise HTTPException(
-            status_code=501,
-            detail="Policy management not yet fully implemented for GoBGP via gRPC."
-        )
+        raise HTTPException(status_code=501, detail="Policy management not yet fully implemented for GoBGP via gRPC.")
 
-    def delete_policy(self, name: str):
+    def delete_policy(self, name: str) -> None:
         """
         Delete a BGP policy.
         """
         logger.warning(f"[GoBGP] Policy deletion not yet implemented: {name}")
-        raise HTTPException(
-            status_code=501,
-            detail="Policy management not yet implemented for GoBGP."
-        )
+        raise HTTPException(status_code=501, detail="Policy management not yet implemented for GoBGP.")
 
-    def list_route_maps(self) -> List[dict]:
+    def list_route_maps(self) -> list[dict[str, Any]]:
         """
         List all route-map policies.
         """
         logger.warning("[GoBGP] Policy listing not yet implemented")
         return []
 
-    def create_or_update_prefix_list(self, name: str, definition: PrefixListDefinition):
+    def create_or_update_prefix_list(self, name: str, definition: PrefixListDefinition) -> None:
         """
         Create or update a prefix-list using gRPC DefinedSets.
         """
         logger.warning(f"[GoBGP] Prefix-list management not yet implemented: {name}")
-        raise HTTPException(
-            status_code=501,
-            detail="Prefix-list management not yet implemented for GoBGP."
-        )
+        raise HTTPException(status_code=501, detail="Prefix-list management not yet implemented for GoBGP.")
 
-    def delete_prefix_list(self, name: str):
+    def delete_prefix_list(self, name: str) -> None:
         """
         Delete a prefix-list.
         """
         logger.warning(f"[GoBGP] Prefix-list deletion not yet implemented: {name}")
-        raise HTTPException(
-            status_code=501,
-            detail="Prefix-list management not yet implemented for GoBGP."
-        )
+        raise HTTPException(status_code=501, detail="Prefix-list management not yet implemented for GoBGP.")
 
-    def list_prefix_lists(self) -> List[dict]:
+    def list_prefix_lists(self) -> list[dict[str, Any]]:
         """
         List all prefix-lists.
         """
@@ -395,7 +400,7 @@ class GoBGPManager(BGPManagerInterface):
         logger.warning("[GoBGP] Config persistence not implemented - changes are runtime only")
         return "GoBGP configuration changes are runtime only and not persisted to disk"
 
-    def get_global_status(self) -> dict:
+    def get_global_status(self) -> dict[str, Any]:
         """
         Get global BGP daemon status via gRPC.
 
@@ -413,9 +418,9 @@ class GoBGPManager(BGPManagerInterface):
             }
         except Exception as e:
             logger.exception("[GoBGP] Failed to get global status via gRPC")
-            raise HTTPException(status_code=500, detail=f"Failed to get daemon status: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get daemon status: {str(e)}") from e
 
-    def add_flowspec_rule(self, family: str, match: dict, actions: dict):
+    def add_flowspec_rule(self, family: str, match: dict[str, Any], actions: dict[str, Any]) -> None:
         """
         Add a FlowSpec rule for traffic filtering, policing, or redirection
 
@@ -428,10 +433,10 @@ class GoBGPManager(BGPManagerInterface):
             self.client.add_flowspec_rule(family=family, rules=match, actions=actions)
             logger.info(f"[GoBGP] Added FlowSpec rule: {match} -> {actions}")
         except Exception as e:
-            logger.exception(f"Failed to add FlowSpec rule")
-            raise HTTPException(status_code=500, detail=f"Failed to add FlowSpec rule: {str(e)}")
+            logger.exception("Failed to add FlowSpec rule")
+            raise HTTPException(status_code=500, detail=f"Failed to add FlowSpec rule: {str(e)}") from e
 
-    def delete_flowspec_rule(self, family: str, match: dict):
+    def delete_flowspec_rule(self, family: str, match: dict[str, Any]) -> None:
         """
         Delete a FlowSpec rule
 
@@ -443,10 +448,10 @@ class GoBGPManager(BGPManagerInterface):
             self.client.delete_flowspec_rule(family=family, rules=match)
             logger.info(f"[GoBGP] Deleted FlowSpec rule: {match}")
         except Exception as e:
-            logger.exception(f"Failed to delete FlowSpec rule")
-            raise HTTPException(status_code=500, detail=f"Failed to delete FlowSpec rule: {str(e)}")
+            logger.exception("Failed to delete FlowSpec rule")
+            raise HTTPException(status_code=500, detail=f"Failed to delete FlowSpec rule: {str(e)}") from e
 
-    def get_flowspec_rules(self, family: str = "ipv4") -> List[dict]:
+    def get_flowspec_rules(self, family: str = "ipv4") -> list[dict[str, Any]]:
         """
         Get all FlowSpec rules
 
@@ -457,21 +462,25 @@ class GoBGPManager(BGPManagerInterface):
             List of FlowSpec rules
         """
         try:
-            rules = self.client.get_flowspec_rules(family=family)
+            rules: list[dict[str, Any]] = self.client.get_flowspec_rules(family=family)
             logger.info(f"[GoBGP] Retrieved {len(rules)} FlowSpec rules")
             return rules
-        except Exception as e:
-            logger.exception(f"Failed to get FlowSpec rules")
+        except Exception:
+            logger.exception("Failed to get FlowSpec rules")
             return []
 
     # ========================================
     # BMP (BGP Monitoring Protocol) Support
     # ========================================
 
-    def add_bmp_server(self, address: str, port: int = 11019,
-                      route_monitoring_policy: str = 'pre-policy',
-                      statistics_timeout: int = 0,
-                      route_mirroring_enabled: bool = False):
+    def add_bmp_server(
+        self,
+        address: str,
+        port: int = 11019,
+        route_monitoring_policy: str = "pre-policy",
+        statistics_timeout: int = 0,
+        route_mirroring_enabled: bool = False,
+    ) -> None:
         """
         Add a BMP server for event-driven route monitoring.
 
@@ -488,7 +497,7 @@ class GoBGPManager(BGPManagerInterface):
                 port=port,
                 route_monitoring_policy=route_monitoring_policy,
                 statistics_timeout=statistics_timeout,
-                route_mirroring_enabled=route_mirroring_enabled
+                route_mirroring_enabled=route_mirroring_enabled,
             )
             logger.info(f"[BMP] Added BMP server {address}:{port} with policy '{route_monitoring_policy}'")
         except Exception as e:
@@ -496,35 +505,37 @@ class GoBGPManager(BGPManagerInterface):
             # Check if already configured
             if "already configured" in error_str.lower():
                 logger.info(f"[BMP] BMP server {address}:{port} already configured")
-                raise HTTPException(status_code=409, detail="BMP server already configured")
-            logger.exception(f"Failed to add BMP server")
-            raise HTTPException(status_code=500, detail=f"Failed to add BMP server: {str(e)}")
+                raise HTTPException(status_code=409, detail="BMP server already configured") from e
+            logger.exception("Failed to add BMP server")
+            raise HTTPException(status_code=500, detail=f"Failed to add BMP server: {str(e)}") from e
 
-    def delete_bmp_server(self, address: str, port: int = 11019):
+    def delete_bmp_server(self, address: str, port: int = 11019) -> None:
         """Delete a BMP server"""
         try:
             self.client.delete_bmp_server(address=address, port=port)
             logger.info(f"[BMP] Deleted BMP server {address}:{port}")
         except Exception as e:
-            logger.exception(f"Failed to delete BMP server")
-            raise HTTPException(status_code=500, detail=f"Failed to delete BMP server: {str(e)}")
+            logger.exception("Failed to delete BMP server")
+            raise HTTPException(status_code=500, detail=f"Failed to delete BMP server: {str(e)}") from e
 
-    def list_bmp_servers(self) -> List[dict]:
+    def list_bmp_servers(self) -> list[dict[str, Any]]:
         """List all BMP servers"""
         try:
             # PyGoBGP v3 doesn't have list_bmp_servers method yet
             # Return empty list for now
             logger.warning("[BMP] list_bmp_servers not implemented in PyGoBGP v3")
             return []
-        except Exception as e:
-            logger.exception(f"Failed to list BMP servers")
+        except Exception:
+            logger.exception("Failed to list BMP servers")
             return []
 
     # ========================================
     # Event-Driven Monitoring
     # ========================================
 
-    def start_event_watcher(self, callback, peer_address=None, table_type=None):
+    def start_event_watcher(
+        self, callback: Callable[..., Any], peer_address: str | None = None, table_type: str | None = None
+    ) -> None:
         """
         Start watching for BGP events (blocking).
 
@@ -537,16 +548,12 @@ class GoBGPManager(BGPManagerInterface):
         """
         try:
             logger.info("[Event Watcher] Starting BGP event monitoring...")
-            self.client.watch_events(
-                callback=callback,
-                peer_address=peer_address,
-                table_type=table_type
-            )
-        except Exception as e:
-            logger.exception(f"Event watcher stopped with error")
+            self.client.watch_events(callback=callback, peer_address=peer_address, table_type=table_type)
+        except Exception:
+            logger.exception("Event watcher stopped with error")
             raise
 
-    def add_netflow_collector(self, address: str, port: int = 2055, **kwargs):
+    def add_netflow_collector(self, address: str, port: int = 2055, **kwargs: Any) -> None:
         """
         Configure NetFlow export via softflowd.
 
@@ -556,29 +563,30 @@ class GoBGPManager(BGPManagerInterface):
 
         try:
             # Kill existing softflowd processes
-            subprocess.run(['pkill', '-9', 'softflowd'], check=False)
+            subprocess.run(["pkill", "-9", "softflowd"], check=False)
 
             # Start new softflowd with collector configuration
             collector_address = f"{address}:{port}"
             cmd = [
-                'softflowd',
-                '-i', 'any',  # Monitor all interfaces
-                '-n', collector_address,
-                '-v', '5',  # NetFlow v5
-                '-t', 'maxlife=60'
+                "softflowd",
+                "-i",
+                "any",  # Monitor all interfaces
+                "-n",
+                collector_address,
+                "-v",
+                "5",  # NetFlow v5
+                "-t",
+                "maxlife=60",
             ]
 
             subprocess.Popen(cmd)
             logger.info(f"[GoBGP] Started softflowd exporting to {collector_address}")
 
         except Exception as e:
-            logger.exception(f"Failed to configure NetFlow collector")
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to configure NetFlow: {str(e)}"
-            )
+            logger.exception("Failed to configure NetFlow collector")
+            raise HTTPException(status_code=500, detail=f"Failed to configure NetFlow: {str(e)}") from e
 
-    def remove_netflow_collector(self, address: str, port: int = 2055):
+    def remove_netflow_collector(self, address: str, port: int = 2055) -> None:
         """
         Stop NetFlow export.
 
@@ -588,12 +596,9 @@ class GoBGPManager(BGPManagerInterface):
 
         try:
             # Kill softflowd processes
-            subprocess.run(['pkill', '-9', 'softflowd'], check=False)
-            logger.info(f"[GoBGP] Stopped softflowd NetFlow export")
+            subprocess.run(["pkill", "-9", "softflowd"], check=False)
+            logger.info("[GoBGP] Stopped softflowd NetFlow export")
 
         except Exception as e:
-            logger.exception(f"Failed to remove NetFlow collector")
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to remove NetFlow: {str(e)}"
-            )
+            logger.exception("Failed to remove NetFlow collector")
+            raise HTTPException(status_code=500, detail=f"Failed to remove NetFlow: {str(e)}") from e

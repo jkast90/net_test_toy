@@ -1,16 +1,16 @@
 import asyncio
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import logging
 import shlex
 import signal
-from typing import Dict, Literal, Optional
 import uuid
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Literal
 
-from pydantic import BaseModel, ValidationError, field_validator
+from pydantic import BaseModel, ValidationError, ValidationInfo, field_validator
 from starlette.websockets import WebSocket, WebSocketState
 
-from netknight.models import PingArgs, TracerouteArgs, HpingArgs, IperfArgs, CurlArgs, HttpServerArgs
+from netknight.models import CurlArgs, HpingArgs, HttpServerArgs, IperfArgs, PingArgs, TracerouteArgs
 from netknight.tool_runner import build_command
 
 logger = logging.getLogger("default")
@@ -18,13 +18,13 @@ logger = logging.getLogger("default")
 
 class ToolRequest(BaseModel):
     tool: Literal["ping", "traceroute", "hping", "iperf", "curl", "http_server"]
-    params: Dict
-    cmd: list = None
-    init_time: datetime = None
+    params: dict[str, Any]
+    cmd: list[str] | None = None
+    init_time: datetime | None = None
 
     @field_validator("params")
-    def _validate_params(cls, v, info):
-        cls.init_time = f"{datetime.now(timezone.utc)}"
+    @classmethod
+    def _validate_params(cls, v: dict[str, Any], info: ValidationInfo) -> dict[str, Any]:
         schema_map = {
             "ping": PingArgs,
             "traceroute": TracerouteArgs,
@@ -44,30 +44,25 @@ class ToolRequest(BaseModel):
 @dataclass
 class TestSession:
     tool_request: ToolRequest
-    proc: asyncio.subprocess.Process = None
-    listeners: list[WebSocket] = None
-    test_id: str = None
-    output_history: list[str] = None
-
-    def __post_init__(self):
-        self.listeners = []
-        self.output_history = []
-        self.init_time = datetime.utcnow().isoformat()
+    proc: asyncio.subprocess.Process
+    test_id: str
+    listeners: list[WebSocket] = field(default_factory=list)
+    output_history: list[str] = field(default_factory=list)
+    init_time: str = field(default_factory=lambda: datetime.now(UTC).replace(tzinfo=None).isoformat())
 
     @classmethod
     async def create(cls, tool_request: ToolRequest) -> "TestSession":
-        self = cls(tool_request=tool_request)
-        self.test_id = str(uuid.uuid4())
+        test_id = str(uuid.uuid4())
         tool_request.cmd = build_command(tool_request.tool, tool_request.params)
-        self.proc = await asyncio.create_subprocess_exec(
+        proc = await asyncio.create_subprocess_exec(
             *tool_request.cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.STDOUT,
             preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_IGN),
         )
-        return self
+        return cls(tool_request=tool_request, proc=proc, test_id=test_id)
 
-    def to_dict(self) -> dict:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "test_id": self.test_id,
             "tool": self.tool_request.tool,
@@ -77,19 +72,19 @@ class TestSession:
             "params": self.tool_request.params,
         }
 
-    async def register_listener(self, ws: WebSocket):
+    async def register_listener(self, ws: WebSocket) -> None:
         if ws not in self.listeners:
             self.listeners.append(ws)
             await self._record_and_broadcast(f"### {len(self.listeners)} viewer(s) connected ###")
             await test_manager.notify_active_tests_update()
 
     async def _forward_test_output(self) -> None:
-        if not self.proc or not self.proc.stdout:
+        if not self.proc.stdout:
             return
 
         await self._record_and_broadcast(f"## Output from test_id: {self.test_id} ##")
         await self._record_and_broadcast(
-            "# Results from command: " + " ".join(shlex.quote(c) for c in self.tool_request.cmd)
+            "# Results from command: " + " ".join(shlex.quote(c) for c in self.tool_request.cmd or [])
         )
 
         logger.warning(dir(self.proc))
@@ -106,13 +101,10 @@ class TestSession:
 
         rc = await self.proc.wait()
         await self._record_and_broadcast(f"--- process exited with code {rc} ---")
-        await test_manager.notify_active_tests_update() 
+        await test_manager.notify_active_tests_update()
 
     async def _record_and_broadcast(self, text: str) -> None:
-        if not isinstance(text, (str, bytes)):
-            text = str(text)
-
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
         stamped_text = f"[{timestamp}] {text}"
 
         self.output_history.append(stamped_text)
@@ -127,7 +119,7 @@ class TestSession:
                 pass
         self.listeners = still_connected
 
-    async def replay_history(self, ws: WebSocket):
+    async def replay_history(self, ws: WebSocket) -> None:
         for line in self.output_history:
             try:
                 await ws.send_text(line)
@@ -136,22 +128,22 @@ class TestSession:
 
 
 class TestManager:
-    def __init__(self):
-        self.running_tests: Dict[str, TestSession] = {}
-        self.finished_tests: Dict[str, TestSession] = {}
+    def __init__(self) -> None:
+        self.running_tests: dict[str, TestSession] = {}
+        self.finished_tests: dict[str, TestSession] = {}
         self.active_ws_connections: list[WebSocket] = []  # NEW
 
-    async def register(self, session: TestSession):
+    async def register(self, session: TestSession) -> None:
         self.running_tests[session.test_id] = session
 
-    async def list_active_tests(self) -> list[dict]:
+    async def list_active_tests(self) -> list[dict[str, Any]]:
         await self.clean_completed_tests()
         return [
             *[session.to_dict() for session in self.running_tests.values()],
             *[session.to_dict() for session in self.finished_tests.values()],
         ]
-    
-    async def clean_completed_tests(self):
+
+    async def clean_completed_tests(self) -> None:
         completed = []
         for test_id in list(self.running_tests.keys()):
             session = self.running_tests[test_id]
@@ -161,7 +153,7 @@ class TestManager:
         for test_id in completed:
             self.running_tests.pop(test_id, None)
 
-    def get_session(self, test_id: str) -> Optional[TestSession]:
+    def get_session(self, test_id: str) -> TestSession | None:
         return self.running_tests.get(test_id) or self.finished_tests.get(test_id)
 
     async def stop(self, test_id: str) -> bool:
@@ -176,25 +168,26 @@ class TestManager:
                 return True
         return False
 
-    async def register_ws_connection(self, ws: WebSocket):
+    async def register_ws_connection(self, ws: WebSocket) -> None:
         self.active_ws_connections.append(ws)
 
-    async def unregister_ws_connection(self, ws: WebSocket):
+    async def unregister_ws_connection(self, ws: WebSocket) -> None:
         if ws in self.active_ws_connections:
             self.active_ws_connections.remove(ws)
 
-    async def notify_active_tests_update(self):
+    async def notify_active_tests_update(self) -> None:
         active_tests = await self.list_active_tests()
         disconnected = []
         for ws in list(self.active_ws_connections):
             try:
                 if ws.application_state == WebSocketState.CONNECTED:
-                    await ws.send_json({ "tests": active_tests })
+                    await ws.send_json({"tests": active_tests})
                 else:
                     disconnected.append(ws)
             except Exception:
                 disconnected.append(ws)
         for ws in disconnected:
             await self.unregister_ws_connection(ws)
+
 
 test_manager = TestManager()

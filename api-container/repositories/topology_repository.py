@@ -1,7 +1,8 @@
 """Topology Repository - Handles topology CRUD operations"""
-import logging
-from typing import Optional, List, Dict, Any
 
+import logging
+import sqlite3
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -9,14 +10,16 @@ logger = logging.getLogger(__name__)
 class TopologyRepository:
     """Repository for topology operations"""
 
-    def __init__(self, conn):
+    def __init__(self, conn: sqlite3.Connection) -> None:
         self.conn = conn
 
-    def create(self, name: str, description: Optional[str] = None, active: bool = False,
-               management_network: Optional[str] = None) -> None:
+    def create(
+        self, name: str, description: str | None = None, active: bool = False, management_network: str | None = None
+    ) -> None:
         """Create or update a topology"""
         cursor = self.conn.cursor()
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO topologies (name, description, active, management_network)
             VALUES (?, ?, ?, ?)
             ON CONFLICT(name) DO UPDATE SET
@@ -24,17 +27,19 @@ class TopologyRepository:
                 active = excluded.active,
                 management_network = excluded.management_network,
                 updated_at = CURRENT_TIMESTAMP
-        """, (name, description, int(active), management_network))
+        """,
+            (name, description, int(active), management_network),
+        )
         self.conn.commit()
         logger.info(f"Topology '{name}' saved to database")
 
-    def list_all(self) -> List[Dict[str, Any]]:
+    def list_all(self) -> list[dict[str, Any]]:
         """List all topologies"""
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM topologies ORDER BY created_at")
         return [dict(row) for row in cursor.fetchall()]
 
-    def get(self, name: str) -> Optional[Dict[str, Any]]:
+    def get(self, name: str) -> dict[str, Any] | None:
         """Get topology by name"""
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM topologies WHERE name = ?", (name,))
@@ -49,7 +54,7 @@ class TopologyRepository:
         self.conn.commit()
         logger.info(f"Topology '{name}' set as active")
 
-    def get_active(self) -> Optional[Dict[str, Any]]:
+    def get_active(self) -> dict[str, Any] | None:
         """Get the currently active topology"""
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM topologies WHERE active = 1 LIMIT 1")

@@ -1,21 +1,50 @@
 """
 Base Manager - Provides shared Docker client and database access
 """
-import docker
+
 import logging
 import os
+from collections.abc import Iterator
+from typing import Any, cast
+
+import docker
 import requests
+from docker.models.containers import Container
 from fastapi import HTTPException
-from typing import Optional, List, Dict, Any, Tuple
+
 from ..core.database import Database
 
 logger = logging.getLogger("container-api")
 
 
+def unless_stopped() -> Any:
+    """The restart policy {"Name": "unless-stopped"}.
+
+    docker's stubs only list "always" and "on-failure" for Name, though the
+    engine accepts "unless-stopped", so the dict is returned untyped.
+    """
+    return {"Name": "unless-stopped"}
+
+
+def stdout_text(output: bytes | Iterator[bytes]) -> str:
+    """Decode the stdout half of container.exec_run(..., demux=True) output."""
+    stdout = cast(tuple[bytes | None, bytes | None], output)[0]
+    return stdout.decode() if stdout else ""
+
+
+def as_text(output: bytes | Iterator[bytes]) -> str:
+    """Decode the output of container.exec_run.
+
+    docker's stubs type exec_run output as bytes or a stream; every caller here
+    runs without stream=True and without demux, so it is bytes.
+    """
+    return cast(bytes, output).decode()
+
+
 class BaseManager:
     """Base class for all container management modules"""
 
-    def __init__(self, client: Optional[docker.DockerClient] = None, db: Optional[Database] = None):
+    def __init__(self, client: docker.DockerClient | None = None, db: Database | None = None) -> None:
         """
         Initialize base manager with Docker client and database
 
@@ -46,7 +75,7 @@ class BaseManager:
         When running on host machine, use localhost.
         """
         # Check if we're running in Docker by looking for .dockerenv file
-        if os.path.exists('/.dockerenv'):
+        if os.path.exists("/.dockerenv"):
             return "host.docker.internal"
         return os.getenv("DAEMON_API_HOST", "localhost")
 
@@ -54,7 +83,7 @@ class BaseManager:
     # Container Network Utilities
     # =========================================================================
 
-    def get_interface_by_mac(self, container, mac_address: str) -> Optional[str]:
+    def get_interface_by_mac(self, container: Container, mac_address: str) -> str | None:
         """
         Get interface name from a container by MAC address.
 
@@ -72,15 +101,15 @@ class BaseManager:
             cmd = f"sh -c 'ip -o link show | grep -i {mac_address}'"
             result = container.exec_run(cmd)
             if result.exit_code == 0:
-                output = result.output.decode('utf-8').strip()
+                output = as_text(result.output).strip()
                 # Parse: "16: eth2@if1922: ..."
-                return output.split(':')[1].strip().split('@')[0]
+                return output.split(":")[1].strip().split("@")[0]
         except Exception as e:
             logger.debug(f"[BaseManager] Could not get interface by MAC {mac_address}: {e}")
 
         return None
 
-    def get_interface_ips(self, container, interface_name: str) -> List[str]:
+    def get_interface_ips(self, container: Container, interface_name: str) -> list[str]:
         """
         Get all IPv4 addresses assigned to an interface.
 
@@ -96,17 +125,17 @@ class BaseManager:
             cmd = f"ip -o addr show dev {interface_name}"
             result = container.exec_run(cmd)
             if result.exit_code == 0:
-                output = result.output.decode('utf-8').strip()
-                for line in output.split('\n'):
-                    if 'inet ' in line and 'inet6' not in line:
-                        ip_part = line.split('inet ')[1].split()[0]
+                output = as_text(result.output).strip()
+                for line in output.split("\n"):
+                    if "inet " in line and "inet6" not in line:
+                        ip_part = line.split("inet ")[1].split()[0]
                         ips.append(ip_part)
         except Exception as e:
             logger.debug(f"[BaseManager] Could not get IPs for {interface_name}: {e}")
 
         return ips
 
-    def get_container_network_ips(self, container, network_info: Dict) -> List[str]:
+    def get_container_network_ips(self, container: Container, network_info: dict[str, Any]) -> list[str]:
         """
         Get all IP addresses for a container's network connection.
         Includes both primary Docker-assigned IP and any secondary IPs.
@@ -118,13 +147,13 @@ class BaseManager:
         Returns:
             List of IP addresses (may include CIDR notation for secondary IPs)
         """
-        primary_ip = network_info.get('IPAddress', '')
+        primary_ip = network_info.get("IPAddress", "")
         ips = [primary_ip] if primary_ip else []
 
-        if container.status != 'running':
+        if container.status != "running":
             return ips
 
-        mac_address = network_info.get('MacAddress', '')
+        mac_address = network_info.get("MacAddress", "")
         interface_name = self.get_interface_by_mac(container, mac_address)
 
         if interface_name:
@@ -134,7 +163,7 @@ class BaseManager:
 
         return ips
 
-    def check_interface_has_ip(self, container, interface_name: str, ip_address: str) -> bool:
+    def check_interface_has_ip(self, container: Container, interface_name: str, ip_address: str) -> bool:
         """
         Check if an interface already has a specific IP assigned.
 
@@ -153,8 +182,9 @@ class BaseManager:
         except Exception:
             return False
 
-    def add_secondary_ip(self, container, interface_name: str, ip_address: str,
-                        prefix_len: str = "24") -> bool:
+    def add_secondary_ip(
+        self, container: Container, interface_name: str, ip_address: str, prefix_len: str = "24"
+    ) -> bool:
         """
         Add a secondary IP address to an interface.
 
@@ -174,14 +204,15 @@ class BaseManager:
                 logger.info(f"[BaseManager] Added IP {ip_address}/{prefix_len} to {interface_name}")
                 return True
             else:
-                logger.warning(f"[BaseManager] Failed to add IP {ip_address}/{prefix_len}: {result.output.decode()}")
+                logger.warning(f"[BaseManager] Failed to add IP {ip_address}/{prefix_len}: {as_text(result.output)}")
         except Exception as e:
             logger.error(f"[BaseManager] Error adding secondary IP: {e}")
 
         return False
 
-    def ensure_network_connection(self, container, network_name: str,
-                                  ipv4_address: Optional[str] = None) -> Dict[str, Any]:
+    def ensure_network_connection(
+        self, container: Container, network_name: str, ipv4_address: str | None = None
+    ) -> dict[str, Any]:
         """
         Ensure a container is connected to a network, reconnecting if necessary.
 
@@ -193,20 +224,15 @@ class BaseManager:
         Returns:
             Dict with 'connected', 'reconnected', 'action', and 'error' keys
         """
-        result = {
-            "network": network_name,
-            "ip": ipv4_address,
-            "action": None,
-            "error": None
-        }
+        result = {"network": network_name, "ip": ipv4_address, "action": None, "error": None}
 
         try:
             container.reload()
-            current_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+            current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
             if network_name in current_networks:
                 network_info = current_networks[network_name]
-                mac_address = network_info.get('MacAddress', '')
+                mac_address = network_info.get("MacAddress", "")
 
                 # Check if interface actually exists inside container
                 interface_name = self.get_interface_by_mac(container, mac_address)
@@ -251,7 +277,7 @@ class BaseManager:
 
         return result
 
-    def disconnect_extra_networks(self, container, allowed_networks: set) -> List[Dict[str, Any]]:
+    def disconnect_extra_networks(self, container: Container, allowed_networks: set[Any]) -> list[dict[str, Any]]:
         """
         Disconnect container from networks not in the allowed set.
 
@@ -264,25 +290,17 @@ class BaseManager:
         """
         results = []
         container.reload()
-        current_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+        current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
         for net_name in list(current_networks.keys()):
             if net_name not in allowed_networks:
                 try:
                     network_obj = self.client.networks.get(net_name)
                     network_obj.disconnect(container)
-                    results.append({
-                        "network": net_name,
-                        "action": "disconnected",
-                        "error": None
-                    })
+                    results.append({"network": net_name, "action": "disconnected", "error": None})
                     logger.info(f"[BaseManager] Disconnected from extra network '{net_name}'")
                 except Exception as e:
-                    results.append({
-                        "network": net_name,
-                        "action": "disconnect_failed",
-                        "error": str(e)
-                    })
+                    results.append({"network": net_name, "action": "disconnect_failed", "error": str(e)})
                     logger.warning(f"[BaseManager] Failed to disconnect from '{net_name}': {e}")
 
         return results
@@ -307,9 +325,11 @@ class BaseManager:
         try:
             return self.client.containers.get(name)
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Container '{name}' not found")
+            raise HTTPException(status_code=404, detail=f"Container '{name}' not found") from None
 
-    def validate_container_type(self, container, expected_type: str, type_label: str = "netstream.type") -> None:
+    def validate_container_type(
+        self, container: Container, expected_type: str, type_label: str = "netstream.type"
+    ) -> None:
         """
         Validate that a container is of the expected type.
 
@@ -324,11 +344,10 @@ class BaseManager:
         actual_type = container.labels.get(type_label, "")
         if actual_type != expected_type:
             raise HTTPException(
-                status_code=400,
-                detail=f"Container '{container.name}' is not a netstream {expected_type}"
+                status_code=400, detail=f"Container '{container.name}' is not a netstream {expected_type}"
             )
 
-    def require_running(self, container, name: str) -> None:
+    def require_running(self, container: Container, name: str) -> None:
         """
         Require that a container is running.
 
@@ -340,12 +359,9 @@ class BaseManager:
             HTTPException: 400 if container is not running
         """
         if container.status != "running":
-            raise HTTPException(
-                status_code=400,
-                detail=f"Container '{name}' must be running"
-            )
+            raise HTTPException(status_code=400, detail=f"Container '{name}' must be running")
 
-    def get_container_api_port(self, container, internal_port: str = "5000/tcp") -> Optional[int]:
+    def get_container_api_port(self, container: Container, internal_port: str = "5000/tcp") -> int | None:
         """
         Get the host port mapping for a container's internal port.
 
@@ -357,9 +373,9 @@ class BaseManager:
             Host port number or None if not mapped
         """
         container.reload()
-        port_bindings = container.attrs.get('NetworkSettings', {}).get('Ports', {})
+        port_bindings = container.attrs.get("NetworkSettings", {}).get("Ports", {})
         if internal_port in port_bindings and port_bindings[internal_port]:
-            return int(port_bindings[internal_port][0]['HostPort'])
+            return int(port_bindings[internal_port][0]["HostPort"])
         return None
 
     # =========================================================================
@@ -371,10 +387,10 @@ class BaseManager:
         container_name: str,
         endpoint: str,
         method: str = "POST",
-        payload: Optional[Dict] = None,
+        payload: dict[str, Any] | None = None,
         timeout: int = 10,
-        use_internal: bool = True
-    ) -> Dict[str, Any]:
+        use_internal: bool = True,
+    ) -> dict[str, Any]:
         """
         Make an API call to a container's unified API.
 
@@ -390,12 +406,7 @@ class BaseManager:
         Returns:
             Dict with 'success', 'status_code', 'data', and 'error' keys
         """
-        result = {
-            "success": False,
-            "status_code": None,
-            "data": None,
-            "error": None
-        }
+        result: dict[str, Any] = {"success": False, "status_code": None, "data": None, "error": None}
 
         try:
             if use_internal:
@@ -445,7 +456,7 @@ class BaseManager:
     # GRE Tunnel Utilities
     # =========================================================================
 
-    def restore_gre_tunnel(self, container, tunnel: Dict) -> Dict[str, Any]:
+    def restore_gre_tunnel(self, container: Container, tunnel: dict[str, Any]) -> dict[str, Any]:
         """
         Restore a single GRE tunnel on a container.
 
@@ -457,14 +468,10 @@ class BaseManager:
         Returns:
             Dict with 'success', 'tunnel_name', and 'error' keys
         """
-        result = {
-            "success": False,
-            "tunnel_name": tunnel.get('tunnel_name'),
-            "error": None
-        }
+        result = {"success": False, "tunnel_name": tunnel.get("tunnel_name"), "error": None}
 
         try:
-            tunnel_name = tunnel['tunnel_name']
+            tunnel_name = tunnel["tunnel_name"]
 
             # Check if tunnel already exists
             exit_code, _ = container.exec_run(f"ip link show {tunnel_name}")
@@ -478,10 +485,10 @@ class BaseManager:
                 f"ip tunnel add {tunnel_name} mode gre",
                 f"local {tunnel['local_ip']}",
                 f"remote {tunnel['remote_ip']}",
-                f"ttl {tunnel.get('ttl', 64)}"
+                f"ttl {tunnel.get('ttl', 64)}",
             ]
 
-            if tunnel.get('gre_key') is not None:
+            if tunnel.get("gre_key") is not None:
                 cmd_parts.append(f"key {tunnel['gre_key']}")
 
             create_cmd = " ".join(cmd_parts)
@@ -490,13 +497,13 @@ class BaseManager:
             commands = [
                 create_cmd,
                 f"ip addr add {tunnel['tunnel_ip']}/{tunnel.get('tunnel_network', '30')} dev {tunnel_name}",
-                f"ip link set {tunnel_name} up"
+                f"ip link set {tunnel_name} up",
             ]
 
             for cmd in commands:
                 exit_code, output = container.exec_run(f"sh -c '{cmd}'")
                 if exit_code != 0:
-                    error_msg = output.decode() if output else "Unknown error"
+                    error_msg = as_text(output) if output else "Unknown error"
                     raise Exception(f"Command '{cmd}' failed: {error_msg}")
 
             result["success"] = True
@@ -508,7 +515,7 @@ class BaseManager:
 
         return result
 
-    def restore_gre_tunnels(self, container, container_name: str) -> List[Dict[str, Any]]:
+    def restore_gre_tunnels(self, container: Container, container_name: str) -> list[dict[str, Any]]:
         """
         Restore all GRE tunnels for a container from database.
 
@@ -530,11 +537,7 @@ class BaseManager:
 
         except Exception as e:
             logger.error(f"[BaseManager] Failed to restore tunnels for '{container_name}': {e}")
-            results.append({
-                "success": False,
-                "tunnel_name": None,
-                "error": f"Failed to list tunnels: {str(e)}"
-            })
+            results.append({"success": False, "tunnel_name": None, "error": f"Failed to list tunnels: {str(e)}"})
 
         return results
 
@@ -542,7 +545,7 @@ class BaseManager:
     # Management Network Utilities
     # =========================================================================
 
-    def ensure_management_network(self, container, management_network: str) -> Dict[str, Any]:
+    def ensure_management_network(self, container: Container, management_network: str) -> dict[str, Any]:
         """
         Ensure container is connected to the management network, handling
         stale connections and conflicting routes.
@@ -554,26 +557,22 @@ class BaseManager:
         Returns:
             Dict with 'action' and 'error' keys
         """
-        result = {
-            "network": management_network,
-            "action": None,
-            "error": None
-        }
+        result = {"network": management_network, "action": None, "error": None}
 
         try:
             container.reload()
-            current_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+            current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
             if management_network in current_networks:
                 network_info = current_networks[management_network]
-                mac_address = network_info.get('MacAddress', '')
+                mac_address = network_info.get("MacAddress", "")
 
                 # Check if interface actually exists
                 if mac_address:
                     interface_name = self.get_interface_by_mac(container, mac_address)
                     if not interface_name:
                         # Interface missing, need to reconnect
-                        logger.warning(f"[BaseManager] Management network interface missing, reconnecting")
+                        logger.warning("[BaseManager] Management network interface missing, reconnecting")
 
                         # Clean up conflicting routes before reconnecting
                         self._clean_conflicting_routes(container, management_network)
@@ -604,7 +603,7 @@ class BaseManager:
 
         return result
 
-    def _clean_conflicting_routes(self, container, network_name: str) -> None:
+    def _clean_conflicting_routes(self, container: Container, network_name: str) -> None:
         """
         Remove routes that might conflict with a network's subnet.
 
@@ -616,7 +615,7 @@ class BaseManager:
             import ipaddress
 
             network_obj = self.client.networks.get(network_name)
-            subnet = network_obj.attrs.get('IPAM', {}).get('Config', [{}])[0].get('Subnet', '')
+            subnet = network_obj.attrs.get("IPAM", {}).get("Config", [{}])[0].get("Subnet", "")
 
             if not subnet:
                 return
@@ -630,9 +629,9 @@ class BaseManager:
             exit_code, output = container.exec_run(["sh", "-c", cmd])
 
             if exit_code == 0 and output:
-                for line in output.decode().strip().split('\n'):
-                    if line and ('blackhole' in line or '/32' in line):
-                        route_dest = line.split()[1] if 'blackhole' in line else line.split()[0]
+                for line in as_text(output).strip().split("\n"):
+                    if line and ("blackhole" in line or "/32" in line):
+                        route_dest = line.split()[1] if "blackhole" in line else line.split()[0]
                         del_cmd = f"ip route del {route_dest}"
                         container.exec_run(["sh", "-c", del_cmd])
                         logger.debug(f"[BaseManager] Removed conflicting route '{route_dest}'")
@@ -644,7 +643,7 @@ class BaseManager:
     # Container Creation Utilities
     # =========================================================================
 
-    def build_network_config(self, networks: List[Dict[str, str]]) -> Tuple[Optional[str], Dict]:
+    def build_network_config(self, networks: list[dict[str, Any]]) -> tuple[str | None, dict[str, Any]]:
         """
         Build Docker networking configuration for container creation.
 
@@ -665,25 +664,19 @@ class BaseManager:
         network_name = first_network["name"]
 
         # Build endpoint config with optional IP
-        endpoint_kwargs = {}
+        endpoint_kwargs: dict[str, Any] = {}
         if first_network.get("ipv4_address"):
             endpoint_kwargs["ipv4_address"] = first_network["ipv4_address"]
 
-        endpoint_config = EndpointConfig(
-            self.client.api._version,
-            **endpoint_kwargs
-        )
+        endpoint_config = EndpointConfig(self.client.api.api_version, **endpoint_kwargs)
 
-        networking_config = NetworkingConfig({
-            network_name: endpoint_config
-        })
+        networking_config = NetworkingConfig(cast(Any, {network_name: endpoint_config}))
 
-        return network_name, {
-            "network": network_name,
-            "networking_config": networking_config
-        }
+        return network_name, {"network": network_name, "networking_config": networking_config}
 
-    def connect_additional_networks(self, container, networks: List[Dict[str, str]], skip_first: bool = True) -> List[Dict]:
+    def connect_additional_networks(
+        self, container: Container, networks: list[dict[str, Any]], skip_first: bool = True
+    ) -> list[dict[str, Any]]:
         """
         Connect a container to additional networks after creation.
 
@@ -709,18 +702,10 @@ class BaseManager:
                 else:
                     network.connect(container)
 
-                results.append({
-                    "network": network_name,
-                    "ip": ipv4_address,
-                    "action": "connected"
-                })
+                results.append({"network": network_name, "ip": ipv4_address, "action": "connected"})
                 logger.info(f"[BaseManager] Connected to '{network_name}' with IP {ipv4_address}")
             except Exception as e:
-                results.append({
-                    "network": network_name,
-                    "action": "failed",
-                    "error": str(e)
-                })
+                results.append({"network": network_name, "action": "failed", "error": str(e)})
                 logger.warning(f"[BaseManager] Failed to connect to '{network_name}': {e}")
 
         return results

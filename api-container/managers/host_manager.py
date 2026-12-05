@@ -1,13 +1,17 @@
 """
 Host Manager - Manages host containers
 """
-from fastapi import HTTPException
-from typing import List, Dict, Optional
-import docker
-import logging
+
 import ipaddress
+import logging
+from collections.abc import Callable
+from typing import Any
+
+import docker
 import requests
-from .base import BaseManager
+from fastapi import HTTPException
+
+from .base import BaseManager, as_text, unless_stopped
 
 logger = logging.getLogger("container-api")
 
@@ -15,53 +19,49 @@ logger = logging.getLogger("container-api")
 class HostManager(BaseManager):
     """Manages host containers"""
 
-    def list_hosts(self) -> List[Dict]:
+    def list_hosts(self) -> list[dict[str, Any]]:
         """List all host containers"""
         try:
-            containers = self.client.containers.list(
-                all=True,
-                filters={"label": "netstream.type=host"}
-            )
+            containers = self.client.containers.list(all=True, filters={"label": "netstream.type=host"})
 
             hosts = []
             for container in containers:
                 labels = container.labels
 
                 # Get connected networks with IP addresses using base helper
-                current_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
                 networks = []
                 for network_name, network_info in current_networks.items():
                     ips = self.get_container_network_ips(container, network_info)
-                    networks.append({
-                        "name": network_name,
-                        "ips": ips
-                    })
+                    networks.append({"name": network_name, "ips": ips})
 
                 # Get port mappings for NetKnight API
                 ports = {}
-                if container.attrs.get('NetworkSettings', {}).get('Ports'):
-                    for internal, external in container.attrs['NetworkSettings']['Ports'].items():
+                if container.attrs.get("NetworkSettings", {}).get("Ports"):
+                    for internal, external in container.attrs["NetworkSettings"]["Ports"].items():
                         if external:
-                            ports[internal] = external[0]['HostPort']
+                            ports[internal] = external[0]["HostPort"]
 
-                hosts.append({
-                    "id": container.id[:12],
-                    "name": container.name,
-                    "status": container.status,
-                    "gateway_daemon": labels.get("netstream.gateway_daemon", ""),
-                    "gateway_ip": labels.get("netstream.gateway_ip", ""),
-                    "loopback_ip": labels.get("netstream.loopback_ip", ""),
-                    "loopback_network": labels.get("netstream.loopback_network", ""),
-                    "container_ip": labels.get("netstream.container_ip", ""),
-                    "api_port": ports.get("8000/tcp", labels.get("netstream.api_port", "")),
-                    "created": container.attrs.get("Created", ""),
-                    "networks": networks
-                })
+                hosts.append(
+                    {
+                        "id": container.short_id,
+                        "name": container.name,
+                        "status": container.status,
+                        "gateway_daemon": labels.get("netstream.gateway_daemon", ""),
+                        "gateway_ip": labels.get("netstream.gateway_ip", ""),
+                        "loopback_ip": labels.get("netstream.loopback_ip", ""),
+                        "loopback_network": labels.get("netstream.loopback_network", ""),
+                        "container_ip": labels.get("netstream.container_ip", ""),
+                        "api_port": ports.get("8000/tcp", labels.get("netstream.api_port", "")),
+                        "created": container.attrs.get("Created", ""),
+                        "networks": networks,
+                    }
+                )
 
             return hosts
         except Exception as e:
             logger.error(f"[HostManager] Failed to list hosts: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to list hosts: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to list hosts: {str(e)}") from e
 
     def create_host(
         self,
@@ -70,12 +70,12 @@ class HostManager(BaseManager):
         gateway_ip: str,
         loopback_ip: str,
         loopback_network: str = "24",
-        container_ip: str = None,
-        network: str = "netstream_lab_builder_network",
-        api_port: int = None,
-        get_next_available_port_func = None,
-        topology_name: str = None
-    ) -> Dict:
+        container_ip: str | None = None,
+        network: str | None = "netstream_lab_builder_network",
+        api_port: int | None = None,
+        get_next_available_port_func: Callable[..., int] | None = None,
+        topology_name: str | None = None,
+    ) -> dict[str, Any]:
         """Create a new host container with network attached at creation time"""
         try:
             # Check if container already exists
@@ -93,10 +93,7 @@ class HostManager(BaseManager):
                     api_port = 8000
 
             # Create startup command
-            command = [
-                "sh", "-c",
-                f"ip addr add {loopback_ip}/{loopback_network} dev lo && /entrypoint.sh"
-            ]
+            command = ["sh", "-c", f"ip addr add {loopback_ip}/{loopback_network} dev lo && /entrypoint.sh"]
 
             # Build network config for creation - attach network at creation time
             networks = [{"name": network, "ipv4_address": container_ip}] if container_ip else [{"name": network}]
@@ -118,11 +115,11 @@ class HostManager(BaseManager):
                     "netstream.loopback_ip": loopback_ip,
                     "netstream.loopback_network": loopback_network,
                     "netstream.container_ip": container_ip or "",
-                    "netstream.api_port": str(api_port)
+                    "netstream.api_port": str(api_port),
                 },
                 ports={"8000/tcp": api_port},
-                restart_policy={"Name": "unless-stopped"},
-                **net_config  # Network attached at creation
+                restart_policy=unless_stopped(),
+                **net_config,  # Network attached at creation
             )
 
             # Start container
@@ -135,13 +132,15 @@ class HostManager(BaseManager):
             actual_container_ip = container_ip
             if not actual_container_ip:
                 try:
-                    network_info = container.attrs.get('NetworkSettings', {}).get('Networks', {}).get(network, {})
-                    actual_container_ip = network_info.get('IPAddress', 'auto')
+                    network_info = container.attrs.get("NetworkSettings", {}).get("Networks", {}).get(network, {})
+                    actual_container_ip = network_info.get("IPAddress", "auto")
                 except Exception as e:
                     logger.warning(f"[HostManager] Could not get auto-assigned IP: {e}")
-                    actual_container_ip = 'auto'
+                    actual_container_ip = "auto"
 
-            logger.info(f"[HostManager] Created host '{name}' (container IP: {actual_container_ip}, API port: {api_port})")
+            logger.info(
+                f"[HostManager] Created host '{name}' (container IP: {actual_container_ip}, API port: {api_port})"
+            )
 
             # Save to database
             self.db.create_host(
@@ -151,16 +150,12 @@ class HostManager(BaseManager):
                 container_ip=actual_container_ip,
                 loopback_ip=loopback_ip,
                 loopback_network=loopback_network,
-                docker_id=container.id[:12],
-                topology_name=topology_name
+                docker_id=container.short_id,
+                topology_name=topology_name,
             )
 
             # Add network association to database (this is crucial for the topology map to show the link)
-            self.db.add_host_network(
-                host_name=name,
-                network_name=network,
-                ipv4_address=actual_container_ip
-            )
+            self.db.add_host_network(host_name=name, network_name=network, ipv4_address=actual_container_ip)
 
             # Configure routing properly with correct interface detection
             try:
@@ -189,7 +184,9 @@ class HostManager(BaseManager):
                             network_prefix = str(network_obj.network_address)
                             network_mask = str(network_obj.prefixlen)
 
-                            logger.info(f"[HostManager] Advertising {network_prefix}/{network_mask} via {gateway_daemon}")
+                            logger.info(
+                                f"[HostManager] Advertising {network_prefix}/{network_mask} via {gateway_daemon}"
+                            )
                             self._configure_daemon_route(gateway_daemon, network_prefix, network_mask)
                         except Exception as e:
                             logger.warning(f"[HostManager] Failed to advertise {network_name} ({ipv4_address}): {e}")
@@ -198,7 +195,7 @@ class HostManager(BaseManager):
                 # Don't fail the host creation if BGP configuration fails
 
             return {
-                "id": container.id[:12],
+                "id": container.short_id,
                 "name": name,
                 "gateway_daemon": gateway_daemon,
                 "gateway_ip": gateway_ip,
@@ -206,24 +203,24 @@ class HostManager(BaseManager):
                 "loopback_network": loopback_network,
                 "container_ip": actual_container_ip,
                 "api_port": api_port,
-                "status": "created"
+                "status": "created",
             }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[HostManager] Failed to create host: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to create host: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to create host: {str(e)}") from e
 
     def update_host(
         self,
         name: str,
-        gateway_daemon: str = None,
-        gateway_ip: str = None,
-        loopback_ip: str = None,
-        loopback_network: str = None,
-        container_ip: str = None
-    ) -> Dict:
+        gateway_daemon: str | None = None,
+        gateway_ip: str | None = None,
+        loopback_ip: str | None = None,
+        loopback_network: str | None = None,
+        container_ip: str | None = None,
+    ) -> dict[str, Any]:
         """
         Update host configuration.
         Changes to gateway_ip/loopback_ip require host to be running.
@@ -233,10 +230,7 @@ class HostManager(BaseManager):
             container = self.client.containers.get(name)
 
             if container.labels.get("netstream.type") != "host":
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Container '{name}' is not a netstream host"
-                )
+                raise HTTPException(status_code=400, detail=f"Container '{name}' is not a netstream host")
 
             container.reload()
 
@@ -280,10 +274,10 @@ class HostManager(BaseManager):
             # Handle container IP change (requires network reconnection on mgmt_network)
             if new_container_ip != current_container_ip:
                 # Get current networks
-                networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
                 # Only update IP on mgmt_network (the management network for container_ip)
-                if 'mgmt_network' in networks:
-                    network_name = 'mgmt_network'
+                if "mgmt_network" in networks:
+                    network_name = "mgmt_network"
                     try:
                         # Disconnect from mgmt_network
                         network_obj = self.client.networks.get(network_name)
@@ -293,12 +287,11 @@ class HostManager(BaseManager):
                         network_obj.connect(container, ipv4_address=new_container_ip)
                         logger.info(f"[HostManager] Reconnected {name} to {network_name} with IP {new_container_ip}")
                     except Exception as e:
-                        raise HTTPException(
-                            status_code=500,
-                            detail=f"Failed to update container IP: {str(e)}"
-                        )
+                        raise HTTPException(status_code=500, detail=f"Failed to update container IP: {str(e)}") from e
                 else:
-                    logger.warning(f"[HostManager] Host {name} not connected to mgmt_network, skipping container_ip update")
+                    logger.warning(
+                        f"[HostManager] Host {name} not connected to mgmt_network, skipping container_ip update"
+                    )
 
             # Apply loopback/gateway changes if host is running
             if container.status == "running":
@@ -314,9 +307,11 @@ class HostManager(BaseManager):
                         cmd = f"ip addr add {new_loopback_ip}/{new_loopback_network} dev lo"
                         result = container.exec_run(cmd)
                         if result.exit_code != 0:
-                            logger.warning(f"[HostManager] Failed to update loopback IP: {result.output.decode('utf-8')}")
+                            logger.warning(f"[HostManager] Failed to update loopback IP: {as_text(result.output)}")
                         else:
-                            logger.info(f"[HostManager] Updated loopback IP to {new_loopback_ip}/{new_loopback_network}")
+                            logger.info(
+                                f"[HostManager] Updated loopback IP to {new_loopback_ip}/{new_loopback_network}"
+                            )
                     except Exception as e:
                         logger.error(f"[HostManager] Error updating loopback: {e}")
 
@@ -331,7 +326,7 @@ class HostManager(BaseManager):
                         cmd = f"ip route add default via {new_gateway_ip}"
                         result = container.exec_run(cmd)
                         if result.exit_code != 0:
-                            logger.warning(f"[HostManager] Failed to update gateway: {result.output.decode('utf-8')}")
+                            logger.warning(f"[HostManager] Failed to update gateway: {as_text(result.output)}")
                         else:
                             logger.info(f"[HostManager] Updated default gateway to {new_gateway_ip}")
                     except Exception as e:
@@ -347,7 +342,7 @@ class HostManager(BaseManager):
                 gateway_ip=new_gateway_ip,
                 container_ip=new_container_ip,
                 loopback_ip=new_loopback_ip,
-                loopback_network=new_loopback_network
+                loopback_network=new_loopback_network,
             )
 
             logger.info(f"[HostManager] Updated host '{name}': {', '.join(changes) if changes else 'no changes'}")
@@ -360,27 +355,24 @@ class HostManager(BaseManager):
                 "loopback_network": new_loopback_network,
                 "container_ip": new_container_ip,
                 "changes": changes,
-                "status": container.status
+                "status": container.status,
             }
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Host '{name}' not found")
+            raise HTTPException(status_code=404, detail=f"Host '{name}' not found") from None
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[HostManager] Failed to update host: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to update host: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to update host: {str(e)}") from e
 
-    def delete_host(self, name: str) -> Dict:
+    def delete_host(self, name: str) -> dict[str, Any]:
         """Delete a host container"""
         try:
             container = self.client.containers.get(name)
 
             if container.labels.get("netstream.type") != "host":
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Container '{name}' is not a netstream host"
-                )
+                raise HTTPException(status_code=400, detail=f"Container '{name}' is not a netstream host")
 
             # Reload to get current status
             container.reload()
@@ -404,14 +396,14 @@ class HostManager(BaseManager):
             return {"message": f"Host '{name}' deleted successfully"}
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Host '{name}' not found")
+            raise HTTPException(status_code=404, detail=f"Host '{name}' not found") from None
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[HostManager] Failed to delete host: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to delete host: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to delete host: {str(e)}") from e
 
-    def start_host(self, name: str) -> Dict:
+    def start_host(self, name: str) -> dict[str, Any]:
         """
         Start a host container with idempotent behavior.
         - If container exists: validate/sync to topology data, ensure running
@@ -431,7 +423,7 @@ class HostManager(BaseManager):
                 self.validate_container_type(container, "host")
 
                 # Container exists - ensure it's running first
-                if container.status != 'running':
+                if container.status != "running":
                     container.start()
                     logger.info(f"[HostManager] Started existing host container '{name}'")
                 else:
@@ -454,10 +446,7 @@ class HostManager(BaseManager):
                 # Build startup command
                 loopback_ip = host_data.get("loopback_ip", "127.0.0.1")
                 loopback_network = host_data.get("loopback_network", "24")
-                command = [
-                    "sh", "-c",
-                    f"ip addr add {loopback_ip}/{loopback_network} dev lo && /entrypoint.sh"
-                ]
+                command = ["sh", "-c", f"ip addr add {loopback_ip}/{loopback_network} dev lo && /entrypoint.sh"]
 
                 # Create container with first network attached
                 container = self.client.containers.create(
@@ -475,11 +464,11 @@ class HostManager(BaseManager):
                         "netstream.loopback_ip": loopback_ip,
                         "netstream.loopback_network": loopback_network,
                         "netstream.container_ip": host_data.get("container_ip", ""),
-                        "netstream.api_port": str(host_data.get("api_port", 8000))
+                        "netstream.api_port": str(host_data.get("api_port", 8000)),
                     },
                     ports={"8000/tcp": host_data.get("api_port", 8000)},
-                    restart_policy={"Name": "unless-stopped"},
-                    **net_config
+                    restart_policy=unless_stopped(),
+                    **net_config,
                 )
 
                 # Connect to additional networks if any
@@ -502,9 +491,9 @@ class HostManager(BaseManager):
             raise
         except Exception as e:
             logger.error(f"[HostManager] Failed to start host: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to start host: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to start host: {str(e)}") from e
 
-    def stop_host(self, name: str) -> Dict:
+    def stop_host(self, name: str) -> dict[str, Any]:
         """Stop and remove a host container (keeps it in database for redeployment)"""
         try:
             container = self.get_container_or_404(name)
@@ -520,55 +509,42 @@ class HostManager(BaseManager):
             raise
         except Exception as e:
             logger.error(f"[HostManager] Failed to stop host: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to stop host: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to stop host: {str(e)}") from e
 
-    def exec_command(self, name: str, command: str) -> Dict:
+    def exec_command(self, name: str, command: str) -> dict[str, Any]:
         """Execute a command in a host container"""
         try:
             container = self.client.containers.get(name)
 
             if container.labels.get("netstream.type") != "host":
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Container '{name}' is not a netstream host"
-                )
+                raise HTTPException(status_code=400, detail=f"Container '{name}' is not a netstream host")
 
             if container.status != "running":
                 raise HTTPException(
-                    status_code=400,
-                    detail=f"Container '{name}' is not running (status: {container.status})"
+                    status_code=400, detail=f"Container '{name}' is not running (status: {container.status})"
                 )
 
             # Execute command and capture output
             logger.info(f"[HostManager] Executing command in {name}: {command}")
 
-            exec_result = container.exec_run(
-                cmd=command,
-                stdout=True,
-                stderr=True,
-                tty=False
-            )
+            exec_result = container.exec_run(cmd=command, stdout=True, stderr=True, tty=False)
 
             # Decode output
-            stdout = exec_result.output.decode('utf-8') if exec_result.output else ""
+            stdout = as_text(exec_result.output) if exec_result.output else ""
 
             logger.info(f"[HostManager] Command completed with exit code: {exec_result.exit_code}")
 
-            return {
-                "exit_code": exec_result.exit_code,
-                "output": stdout,
-                "command": command
-            }
+            return {"exit_code": exec_result.exit_code, "output": stdout, "command": command}
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Host '{name}' not found")
+            raise HTTPException(status_code=404, detail=f"Host '{name}' not found") from None
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[HostManager] Failed to execute command: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to execute command: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to execute command: {str(e)}") from e
 
-    def reset_networking(self, name: str) -> Dict:
+    def reset_networking(self, name: str) -> dict[str, Any]:
         """
         Reset host's networking configuration from database.
         Applies all network connections and IP/gateway settings from the database.
@@ -577,23 +553,17 @@ class HostManager(BaseManager):
             container = self.client.containers.get(name)
 
             if container.labels.get("netstream.type") != "host":
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Container '{name}' is not a netstream host"
-                )
+                raise HTTPException(status_code=400, detail=f"Container '{name}' is not a netstream host")
 
             if container.status != "running":
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Host '{name}' must be running to reset networking"
-                )
+                raise HTTPException(status_code=400, detail=f"Host '{name}' must be running to reset networking")
 
-            results = {
+            results: dict[str, Any] = {
                 "networks_connected": [],
                 "networks_disconnected": [],
                 "networking_applied": [],
                 "tunnels_restored": [],
-                "errors": []
+                "errors": [],
             }
 
             # Get host info from database
@@ -607,7 +577,7 @@ class HostManager(BaseManager):
 
             # Get the topology's management network
             active_topology = self.db.get_active_topology()
-            management_network = active_topology.get('management_network') if active_topology else None
+            management_network = active_topology.get("management_network") if active_topology else None
 
             # Add management network to allowed networks
             if management_network:
@@ -619,15 +589,11 @@ class HostManager(BaseManager):
                 if dr["action"] == "disconnected":
                     results["networks_disconnected"].append(dr["network"])
                 elif dr["error"]:
-                    results["errors"].append({
-                        "network": dr["network"],
-                        "action": "disconnect",
-                        "error": dr["error"]
-                    })
+                    results["errors"].append({"network": dr["network"], "action": "disconnect", "error": dr["error"]})
 
             # Reload container to get updated network info
             container.reload()
-            current_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+            current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
             # Apply loopback IP and gateway from database
             try:
@@ -645,8 +611,8 @@ class HostManager(BaseManager):
                     has_on_lo = False
 
                     if result.exit_code == 0:
-                        output = result.output.decode('utf-8')
-                        for line in output.split('\n'):
+                        output = as_text(result.output)
+                        for line in output.split("\n"):
                             if not line.strip():
                                 continue
                             parts = line.split()
@@ -655,23 +621,24 @@ class HostManager(BaseManager):
                                 ip_with_cidr = parts[3]
 
                                 if loopback_ip in ip_with_cidr:
-                                    if interface == 'lo':
+                                    if interface == "lo":
                                         has_on_lo = True
                                     else:
                                         has_on_physical = True
-                                        logger.info(f"[HostManager] Found {loopback_ip} on physical interface {interface}, will not add to lo")
+                                        logger.info(
+                                            f"[HostManager] Found {loopback_ip} on physical interface {interface}, "
+                                            f"will not add to lo"
+                                        )
 
                     # Only add to lo if not on a physical interface
                     if not has_on_physical and not has_on_lo:
                         # Add loopback IP
-                        cmd = f"ip addr add {loopback_ip}/{loopback_network} dev lo"
-                        result = container.exec_run(cmd)
+                        add_lo_cmd = f"ip addr add {loopback_ip}/{loopback_network} dev lo"
+                        result = container.exec_run(add_lo_cmd)
                         if result.exit_code == 0:
-                            results["networking_applied"].append({
-                                "type": "loopback",
-                                "ip": loopback_ip,
-                                "netmask": loopback_network
-                            })
+                            results["networking_applied"].append(
+                                {"type": "loopback", "ip": loopback_ip, "netmask": loopback_network}
+                            )
                             logger.info(f"[HostManager] Added loopback IP {loopback_ip}/{loopback_network} to lo")
 
                 # Apply default gateway with proper interface detection (always run, independent of loopback)
@@ -684,10 +651,10 @@ class HostManager(BaseManager):
                     loopback_interface = None
 
                     if result.exit_code == 0:
-                        output = result.output.decode('utf-8')
+                        output = as_text(result.output)
 
                         # Parse: "3: eth2    inet 10.0.1.3/24 ..."
-                        for line in output.split('\n'):
+                        for line in output.split("\n"):
                             if not line.strip():
                                 continue
                             parts = line.split()
@@ -703,20 +670,26 @@ class HostManager(BaseManager):
 
                                     if gateway_addr in network:
                                         # Prefer physical interfaces over loopback
-                                        if interface == 'lo':
+                                        if interface == "lo":
                                             loopback_interface = interface
-                                            logger.info(f"[HostManager] Found gateway {gateway_ip} on loopback interface")
+                                            logger.info(
+                                                f"[HostManager] Found gateway {gateway_ip} on loopback interface"
+                                            )
                                         else:
                                             gateway_interface = interface
-                                            logger.info(f"[HostManager] Found gateway {gateway_ip} on interface {interface}")
+                                            logger.info(
+                                                f"[HostManager] Found gateway {gateway_ip} on interface {interface}"
+                                            )
                                             break
-                                except Exception as e:
+                                except Exception:
                                     continue
 
                     # Use loopback only if no physical interface was found
                     if not gateway_interface and loopback_interface:
                         gateway_interface = loopback_interface
-                        logger.warning(f"[HostManager] No physical interface found for gateway {gateway_ip}, using loopback")
+                        logger.warning(
+                            f"[HostManager] No physical interface found for gateway {gateway_ip}, using loopback"
+                        )
 
                     # Remove existing default gateway
                     cmd = ["sh", "-c", "ip route del default || true"]
@@ -728,24 +701,23 @@ class HostManager(BaseManager):
                     else:
                         # Fallback to adding without device (may use loopback)
                         cmd = ["sh", "-c", f"ip route add default via {gateway_ip}"]
-                        logger.warning(f"[HostManager] Could not find interface for gateway {gateway_ip}, using default routing")
+                        logger.warning(
+                            f"[HostManager] Could not find interface for gateway {gateway_ip}, using default routing"
+                        )
 
                     result = container.exec_run(cmd)
                     if result.exit_code == 0:
-                        results["networking_applied"].append({
-                            "type": "gateway",
-                            "gateway": gateway_ip,
-                            "interface": gateway_interface
-                        })
-                        logger.info(f"[HostManager] Set default gateway to {gateway_ip}" +
-                                  (f" via {gateway_interface}" if gateway_interface else ""))
+                        results["networking_applied"].append(
+                            {"type": "gateway", "gateway": gateway_ip, "interface": gateway_interface}
+                        )
+                        logger.info(
+                            f"[HostManager] Set default gateway to {gateway_ip}"
+                            + (f" via {gateway_interface}" if gateway_interface else "")
+                        )
 
             except Exception as e:
                 logger.error(f"[HostManager] Failed to apply loopback/gateway for host '{name}': {e}")
-                results["errors"].append({
-                    "type": "loopback_gateway",
-                    "error": str(e)
-                })
+                results["errors"].append({"type": "loopback_gateway", "error": str(e)})
 
             # Connect to networks from database (using base helper)
             for iface in host_interfaces:
@@ -760,37 +732,27 @@ class HostManager(BaseManager):
                 conn_result = self.ensure_network_connection(container, network_name, ipv4_address)
 
                 if conn_result["action"] in ["connected", "reconnected"]:
-                    results["networks_connected"].append({
-                        "network": network_name,
-                        "ip": ipv4_address,
-                        "action": conn_result["action"]
-                    })
+                    results["networks_connected"].append(
+                        {"network": network_name, "ip": ipv4_address, "action": conn_result["action"]}
+                    )
                 elif conn_result["action"] == "ip_added":
-                    results["networking_applied"].append({
-                        "type": "secondary_ip",
-                        "network": network_name,
-                        "ip": ipv4_address
-                    })
+                    results["networking_applied"].append(
+                        {"type": "secondary_ip", "network": network_name, "ip": ipv4_address}
+                    )
                 elif conn_result["error"]:
-                    results["errors"].append({
-                        "network": network_name,
-                        "error": conn_result["error"]
-                    })
+                    results["errors"].append({"network": network_name, "error": conn_result["error"]})
 
             # Also check and reconnect management network if needed (using base helper)
             if management_network:
                 mgmt_result = self.ensure_network_connection(container, management_network)
                 if mgmt_result["action"] in ["connected", "reconnected"]:
-                    results["networks_connected"].append({
-                        "network": management_network,
-                        "action": f"{mgmt_result['action']} (management)"
-                    })
+                    results["networks_connected"].append(
+                        {"network": management_network, "action": f"{mgmt_result['action']} (management)"}
+                    )
                 elif mgmt_result["error"]:
-                    results["errors"].append({
-                        "network": management_network,
-                        "action": "management_network",
-                        "error": mgmt_result["error"]
-                    })
+                    results["errors"].append(
+                        {"network": management_network, "action": "management_network", "error": mgmt_result["error"]}
+                    )
 
             # Restore GRE tunnels from database
             try:
@@ -799,7 +761,7 @@ class HostManager(BaseManager):
 
                 for tunnel in tunnels:
                     try:
-                        tunnel_name = tunnel['tunnel_name']
+                        tunnel_name = tunnel["tunnel_name"]
 
                         # Check if tunnel already exists
                         exit_code, _ = container.exec_run(f"ip link show {tunnel_name}")
@@ -812,10 +774,10 @@ class HostManager(BaseManager):
                             f"ip tunnel add {tunnel_name} mode gre",
                             f"local {tunnel['local_ip']}",
                             f"remote {tunnel['remote_ip']}",
-                            f"ttl {tunnel.get('ttl', 64)}"
+                            f"ttl {tunnel.get('ttl', 64)}",
                         ]
 
-                        if tunnel.get('gre_key') is not None:
+                        if tunnel.get("gre_key") is not None:
                             cmd_parts.append(f"key {tunnel['gre_key']}")
 
                         create_cmd = " ".join(cmd_parts)
@@ -824,36 +786,34 @@ class HostManager(BaseManager):
                         commands = [
                             create_cmd,
                             f"ip addr add {tunnel['tunnel_ip']}/{tunnel.get('tunnel_network', '30')} dev {tunnel_name}",
-                            f"ip link set {tunnel_name} up"
+                            f"ip link set {tunnel_name} up",
                         ]
 
-                        for cmd in commands:
-                            exit_code, output = container.exec_run(f"sh -c '{cmd}'")
+                        for tunnel_cmd in commands:
+                            exit_code, cmd_output = container.exec_run(f"sh -c '{tunnel_cmd}'")
                             if exit_code != 0:
-                                error_msg = output.decode() if output else "Unknown error"
-                                raise Exception(f"Command '{cmd}' failed: {error_msg}")
+                                error_msg = as_text(cmd_output) if cmd_output else "Unknown error"
+                                raise Exception(f"Command '{tunnel_cmd}' failed: {error_msg}")
 
-                        results["tunnels_restored"].append({
-                            "tunnel_name": tunnel_name,
-                            "local_ip": tunnel['local_ip'],
-                            "remote_ip": tunnel['remote_ip'],
-                            "tunnel_ip": tunnel['tunnel_ip']
-                        })
+                        results["tunnels_restored"].append(
+                            {
+                                "tunnel_name": tunnel_name,
+                                "local_ip": tunnel["local_ip"],
+                                "remote_ip": tunnel["remote_ip"],
+                                "tunnel_ip": tunnel["tunnel_ip"],
+                            }
+                        )
                         logger.info(f"[HostManager] Restored tunnel '{tunnel_name}' on host '{name}'")
 
                     except Exception as e:
-                        logger.error(f"[HostManager] Failed to restore tunnel '{tunnel['tunnel_name']}' on host '{name}': {e}")
-                        results["errors"].append({
-                            "tunnel": tunnel['tunnel_name'],
-                            "error": str(e)
-                        })
+                        logger.error(
+                            f"[HostManager] Failed to restore tunnel '{tunnel['tunnel_name']}' on host '{name}': {e}"
+                        )
+                        results["errors"].append({"tunnel": tunnel["tunnel_name"], "error": str(e)})
 
             except Exception as e:
                 logger.error(f"[HostManager] Failed to restore tunnels for host '{name}': {e}")
-                results["errors"].append({
-                    "type": "tunnels",
-                    "error": str(e)
-                })
+                results["errors"].append({"type": "tunnels", "error": str(e)})
 
             # Ensure host is connected to mgmt_network for container-manager proxy access
             try:
@@ -861,36 +821,27 @@ class HostManager(BaseManager):
                 if mgmt_network_name not in current_networks:
                     mgmt_network = self.client.networks.get(mgmt_network_name)
                     mgmt_network.connect(container)
-                    results["networks_connected"].append({
-                        "network": mgmt_network_name,
-                        "ip": "auto"
-                    })
+                    results["networks_connected"].append({"network": mgmt_network_name, "ip": "auto"})
                     logger.info(f"[HostManager] Connected host '{name}' to '{mgmt_network_name}' for proxy access")
                 else:
                     logger.info(f"[HostManager] Host '{name}' already connected to '{mgmt_network_name}'")
             except Exception as e:
                 logger.error(f"[HostManager] Failed to connect host '{name}' to mgmt_network: {e}")
-                results["errors"].append({
-                    "network": mgmt_network_name,
-                    "error": str(e)
-                })
+                results["errors"].append({"network": mgmt_network_name, "error": str(e)})
 
             logger.info(f"[HostManager] Reset networking for host '{name}'")
 
-            return {
-                "message": f"Host '{name}' networking reset from database",
-                "results": results
-            }
+            return {"message": f"Host '{name}' networking reset from database", "results": results}
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Host '{name}' not found")
+            raise HTTPException(status_code=404, detail=f"Host '{name}' not found") from None
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[HostManager] Failed to reset host networking: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to reset host networking: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to reset host networking: {str(e)}") from e
 
-    def _configure_daemon_route(self, daemon_name: str, loopback_ip: str, loopback_network: str):
+    def _configure_daemon_route(self, daemon_name: str, loopback_ip: str, loopback_network: str) -> None:
         """Configure BGP daemon to advertise the host's loopback network"""
         try:
             # Get daemon container
@@ -916,9 +867,7 @@ class HostManager(BaseManager):
             api_url = f"http://{api_host}:{api_port}/route/{network_addr}/{loopback_network}"
 
             # Use the daemon's IP as next_hop for static route advertisement
-            payload = {
-                "next_hop": daemon_ip
-            }
+            payload = {"next_hop": daemon_ip}
 
             logger.info(f"[HostManager] POST {api_url} with payload: {payload}")
 

@@ -1,26 +1,24 @@
 from __future__ import annotations
-from typing import Optional
-import json
-import logging
 
 import asyncio
-from fastapi import FastAPI, Query, Path
+import json
+import logging
+from typing import Any
+
+import uvicorn
+from fastapi import FastAPI, Path, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import ValidationError
-import uvicorn
 from starlette.websockets import WebSocket, WebSocketDisconnect, WebSocketState
 
 from netknight.common import clean_params
-from netknight.test_manager import test_manager, TestSession, ToolRequest
-
+from netknight.test_manager import TestSession, ToolRequest, test_manager
 
 app = FastAPI(title="NetKnight API", version="1.0")
 
 logger = logging.getLogger("default")
 
-origins = [
-    "*"
-]
+origins = ["*"]
 
 app.add_middleware(
     CORSMiddleware,
@@ -32,14 +30,14 @@ app.add_middleware(
 )
 
 
-def _parse_raw(raw: str) -> dict:
+def _parse_raw(raw: str) -> dict[str, Any]:
     """Validate & normalise the JSON sent by the client."""
     logger.debug(f"raw: {raw}")
-    data = json.loads(raw)
+    data: dict[str, Any] = json.loads(raw)
     return data
 
 
-def _parse_tool_request(data: dict) -> ToolRequest:
+def _parse_tool_request(data: dict[str, Any]) -> ToolRequest:
     """Validate & normalise the JSON sent by the client."""
     data["params"] = clean_params(data["params"])
     return ToolRequest(**data)
@@ -48,7 +46,7 @@ def _parse_tool_request(data: dict) -> ToolRequest:
 @app.websocket("/tools/ws/start")
 async def tool_runner_ws(
     ws: WebSocket,
-    query: Optional[str] = Query(default=None),
+    query: str | None = Query(default=None),
 ) -> None:
     await ws.accept()
 
@@ -68,7 +66,7 @@ async def tool_runner_ws(
 
 
 @app.websocket("/tools/ws/subscribe/{test_id}")
-async def subscribe_test_ws(ws: WebSocket, test_id: str = Path(...)):
+async def subscribe_test_ws(ws: WebSocket, test_id: str = Path(...)) -> None:
     await ws.accept()
     logger.warning(f"test id in subscribe: {test_id}")
 
@@ -98,6 +96,7 @@ async def subscribe_test_ws(ws: WebSocket, test_id: str = Path(...)):
             except Exception:
                 pass
 
+
 @app.websocket("/tools/ws/stop/{test_id}")
 async def stop_test_ws(
     ws: WebSocket,
@@ -115,7 +114,7 @@ async def _do_stop(ws: WebSocket, test_id: str) -> None:
 
 
 @app.websocket("/tools/ws/active")
-async def active_tests_ws(ws: WebSocket):
+async def active_tests_ws(ws: WebSocket) -> None:
     await ws.accept()
     logger.info("/tools/ws/active connection open")
 
@@ -128,7 +127,7 @@ async def active_tests_ws(ws: WebSocket):
             active_tests = await test_manager.list_active_tests()
 
             try:
-                await ws.send_json({ "tests": active_tests })
+                await ws.send_json({"tests": active_tests})
             except Exception as e:
                 logger.warning(f"Failed to send active tests: {e}")
                 break
@@ -145,6 +144,7 @@ async def active_tests_ws(ws: WebSocket):
                 await ws.close()
             except Exception as e:
                 logger.warning(f"Tried to close already closed websocket: {e}")
+
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=8000, log_level="DEBUG")

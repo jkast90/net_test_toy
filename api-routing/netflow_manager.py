@@ -3,85 +3,98 @@
 NetFlow Manager - Manages softflowd processes dynamically
 This runs as a background service in the container and responds to configuration changes
 """
-import os
-import json
-import subprocess
-import signal
-import time
-import logging
-from pathlib import Path
-from typing import Dict, Optional, List
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+import json
+import logging
+import os
+import signal
+import subprocess
+import time
+from pathlib import Path
+from types import FrameType
+from typing import Any
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger("netflow-manager")
+
 
 class NetFlowManager:
     """Manages softflowd processes for NetFlow export"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.config_file = Path("/etc/netflow/config.json")
         self.pid_dir = Path("/var/run/netflow")
-        self.running_processes: Dict[str, int] = {}
+        self.running_processes: dict[str, int] = {}
 
         # Create directories if they don't exist
         self.config_file.parent.mkdir(parents=True, exist_ok=True)
         self.pid_dir.mkdir(parents=True, exist_ok=True)
 
-    def load_config(self) -> Optional[Dict]:
+    def load_config(self) -> dict[str, Any] | None:
         """Load NetFlow configuration from file"""
         if not self.config_file.exists():
             return None
 
         try:
-            with open(self.config_file, 'r') as f:
-                return json.load(f)
+            with open(self.config_file) as f:
+                config: dict[str, Any] = json.load(f)
+                return config
         except Exception as e:
             logger.error(f"Failed to load config: {e}")
             return None
 
-    def save_config(self, config: Dict):
+    def save_config(self, config: dict[str, Any]) -> None:
         """Save NetFlow configuration to file"""
         try:
-            with open(self.config_file, 'w') as f:
+            with open(self.config_file, "w") as f:
                 json.dump(config, f, indent=2)
             logger.info(f"Saved NetFlow configuration: {config}")
         except Exception as e:
             logger.error(f"Failed to save config: {e}")
 
-    def get_available_interfaces(self) -> List[str]:
+    def get_available_interfaces(self) -> list[str]:
         """Get list of available network interfaces"""
         interfaces = []
         try:
-            result = subprocess.run(
-                ["ip", "-o", "link", "show"],
-                capture_output=True,
-                text=True,
-                check=True
-            )
+            result = subprocess.run(["ip", "-o", "link", "show"], capture_output=True, text=True, check=True)
 
-            for line in result.stdout.strip().split('\n'):
+            for line in result.stdout.strip().split("\n"):
                 if line:
                     # Parse interface name
-                    parts = line.split(':')
+                    parts = line.split(":")
                     if len(parts) >= 2:
-                        iface = parts[1].strip().split('@')[0]
+                        iface = parts[1].strip().split("@")[0]
                         # Skip loopback and virtual interfaces
-                        if iface not in ['lo', 'tunl0', 'gre0', 'gretap0', 'erspan0',
-                                        'ip_vti0', 'ip6_vti0', 'sit0', 'ip6tnl0', 'ip6gre0']:
+                        if iface not in [
+                            "lo",
+                            "tunl0",
+                            "gre0",
+                            "gretap0",
+                            "erspan0",
+                            "ip_vti0",
+                            "ip6_vti0",
+                            "sit0",
+                            "ip6tnl0",
+                            "ip6gre0",
+                        ]:
                             interfaces.append(iface)
         except Exception as e:
             logger.error(f"Failed to get interfaces: {e}")
             # Default to common interfaces
-            interfaces = ['eth0', 'eth1']
+            interfaces = ["eth0", "eth1"]
 
         return interfaces
 
-    def start_softflowd(self, interface: str, collector: str, port: int,
-                       version: int = 9, sampling_rate: int = 1,
-                       active_timeout: int = 60, inactive_timeout: int = 15) -> bool:
+    def start_softflowd(
+        self,
+        interface: str,
+        collector: str,
+        port: int,
+        version: int = 9,
+        sampling_rate: int = 1,
+        active_timeout: int = 60,
+        inactive_timeout: int = 15,
+    ) -> bool:
         """Start softflowd on a specific interface"""
         pid_file = self.pid_dir / f"softflowd-{interface}.pid"
 
@@ -93,12 +106,18 @@ class NetFlowManager:
         # Build command
         cmd = [
             "softflowd",
-            "-i", interface,
-            "-n", f"{collector}:{port}",
-            "-v", str(version),
-            "-t", f"maxlife={active_timeout}",
-            "-t", f"expint={inactive_timeout}",
-            "-p", str(pid_file)
+            "-i",
+            interface,
+            "-n",
+            f"{collector}:{port}",
+            "-v",
+            str(version),
+            "-t",
+            f"maxlife={active_timeout}",
+            "-t",
+            f"expint={inactive_timeout}",
+            "-p",
+            str(pid_file),
         ]
 
         if sampling_rate > 1:
@@ -160,28 +179,28 @@ class NetFlowManager:
             logger.error(f"Failed to stop softflowd on {interface}: {e}")
             return False
 
-    def stop_all(self):
+    def stop_all(self) -> None:
         """Stop all running softflowd processes"""
         interfaces = list(self.running_processes.keys())
         for interface in interfaces:
             self.stop_softflowd(interface)
 
-    def apply_config(self, config: Dict):
+    def apply_config(self, config: dict[str, Any] | None) -> None:
         """Apply NetFlow configuration"""
-        if not config or not config.get('enabled'):
+        if not config or not config.get("enabled"):
             # Disable NetFlow - stop all processes
             logger.info("Disabling NetFlow")
             self.stop_all()
             return
 
         # Get configuration parameters
-        collector = config.get('collector_address', 'localhost')
-        port = config.get('collector_port', 2055)
-        version = config.get('version', 9)
-        sampling_rate = config.get('sampling_rate', 1)
-        active_timeout = config.get('active_timeout', 60)
-        inactive_timeout = config.get('inactive_timeout', 15)
-        interfaces = config.get('interfaces', [])
+        collector = config.get("collector_address", "localhost")
+        port = config.get("collector_port", 2055)
+        version = config.get("version", 9)
+        sampling_rate = config.get("sampling_rate", 1)
+        active_timeout = config.get("active_timeout", 60)
+        inactive_timeout = config.get("inactive_timeout", 15)
+        interfaces = config.get("interfaces", [])
 
         # If no specific interfaces, use all available
         if not interfaces:
@@ -199,12 +218,9 @@ class NetFlowManager:
                 self.stop_softflowd(interface)
 
             # Start with new config
-            self.start_softflowd(
-                interface, collector, port, version,
-                sampling_rate, active_timeout, inactive_timeout
-            )
+            self.start_softflowd(interface, collector, port, version, sampling_rate, active_timeout, inactive_timeout)
 
-    def check_processes(self):
+    def check_processes(self) -> None:
         """Check if tracked processes are still running"""
         for interface in list(self.running_processes.keys()):
             pid = self.running_processes[interface]
@@ -216,7 +232,7 @@ class NetFlowManager:
                 logger.warning(f"softflowd on {interface} (PID {pid}) has died")
                 del self.running_processes[interface]
 
-    def get_status(self) -> Dict:
+    def get_status(self) -> dict[str, Any]:
         """Get current NetFlow status"""
         self.check_processes()
 
@@ -224,21 +240,16 @@ class NetFlowManager:
 
         return {
             "configured": config is not None,
-            "enabled": config.get('enabled', False) if config else False,
+            "enabled": config.get("enabled", False) if config else False,
             "collector": f"{config.get('collector_address')}:{config.get('collector_port')}" if config else None,
-            "version": config.get('version') if config else None,
+            "version": config.get("version") if config else None,
             "running_interfaces": list(self.running_processes.keys()),
             "processes": [
-                {
-                    "interface": iface,
-                    "pid": pid,
-                    "status": "running"
-                }
-                for iface, pid in self.running_processes.items()
-            ]
+                {"interface": iface, "pid": pid, "status": "running"} for iface, pid in self.running_processes.items()
+            ],
         }
 
-    def reload_config(self):
+    def reload_config(self) -> None:
         """Reload configuration from file"""
         config = self.load_config()
         if config:
@@ -247,29 +258,31 @@ class NetFlowManager:
         else:
             logger.warning("No configuration file found")
 
-    def monitor_loop(self):
+    def monitor_loop(self) -> None:
         """Main monitoring loop - watches for config changes"""
         logger.info("NetFlow Manager started")
 
-        last_mtime = 0
-        last_config = None
+        last_mtime: float = 0
+        last_config: dict[str, Any] | None = None
 
         # Check for config path from environment (for mounted configs)
-        config_path_env = os.environ.get('NETFLOW_CONFIG_PATH')
+        config_path_env = os.environ.get("NETFLOW_CONFIG_PATH")
         if config_path_env:
             self.config_file = Path(config_path_env)
             logger.info(f"Using config path from environment: {self.config_file}")
 
         # Check for initial config from environment variables (legacy support)
-        if not self.config_file.exists() and os.environ.get('NETFLOW_COLLECTOR'):
+        if not self.config_file.exists() and os.environ.get("NETFLOW_COLLECTOR"):
             initial_config = {
                 "enabled": True,
-                "collector_address": os.environ['NETFLOW_COLLECTOR'].split(':')[0],
-                "collector_port": int(os.environ['NETFLOW_COLLECTOR'].split(':')[1]) if ':' in os.environ['NETFLOW_COLLECTOR'] else 2055,
-                "version": int(os.environ.get('NETFLOW_VERSION', 9)),
-                "sampling_rate": int(os.environ.get('NETFLOW_SAMPLING', 1)),
-                "active_timeout": int(os.environ.get('NETFLOW_ACTIVE_TIMEOUT', 60)),
-                "inactive_timeout": int(os.environ.get('NETFLOW_INACTIVE_TIMEOUT', 15))
+                "collector_address": os.environ["NETFLOW_COLLECTOR"].split(":")[0],
+                "collector_port": int(os.environ["NETFLOW_COLLECTOR"].split(":")[1])
+                if ":" in os.environ["NETFLOW_COLLECTOR"]
+                else 2055,
+                "version": int(os.environ.get("NETFLOW_VERSION", 9)),
+                "sampling_rate": int(os.environ.get("NETFLOW_SAMPLING", 1)),
+                "active_timeout": int(os.environ.get("NETFLOW_ACTIVE_TIMEOUT", 60)),
+                "inactive_timeout": int(os.environ.get("NETFLOW_INACTIVE_TIMEOUT", 15)),
             }
             self.save_config(initial_config)
             self.apply_config(initial_config)
@@ -298,8 +311,8 @@ class NetFlowManager:
                 self.check_processes()
 
                 # If processes died but should be running, restart
-                if last_config and last_config.get('enabled'):
-                    expected_interfaces = last_config.get('interfaces', [])
+                if last_config and last_config.get("enabled"):
+                    expected_interfaces = last_config.get("interfaces", [])
                     if not expected_interfaces:
                         expected_interfaces = self.get_available_interfaces()
 
@@ -308,12 +321,12 @@ class NetFlowManager:
                             logger.info(f"Restarting softflowd on {interface}")
                             self.start_softflowd(
                                 interface,
-                                last_config.get('collector_address', 'localhost'),
-                                last_config.get('collector_port', 2055),
-                                last_config.get('version', 9),
-                                last_config.get('sampling_rate', 1),
-                                last_config.get('active_timeout', 60),
-                                last_config.get('inactive_timeout', 15)
+                                last_config.get("collector_address", "localhost"),
+                                last_config.get("collector_port", 2055),
+                                last_config.get("version", 9),
+                                last_config.get("sampling_rate", 1),
+                                last_config.get("active_timeout", 60),
+                                last_config.get("inactive_timeout", 15),
                             )
 
             except Exception as e:
@@ -322,16 +335,19 @@ class NetFlowManager:
             # Check every 5 seconds
             time.sleep(5)
 
-def signal_handler(signum, frame):
+
+def signal_handler(signum: int, frame: FrameType | None) -> None:
     """Handle shutdown signals"""
     logger.info(f"Received signal {signum}, shutting down...")
     manager.stop_all()
     exit(0)
 
-def reload_handler(signum, frame):
+
+def reload_handler(signum: int, frame: FrameType | None) -> None:
     """Handle SIGHUP for config reload"""
-    logger.info(f"Received SIGHUP, reloading configuration...")
+    logger.info("Received SIGHUP, reloading configuration...")
     manager.reload_config()
+
 
 if __name__ == "__main__":
     # Create manager instance

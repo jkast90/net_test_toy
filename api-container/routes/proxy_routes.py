@@ -2,23 +2,26 @@
 Container Proxy Routes
 Proxies requests to daemon/host containers
 """
-from fastapi import Request, HTTPException
-from fastapi.responses import Response
-import httpx
-import logging
 
+import logging
+from collections.abc import Callable
+from typing import Any
+
+import httpx
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import Response
 
 logger = logging.getLogger(__name__)
 
+PROXY_METHODS = ["GET", "POST", "PUT", "DELETE", "PATCH"]
 
-def setup_proxy_routes(app, http_client, get_config_func):
+
+def setup_proxy_routes(
+    app: FastAPI, http_client: httpx.AsyncClient, get_config_func: Callable[[Request], dict[str, Any]]
+) -> None:
     """Setup proxy routes with HTTP client and config function dependencies"""
 
-    @app.api_route("/proxy/monitoring/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-    async def proxy_to_monitoring(
-        path: str,
-        request: Request
-    ):
+    async def proxy_to_monitoring(path: str, request: Request) -> Any:
         """
         Proxy endpoint that forwards requests to the monitoring service.
         Route format: /proxy/monitoring/{original_path}
@@ -38,11 +41,11 @@ def setup_proxy_routes(app, http_client, get_config_func):
             if not monitoring_url:
                 raise HTTPException(
                     status_code=404,
-                    detail="Monitoring service not configured. Please ensure the monitoring container is running."
+                    detail="Monitoring service not configured. Please ensure the monitoring container is running.",
                 )
 
             # Remove trailing slash from monitoring_url if present
-            monitoring_url = monitoring_url.rstrip('/')
+            monitoring_url = monitoring_url.rstrip("/")
 
             # Build the target URL
             target_url = f"{monitoring_url}/{path}"
@@ -67,22 +70,24 @@ def setup_proxy_routes(app, http_client, get_config_func):
                 content=response.content,
                 status_code=response.status_code,
                 headers=dict(response.headers),
-                media_type=response.headers.get("content-type")
+                media_type=response.headers.get("content-type"),
             )
 
         except httpx.HTTPError as e:
             logger.error(f"[MonitoringProxy] HTTP error proxying to monitoring: {e}")
-            raise HTTPException(status_code=502, detail=f"Failed to proxy request to monitoring service: {str(e)}")
+            raise HTTPException(
+                status_code=502, detail=f"Failed to proxy request to monitoring service: {str(e)}"
+            ) from e
         except Exception as e:
             logger.error(f"[MonitoringProxy] Error proxying to monitoring: {e}")
-            raise HTTPException(status_code=500, detail=f"Proxy error: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Proxy error: {str(e)}") from e
 
-    @app.api_route("/proxy/{container_name}/{path:path}", methods=["GET", "POST", "PUT", "DELETE", "PATCH"])
-    async def proxy_to_container(
-        container_name: str,
-        path: str,
-        request: Request
-    ):
+    # One route per method: a single multi-method route gives every method the same
+    # OpenAPI operation id, which FastAPI warns about.
+    for proxy_method in PROXY_METHODS:
+        app.add_api_route("/proxy/monitoring/{path:path}", proxy_to_monitoring, methods=[proxy_method])
+
+    async def proxy_to_container(container_name: str, path: str, request: Request) -> Any:
         """
         Proxy endpoint that forwards requests to daemon/host containers managed by this Container Manager.
         Route format: /proxy/{container_name}/{original_path}
@@ -115,9 +120,14 @@ def setup_proxy_routes(app, http_client, get_config_func):
                         break
 
             if not container_found:
+                available = [d["name"] for d in config_data.get("daemons", [])] + [
+                    h["name"] for h in config_data.get("hosts", [])
+                ]
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Container '{container_name}' not found in this topology. Available containers: {[d['name'] for d in config_data.get('daemons', [])] + [h['name'] for h in config_data.get('hosts', [])]}"
+                    detail=(
+                        f"Container '{container_name}' not found in this topology. Available containers: {available}"
+                    ),
                 )
 
             # Use Docker internal networking directly - container name resolves via Docker DNS
@@ -148,12 +158,15 @@ def setup_proxy_routes(app, http_client, get_config_func):
                 content=response.content,
                 status_code=response.status_code,
                 headers=dict(response.headers),
-                media_type=response.headers.get("content-type")
+                media_type=response.headers.get("content-type"),
             )
 
         except httpx.HTTPError as e:
             logger.error(f"[ContainerProxy] HTTP error proxying to {container_name}: {e}")
-            raise HTTPException(status_code=502, detail=f"Failed to proxy request to container: {str(e)}")
+            raise HTTPException(status_code=502, detail=f"Failed to proxy request to container: {str(e)}") from e
         except Exception as e:
             logger.error(f"[ContainerProxy] Error proxying to {container_name}: {e}")
-            raise HTTPException(status_code=500, detail=f"Proxy error: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Proxy error: {str(e)}") from e
+
+    for proxy_method in PROXY_METHODS:
+        app.add_api_route("/proxy/{container_name}/{path:path}", proxy_to_container, methods=[proxy_method])

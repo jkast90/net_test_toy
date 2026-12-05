@@ -2,23 +2,28 @@
 Lab Management Routes
 Handles lab restore, sync, BGP peer, and topology operations
 """
-from fastapi import APIRouter, HTTPException, Body
-from typing import Optional
-from pydantic import BaseModel
+
 import logging
+from typing import TYPE_CHECKING, Any
+
 import docker
+from fastapi import APIRouter, Body, FastAPI, HTTPException
+from pydantic import BaseModel
+
+if TYPE_CHECKING:
+    from ..core.container_manager import ContainerManager
 
 
 class BGPPeerCreate(BaseModel):
     local_daemon: str
     peer_ip: str
     peer_asn: int
-    local_asn: Optional[int] = None
-    local_ip: Optional[str] = None
-    peer_router_id: Optional[str] = None
-    address_families: Optional[str] = None
-    auth_key: Optional[str] = None
-    description: Optional[str] = None
+    local_asn: int | None = None
+    local_ip: str | None = None
+    peer_router_id: str | None = None
+    address_families: str | None = None
+    auth_key: str | None = None
+    description: str | None = None
 
 
 class GRETunnelCreate(BaseModel):
@@ -30,26 +35,26 @@ class GRETunnelCreate(BaseModel):
     local_ip_b: str  # Source IP for container B's tunnel
     tunnel_ip_a: str  # Tunnel interface IP for container A
     tunnel_ip_b: str  # Tunnel interface IP for container B
-    tunnel_network: Optional[str] = "30"
-    gre_key: Optional[int] = None
-    ttl: Optional[int] = 64
-    topology_name: Optional[str] = "default"
+    tunnel_network: str | None = "30"
+    gre_key: int | None = None
+    ttl: int | None = 64
+    topology_name: str | None = "default"
 
 
 router = APIRouter(prefix="/lab", tags=["lab"])
 logger = logging.getLogger(__name__)
 
 
-def setup_lab_routes(app, container_manager):
+def setup_lab_routes(app: FastAPI, container_manager: "ContainerManager") -> Any:
     """Setup lab routes with container_manager dependency"""
 
     @router.post("/restore")
-    def restore_lab():
+    def restore_lab() -> Any:
         """Restore the entire lab infrastructure from database"""
         return container_manager.restore_lab_from_db()
 
     @router.post("/restore/daemon/{daemon_name}")
-    def restore_daemon(daemon_name: str, topology_name: str = "default"):
+    def restore_daemon(daemon_name: str, topology_name: str = "default") -> Any:
         """
         Restore/start a daemon using the idempotent start_daemon method.
         If container exists, syncs it to topology data.
@@ -61,10 +66,10 @@ def setup_lab_routes(app, container_manager):
             return result
         except Exception as e:
             logger.error(f"Failed to restore daemon: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to restore daemon: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to restore daemon: {str(e)}") from e
 
     @router.post("/restore/host/{host_name}")
-    def restore_host(host_name: str, topology_name: str = "default"):
+    def restore_host(host_name: str, topology_name: str = "default") -> Any:
         """
         Restore/start a host using the idempotent start_host method.
         If container exists, syncs it to topology data.
@@ -76,10 +81,10 @@ def setup_lab_routes(app, container_manager):
             return result
         except Exception as e:
             logger.error(f"Failed to restore host: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to restore host: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to restore host: {str(e)}") from e
 
     @router.post("/restore/network/{network_name}")
-    def restore_network(network_name: str, topology_name: str = "default"):
+    def restore_network(network_name: str, topology_name: str = "default") -> Any:
         """
         Restore a network by ensuring it exists with the proper configuration.
         This is idempotent - if the network already exists with correct config, no action is taken.
@@ -90,11 +95,7 @@ def setup_lab_routes(app, container_manager):
             if not network_info:
                 raise HTTPException(status_code=404, detail=f"Network '{network_name}' not found in database")
 
-            results = {
-                "network": network_name,
-                "status": "success",
-                "action": None
-            }
+            results = {"network": network_name, "status": "success", "action": None}
 
             # Check if network already exists
             try:
@@ -102,20 +103,25 @@ def setup_lab_routes(app, container_manager):
                 logger.info(f"Found existing network '{network_name}'")
 
                 # Verify configuration matches
-                ipam_config = existing.attrs.get('IPAM', {}).get('Config', [])
+                ipam_config = existing.attrs.get("IPAM", {}).get("Config", [])
                 if ipam_config and len(ipam_config) > 0:
-                    existing_subnet = ipam_config[0].get('Subnet')
-                    existing_gateway = ipam_config[0].get('Gateway')
+                    existing_subnet = ipam_config[0].get("Subnet")
+                    existing_gateway = ipam_config[0].get("Gateway")
 
-                    if existing_subnet == network_info['subnet'] and existing_gateway == network_info['gateway']:
+                    if existing_subnet == network_info["subnet"] and existing_gateway == network_info["gateway"]:
                         logger.info(f"Network '{network_name}' already exists with correct configuration")
                         results["action"] = "exists"
                         return results
                     else:
                         # Configuration mismatch - warn but don't fail
-                        logger.warning(f"Network '{network_name}' exists with different config (subnet: {existing_subnet} vs {network_info['subnet']}, gateway: {existing_gateway} vs {network_info['gateway']})")
+                        logger.warning(
+                            f"Network '{network_name}' exists with different config (subnet: {existing_subnet} vs "
+                            f"{network_info['subnet']}, gateway: {existing_gateway} vs {network_info['gateway']})"
+                        )
                         results["action"] = "config_mismatch"
-                        results["warning"] = f"Network exists with different configuration. Cannot modify while containers are connected."
+                        results["warning"] = (
+                            "Network exists with different configuration. Cannot modify while containers are connected."
+                        )
                         return results
 
                 # Network exists but has no IPAM config - treat as exists
@@ -126,30 +132,28 @@ def setup_lab_routes(app, container_manager):
                 logger.info(f"Network '{network_name}' does not exist, creating it...")
 
             # Create the network from database info
-            driver = network_info.get('driver', 'bridge')
-            parent_interface = network_info.get('parent_interface')
-            logger.info(f"Creating network '{network_name}' with subnet={network_info['subnet']}, gateway={network_info['gateway']}, driver={driver}")
-
-            ipam_pool = docker.types.IPAMPool(
-                subnet=network_info['subnet'],
-                gateway=network_info['gateway']
+            driver = network_info.get("driver", "bridge")
+            parent_interface = network_info.get("parent_interface")
+            logger.info(
+                f"Creating network '{network_name}' with subnet={network_info['subnet']}, "
+                f"gateway={network_info['gateway']}, driver={driver}"
             )
+
+            ipam_pool = docker.types.IPAMPool(subnet=network_info["subnet"], gateway=network_info["gateway"])
             ipam_config = docker.types.IPAMConfig(pool_configs=[ipam_pool])
 
             # Build driver options for macvlan/ipvlan
             driver_opts = {}
-            if driver in ['macvlan', 'ipvlan'] and parent_interface:
-                driver_opts['parent'] = parent_interface
+            if driver in ["macvlan", "ipvlan"] and parent_interface:
+                driver_opts["parent"] = parent_interface
                 logger.info(f"Using {driver} driver with parent interface '{parent_interface}'")
 
             container_manager.client.networks.create(
                 name=network_name,
                 driver=driver,
                 ipam=ipam_config,
-                labels={
-                    "netstream.topology": network_info.get("topology_name", topology_name)
-                },
-                options=driver_opts if driver_opts else None
+                labels={"netstream.topology": network_info.get("topology_name", topology_name)},
+                options=driver_opts if driver_opts else None,
             )
 
             logger.info(f"Successfully created network '{network_name}'")
@@ -158,47 +162,47 @@ def setup_lab_routes(app, container_manager):
 
         except Exception as e:
             logger.error(f"Failed to restore network: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to restore network: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to restore network: {str(e)}") from e
 
     @router.get("/topology")
-    def get_lab_topology():
+    def get_lab_topology() -> Any:
         """Get complete lab topology for visualization"""
         return container_manager.get_lab_topology()
 
     @router.post("/sync-daemons")
-    def sync_daemons_to_db():
+    def sync_daemons_to_db() -> Any:
         """Sync existing Docker daemon containers to the database"""
         return container_manager.sync_daemons_to_db()
 
     @router.post("/sync-hosts")
-    def sync_hosts_to_db():
+    def sync_hosts_to_db() -> Any:
         """Sync existing Docker host containers to the database"""
         return container_manager.sync_hosts_to_db()
 
     @router.post("/sync-networks")
-    def sync_networks_to_db(topology_name: str = "default"):
+    def sync_networks_to_db(topology_name: str = "default") -> Any:
         """Sync Docker networks used by daemons and hosts to the database"""
         return container_manager.sync_networks_to_db(topology_name=topology_name)
 
     # BGP Peer Endpoints
     @app.post("/lab/bgp-peers")
-    def add_bgp_peer(peer: BGPPeerCreate = Body(...)):
+    def add_bgp_peer(peer: BGPPeerCreate = Body(...)) -> Any:
         """Add a BGP peer configuration to the database and configure it on the daemon"""
         return container_manager.add_bgp_peer_to_topology(
             local_daemon=peer.local_daemon,
             peer_ip=peer.peer_ip,
             peer_asn=peer.peer_asn,
-            peer_router_id=peer.peer_router_id
+            peer_router_id=peer.peer_router_id,
         )
 
     @app.get("/bgp/peers/{daemon_name}")
-    def get_daemon_bgp_peers(daemon_name: str):
+    def get_daemon_bgp_peers(daemon_name: str) -> dict[str, Any]:
         """Get all BGP peers for a daemon from the database"""
         peers = container_manager.db.get_daemon_peers(daemon_name)
         return {"daemon": daemon_name, "peers": peers, "count": len(peers)}
 
     @app.post("/bgp/peers")
-    def save_bgp_peer(peer: BGPPeerCreate = Body(...)):
+    def save_bgp_peer(peer: BGPPeerCreate = Body(...)) -> dict[str, Any]:
         """Save a BGP peer configuration to the database (without configuring on daemon)"""
         container_manager.db.create_bgp_peer(
             local_daemon=peer.local_daemon,
@@ -209,12 +213,12 @@ def setup_lab_routes(app, container_manager):
             peer_router_id=peer.peer_router_id,
             address_families=peer.address_families,
             auth_key=peer.auth_key,
-            description=peer.description
+            description=peer.description,
         )
         return {"message": "BGP peer saved", "local_daemon": peer.local_daemon, "peer_ip": peer.peer_ip}
 
     @app.post("/bgp/peers/deploy")
-    def deploy_bgp_peer(peer: BGPPeerCreate = Body(...)):
+    def deploy_bgp_peer(peer: BGPPeerCreate = Body(...)) -> dict[str, Any]:
         """
         Save and deploy a BGP peer configuration.
         This saves to the database AND configures the peer on the daemon via container API.
@@ -229,7 +233,7 @@ def setup_lab_routes(app, container_manager):
             peer_router_id=peer.peer_router_id,
             address_families=peer.address_families,
             auth_key=peer.auth_key,
-            description=peer.description
+            description=peer.description,
         )
 
         # Step 2: Get daemon info for ASN
@@ -259,13 +263,10 @@ except Exception as e:
     exit(1)
 "
 """
-            result = daemon_container.exec_run(
-                ["sh", "-c", configure_cmd],
-                demux=True
-            )
+            result = daemon_container.exec_run(["sh", "-c", configure_cmd], demux=True)
 
-            stdout = result.output[0].decode('utf-8') if result.output[0] else ""
-            stderr = result.output[1].decode('utf-8') if result.output[1] else ""
+            stdout = result.output[0].decode("utf-8") if result.output[0] else ""
+            stderr = result.output[1].decode("utf-8") if result.output[1] else ""
 
             if result.exit_code == 0:
                 logger.info(f"Successfully configured BGP peer {peer.peer_ip} on daemon '{peer.local_daemon}'")
@@ -273,33 +274,21 @@ except Exception as e:
                     "message": "BGP peer saved and deployed",
                     "local_daemon": peer.local_daemon,
                     "peer_ip": peer.peer_ip,
-                    "deployment": {
-                        "status": "success",
-                        "output": stdout
-                    }
+                    "deployment": {"status": "success", "output": stdout},
                 }
             else:
                 logger.error(f"Failed to configure BGP peer {peer.peer_ip} on daemon '{peer.local_daemon}': {stderr}")
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Failed to configure BGP peer: {stderr}"
-                )
+                raise HTTPException(status_code=500, detail=f"Failed to configure BGP peer: {stderr}")
 
         except docker.errors.NotFound:
-            raise HTTPException(
-                status_code=404,
-                detail=f"Daemon container '{peer.local_daemon}' not found"
-            )
+            raise HTTPException(status_code=404, detail=f"Daemon container '{peer.local_daemon}' not found") from None
         except Exception as e:
             logger.error(f"Failed to deploy BGP peer: {e}")
-            raise HTTPException(
-                status_code=500,
-                detail=f"Failed to deploy BGP peer: {str(e)}"
-            )
+            raise HTTPException(status_code=500, detail=f"Failed to deploy BGP peer: {str(e)}") from e
 
     # GRE Tunnel Endpoints
     @app.post("/lab/gre-tunnels")
-    def create_gre_tunnel_topology(tunnel: GRETunnelCreate = Body(...)):
+    def create_gre_tunnel_topology(tunnel: GRETunnelCreate = Body(...)) -> dict[str, Any]:
         """
         Create a bidirectional GRE tunnel between two containers in the topology.
         Saves configuration to database AND configures tunnels on both containers.
@@ -315,7 +304,7 @@ except Exception as e:
                 tunnel_network=tunnel.tunnel_network,
                 gre_key=tunnel.gre_key,
                 ttl=tunnel.ttl,
-                topology_name=tunnel.topology_name
+                topology_name=tunnel.topology_name,
             )
 
             # Create tunnel on container B
@@ -328,7 +317,7 @@ except Exception as e:
                 tunnel_network=tunnel.tunnel_network,
                 gre_key=tunnel.gre_key,
                 ttl=tunnel.ttl,
-                topology_name=tunnel.topology_name
+                topology_name=tunnel.topology_name,
             )
 
             return {
@@ -336,22 +325,28 @@ except Exception as e:
                 "container_a": tunnel.container_a,
                 "container_b": tunnel.container_b,
                 "tunnel_a": tunnel.tunnel_name_a,
-                "tunnel_b": tunnel.tunnel_name_b
+                "tunnel_b": tunnel.tunnel_name_b,
             }
         except Exception as e:
             logger.error(f"Failed to create GRE tunnels: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to create GRE tunnels: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to create GRE tunnels: {str(e)}") from e
 
     @app.get("/bgp/routes/{daemon_name}")
-    def get_daemon_bgp_routes(daemon_name: str):
+    def get_daemon_bgp_routes(daemon_name: str) -> dict[str, Any]:
         """Get all BGP routes for a daemon from the database"""
         routes = container_manager.db.get_daemon_routes(daemon_name)
         return {"daemon": daemon_name, "routes": routes, "count": len(routes)}
 
     @app.post("/bgp/routes")
-    def save_bgp_route(local_daemon: str, prefix: str, next_hop: str = None,
-                       origin: str = "incomplete", local_pref: int = None,
-                       med: int = None, communities: str = None):
+    def save_bgp_route(
+        local_daemon: str,
+        prefix: str,
+        next_hop: str | None = None,
+        origin: str = "incomplete",
+        local_pref: int | None = None,
+        med: int | None = None,
+        communities: str | None = None,
+    ) -> dict[str, Any]:
         """Save a BGP route configuration to the database (without advertising on daemon)"""
         container_manager.db.create_bgp_route(
             local_daemon=local_daemon,
@@ -360,7 +355,7 @@ except Exception as e:
             origin=origin,
             local_pref=local_pref,
             med=med,
-            communities=communities
+            communities=communities,
         )
         return {"message": "BGP route saved", "local_daemon": local_daemon, "prefix": prefix}
 
@@ -372,10 +367,10 @@ except Exception as e:
         remote_ip: str,
         tunnel_ip: str,
         tunnel_network: str = "30",
-        gre_key: Optional[int] = None,
+        gre_key: int | None = None,
         ttl: int = 64,
-        topology_name: Optional[str] = None
-    ):
+        topology_name: str | None = None,
+    ) -> dict[str, Any]:
         """Save a GRE tunnel configuration to the database (without creating on container)"""
         # Auto-detect topology if not provided
         if not topology_name:
@@ -391,17 +386,17 @@ except Exception as e:
             tunnel_network=tunnel_network,
             gre_key=gre_key,
             ttl=ttl,
-            topology_name=topology_name
+            topology_name=topology_name,
         )
         return {
             "message": "GRE tunnel saved",
             "container_name": container_name,
             "tunnel_name": tunnel_name,
-            "topology_name": topology_name
+            "topology_name": topology_name,
         }
 
     @app.post("/topology/sync")
-    def sync_topology(topology_name: str = "default", dry_run: bool = False):
+    def sync_topology(topology_name: str = "default", dry_run: bool = False) -> Any:
         """
         Synchronize container state to match database state.
         This ensures all networks, connections, and tunnels defined in the DB exist in Docker.

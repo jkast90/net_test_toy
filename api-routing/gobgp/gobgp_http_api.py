@@ -1,36 +1,39 @@
 import asyncio
-from contextlib import asynccontextmanager
 import logging
 import os
 import subprocess
-import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 
-# Fix PyGoBGP import path issue
-pygobgp_api_path = '/usr/local/lib/python3.13/site-packages/pygobgp/api'
-if os.path.exists(pygobgp_api_path) and pygobgp_api_path not in sys.path:
-    sys.path.insert(0, pygobgp_api_path)
-
-from fastapi import FastAPI, Body
-from fastapi.middleware.cors import CORSMiddleware
-from starlette.websockets import WebSocket, WebSocketDisconnect
-
+from _pygobgp_path import PYGOBGP_API_PATH  # fixes the PyGoBGP import path; must stay the first import
 from connection_manager import manager
-from gobgp_manager import GoBGPManager
-from models import RouteAttributes, NeighborAttributes, PolicyDefinition, PrefixListDefinition, FlowSpecRule, BmpServerConfig, EventWebhook
-from route_monitor import (
-    RouteMonitor, RoutePolicy, RouteCriteria, RouteAction,
-    MatchType, ActionType
-)
 from event_handler import event_webhook_manager
+from fastapi import Body, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from gobgp_manager import GoBGPManager
+from models import (
+    BmpServerConfig,
+    EventWebhook,
+    FlowSpecRule,
+    NeighborAttributes,
+    PolicyDefinition,
+    PrefixListDefinition,
+    RouteAttributes,
+)
+from route_monitor import ActionType, MatchType, RouteAction, RouteCriteria, RouteMonitor, RoutePolicy
+from starlette.websockets import WebSocket, WebSocketDisconnect
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger("uvicorn.error")
+logger.debug("PyGoBGP api path: %s", PYGOBGP_API_PATH)
+
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info("Starting up GoBGP API...")
     await launch_gobgp()
     await start_periodic_broadcast()
@@ -79,20 +82,18 @@ async def launch_gobgp() -> None:
 
     # Start gobgpd in background
     logger.info(f"Starting gobgpd with config: {cfg}")
-    asyncio.create_task(asyncio.to_thread(
-        subprocess.run,
-        ["gobgpd", "-f", cfg, "-l", log_level]
-    ))
+    asyncio.create_task(asyncio.to_thread(subprocess.run, ["gobgpd", "-f", cfg, "-l", log_level]))
 
     # Give it a moment to start
     await asyncio.sleep(2)
 
 
 @app.get("/status")
-def status():
+def status() -> dict[str, Any]:
     """Get GoBGP daemon status via gRPC"""
     try:
-        return gobgp.get_global_status()
+        result: dict[str, Any] = gobgp.get_global_status()
+        return result
     except Exception as e:
         logger.error(f"Failed to get GoBGP status: {e}")
         return {"status": "error", "detail": str(e)}
@@ -100,8 +101,9 @@ def status():
 
 # Route Management Endpoints
 
+
 @app.post("/route/{prefix}/{cidr}")
-def advertise_route(prefix: str, cidr: str, attrs: RouteAttributes = Body(...)):
+def advertise_route(prefix: str, cidr: str, attrs: RouteAttributes = Body(...)) -> dict[str, Any]:
     gobgp.advertise_route(
         prefix=prefix,
         cidr=cidr,
@@ -113,36 +115,38 @@ def advertise_route(prefix: str, cidr: str, attrs: RouteAttributes = Body(...)):
     )
     return {
         "message": f"Advertised route {prefix}/{cidr}",
-        "applied_attributes": attrs.dict(exclude_none=True),
+        "applied_attributes": attrs.model_dump(exclude_none=True),
     }
 
 
 @app.delete("/route/{prefix}/{cidr}")
-def withdraw_route(prefix: str, cidr: str):
+def withdraw_route(prefix: str, cidr: str) -> dict[str, Any]:
     gobgp.withdraw_route(prefix, cidr)
     return {"message": f"Withdrawn route {prefix}/{cidr}"}
 
 
 @app.get("/route/{prefix}/{cidr}")
-def get_route_status(prefix: str, cidr: str):
+def get_route_status(prefix: str, cidr: str) -> dict[str, Any]:
     output = gobgp.get_route_status(prefix, cidr)
     return {"result": output}
 
 
 # Neighbor Management Endpoints
 
+
 @app.get("/neighbor")
-def get_all_neighbors():
+def get_all_neighbors() -> dict[str, Any]:
     return {"neighbors": gobgp.get_all_neighbors_full_state()}
 
 
 @app.get("/neighbor/{ip}")
-def get_neighbor_routes(ip: str):
-    return gobgp.get_neighbor_routes(ip)
+def get_neighbor_routes(ip: str) -> dict[str, Any]:
+    routes: dict[str, Any] = gobgp.get_neighbor_routes(ip)
+    return routes
 
 
 @app.post("/neighbor/{ip}")
-def configure_neighbor(ip: str, attrs: NeighborAttributes):
+def configure_neighbor(ip: str, attrs: NeighborAttributes) -> dict[str, Any]:
     gobgp.configure_neighbor(
         ip=ip,
         remote_as=attrs.remote_asn,
@@ -159,67 +163,71 @@ def configure_neighbor(ip: str, attrs: NeighborAttributes):
 
 
 @app.post("/neighbor/status/{ip}")
-def bring_up(ip: str, remote_asn: int = Body(..., embed=True)):
+def bring_up(ip: str, remote_asn: int = Body(..., embed=True)) -> dict[str, Any]:
     gobgp.bring_up_neighbor(ip, remote_asn)
     return {"message": f"Neighbor {ip} brought up"}
 
 
 @app.delete("/neighbor/status/{ip}")
-def bring_down(ip: str):
+def bring_down(ip: str) -> dict[str, Any]:
     gobgp.shut_down_neighbor(ip)
     return {"message": f"Neighbor {ip} shut down"}
 
 
 # Policy Management Endpoints
 
+
 @app.get("/policy")
-def list_policies():
+def list_policies() -> dict[str, Any]:
     return {"policies": gobgp.list_route_maps()}
 
 
 @app.post("/policy/{name}")
-def update_policy(name: str, policy: PolicyDefinition):
+def update_policy(name: str, policy: PolicyDefinition) -> dict[str, Any]:
     gobgp.create_or_update_policy(name, policy)
     return {"message": f"Policy {name} updated", "terms": policy.terms}
 
 
 @app.delete("/policy/{name}")
-def delete_policy(name: str):
+def delete_policy(name: str) -> dict[str, Any]:
     gobgp.delete_policy(name)
     return {"message": f"Policy {name} deleted"}
 
 
 # Prefix-List Management Endpoints
 
+
 @app.get("/prefix_list")
-def list_prefix_lists():
+def list_prefix_lists() -> dict[str, Any]:
     return {"prefix_lists": gobgp.list_prefix_lists()}
 
 
 @app.post("/prefix_list/{name}")
-def update_prefix_list(name: str, pl: PrefixListDefinition):
+def update_prefix_list(name: str, pl: PrefixListDefinition) -> dict[str, Any]:
     gobgp.create_or_update_prefix_list(name, pl)
     return {"message": f"Prefix-list {name} updated", "prefixes": pl.prefixes}
 
 
 @app.delete("/prefix_list/{name}")
-def delete_prefix_list(name: str):
+def delete_prefix_list(name: str) -> dict[str, Any]:
     gobgp.delete_prefix_list(name)
     return {"message": f"Prefix-list {name} deleted"}
 
 
 # Configuration Management
 
+
 @app.post("/save")
-def save_gobgp_config():
+def save_gobgp_config() -> dict[str, Any]:
     output = gobgp.save_config()
     return {"message": "GoBGP configuration status", "output": output}
 
 
 # WebSocket for real-time updates
 
+
 @app.websocket("/ws/routes")
-async def route_ws_endpoint(websocket: WebSocket):
+async def route_ws_endpoint(websocket: WebSocket) -> None:
     await manager.connect(websocket)
     try:
         while True:
@@ -230,8 +238,8 @@ async def route_ws_endpoint(websocket: WebSocket):
         manager.disconnect(websocket)
 
 
-async def start_periodic_broadcast():
-    async def broadcast_loop():
+async def start_periodic_broadcast() -> None:
+    async def broadcast_loop() -> None:
         logger.info("Starting periodic BGP neighbor broadcast loop")
 
         while True:
@@ -239,7 +247,7 @@ async def start_periodic_broadcast():
                 neighbor_states = gobgp.get_all_neighbors_full_state()
                 await manager.broadcast({"neighbors": neighbor_states})
                 await asyncio.sleep(2)
-            except Exception as e:
+            except Exception:
                 logger.exception("Periodic broadcast failed")
 
     asyncio.create_task(broadcast_loop())
@@ -247,14 +255,15 @@ async def start_periodic_broadcast():
 
 # Route Monitoring & Policy Endpoints
 
+
 @app.get("/monitor/routes")
-def get_monitored_routes():
+def get_monitored_routes() -> dict[str, Any]:
     """Get all routes currently being monitored"""
     return {"routes": list(route_monitor.route_cache.values())}
 
 
 @app.get("/monitor/policies")
-def list_monitor_policies():
+def list_monitor_policies() -> dict[str, Any]:
     """List all route monitoring policies"""
     return {"policies": route_monitor.get_policies()}
 
@@ -265,9 +274,9 @@ async def create_monitor_policy(
     match_type: str = Body(...),  # prefix, as_path, community, next_hop
     pattern: str = Body(...),
     action_type: str = Body(...),  # accept, reject, set_community, prepend_as, webhook, log
-    action_params: dict = Body(default={}),
-    description: str = Body(default="")
-):
+    action_params: dict[str, Any] = Body(default={}),
+    description: str = Body(default=""),
+) -> dict[str, Any]:
     """
     Create a route monitoring policy
 
@@ -304,26 +313,14 @@ async def create_monitor_policy(
     try:
         # Create criteria
         criteria = RouteCriteria(
-            name=f"{name}_criteria",
-            match_type=MatchType(match_type),
-            pattern=pattern,
-            description=description
+            name=f"{name}_criteria", match_type=MatchType(match_type), pattern=pattern, description=description
         )
 
         # Create action
-        action = RouteAction(
-            action_type=ActionType(action_type),
-            parameters=action_params
-        )
+        action = RouteAction(action_type=ActionType(action_type), parameters=action_params)
 
         # Create policy
-        policy = RoutePolicy(
-            name=name,
-            criteria=[criteria],
-            actions=[action],
-            match_all=True,
-            enabled=True
-        )
+        policy = RoutePolicy(name=name, criteria=[criteria], actions=[action], match_all=True, enabled=True)
 
         route_monitor.add_policy(policy)
 
@@ -334,17 +331,17 @@ async def create_monitor_policy(
                 "match_type": match_type,
                 "pattern": pattern,
                 "action_type": action_type,
-                "action_params": action_params
-            }
+                "action_params": action_params,
+            },
         }
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=f"Invalid parameter: {str(e)}")
+        raise HTTPException(status_code=400, detail=f"Invalid parameter: {str(e)}") from e
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to create policy: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create policy: {str(e)}") from e
 
 
 @app.delete("/monitor/policy/{name}")
-def delete_monitor_policy(name: str):
+def delete_monitor_policy(name: str) -> dict[str, Any]:
     """Delete a route monitoring policy"""
     route_monitor.remove_policy(name)
     return {"message": f"Policy '{name}' deleted"}
@@ -353,10 +350,10 @@ def delete_monitor_policy(name: str):
 @app.post("/monitor/check")
 async def check_route_against_policies(
     prefix: str = Body(...),
-    as_path: list = Body(default=[]),
-    community: list = Body(default=[]),
-    next_hop: str = Body(default="")
-):
+    as_path: list[Any] = Body(default=[]),
+    community: list[Any] = Body(default=[]),
+    next_hop: str = Body(default=""),
+) -> dict[str, Any]:
     """
     Manually check a route against all policies (for testing)
 
@@ -368,26 +365,18 @@ async def check_route_against_policies(
         "next_hop": "192.168.1.1"
     }
     """
-    route = {
-        "prefix": prefix,
-        "as_path": as_path,
-        "community": community,
-        "next_hop": next_hop
-    }
+    route = {"prefix": prefix, "as_path": as_path, "community": community, "next_hop": next_hop}
 
     results = await route_monitor.check_route(route)
 
-    return {
-        "route": route,
-        "matched_policies": len(results),
-        "results": results
-    }
+    return {"route": route, "matched_policies": len(results), "results": results}
 
 
 # FlowSpec Endpoints for Traffic Filtering, Policing, and Redirection
 
+
 @app.get("/flowspec")
-def list_flowspec_rules(family: str = "ipv4"):
+def list_flowspec_rules(family: str = "ipv4") -> dict[str, Any]:
     """
     List all FlowSpec rules
 
@@ -402,7 +391,7 @@ def list_flowspec_rules(family: str = "ipv4"):
 
 
 @app.post("/flowspec")
-def add_flowspec_rule(rule: FlowSpecRule):
+def add_flowspec_rule(rule: FlowSpecRule) -> dict[str, Any]:
     """
     Add a FlowSpec rule for traffic filtering, policing, or redirection
 
@@ -464,22 +453,22 @@ def add_flowspec_rule(rule: FlowSpecRule):
     """
     gobgp.add_flowspec_rule(
         family=rule.family,
-        match=rule.match.dict(exclude_none=True),
-        actions=rule.actions.dict(exclude_none=True)
+        match=rule.match.model_dump(exclude_none=True),
+        actions=rule.actions.model_dump(exclude_none=True),
     )
 
     return {
         "message": "FlowSpec rule added successfully",
         "rule": {
             "family": rule.family,
-            "match": rule.match.dict(exclude_none=True),
-            "actions": rule.actions.dict(exclude_none=True)
-        }
+            "match": rule.match.model_dump(exclude_none=True),
+            "actions": rule.actions.model_dump(exclude_none=True),
+        },
     }
 
 
 @app.delete("/flowspec")
-def delete_flowspec_rule(rule: FlowSpecRule):
+def delete_flowspec_rule(rule: FlowSpecRule) -> dict[str, Any]:
     """
     Delete a FlowSpec rule
 
@@ -498,30 +487,25 @@ def delete_flowspec_rule(rule: FlowSpecRule):
         }
     }
     """
-    gobgp.delete_flowspec_rule(
-        family=rule.family,
-        match=rule.match.dict(exclude_none=True)
-    )
+    gobgp.delete_flowspec_rule(family=rule.family, match=rule.match.model_dump(exclude_none=True))
 
-    return {
-        "message": "FlowSpec rule deleted successfully",
-        "match": rule.match.dict(exclude_none=True)
-    }
+    return {"message": "FlowSpec rule deleted successfully", "match": rule.match.model_dump(exclude_none=True)}
 
 
 # ========================================
 # BMP (BGP Monitoring Protocol) Endpoints
 # ========================================
 
+
 @app.get("/bmp")
-def list_bmp_servers():
+def list_bmp_servers() -> dict[str, Any]:
     """List all configured BMP servers"""
     servers = gobgp.list_bmp_servers()
     return {"servers": servers}
 
 
 @app.post("/bmp")
-def add_bmp_server(config: BmpServerConfig):
+def add_bmp_server(config: BmpServerConfig) -> dict[str, Any]:
     """
     Add a BMP server for event-driven route monitoring.
 
@@ -541,7 +525,7 @@ def add_bmp_server(config: BmpServerConfig):
         port=config.port,
         route_monitoring_policy=config.route_monitoring_policy,
         statistics_timeout=config.statistics_timeout,
-        route_mirroring_enabled=config.route_mirroring_enabled
+        route_mirroring_enabled=config.route_mirroring_enabled,
     )
 
     return {
@@ -549,36 +533,33 @@ def add_bmp_server(config: BmpServerConfig):
         "server": {
             "address": config.address,
             "port": config.port,
-            "route_monitoring_policy": config.route_monitoring_policy
-        }
+            "route_monitoring_policy": config.route_monitoring_policy,
+        },
     }
 
 
 @app.delete("/bmp/{address}")
-def delete_bmp_server(address: str, port: int = 11019):
+def delete_bmp_server(address: str, port: int = 11019) -> dict[str, Any]:
     """Delete a BMP server"""
     gobgp.delete_bmp_server(address=address, port=port)
 
-    return {
-        "message": "BMP server deleted successfully",
-        "address": address,
-        "port": port
-    }
+    return {"message": "BMP server deleted successfully", "address": address, "port": port}
 
 
 # ========================================
 # Event Webhook Endpoints (Event-Driven Routing)
 # ========================================
 
+
 @app.get("/events/webhooks")
-def list_event_webhooks():
+def list_event_webhooks() -> dict[str, Any]:
     """List all configured event webhooks"""
     webhooks = event_webhook_manager.list_webhooks()
     return {"webhooks": webhooks}
 
 
 @app.post("/events/webhooks")
-def add_event_webhook(webhook: EventWebhook):
+def add_event_webhook(webhook: EventWebhook) -> dict[str, Any]:
     """
     Add a webhook for BGP event notifications.
 
@@ -597,34 +578,22 @@ def add_event_webhook(webhook: EventWebhook):
     - 'table': Route additions/withdrawals
     """
     event_webhook_manager.add_webhook(
-        url=webhook.url,
-        events=webhook.events,
-        peer_filter=webhook.peer_filter,
-        enabled=webhook.enabled
+        url=webhook.url, events=webhook.events, peer_filter=webhook.peer_filter, enabled=webhook.enabled
     )
 
-    return {
-        "message": "Event webhook added successfully",
-        "webhook": {
-            "url": webhook.url,
-            "events": webhook.events
-        }
-    }
+    return {"message": "Event webhook added successfully", "webhook": {"url": webhook.url, "events": webhook.events}}
 
 
 @app.delete("/events/webhooks")
-def delete_event_webhook(url: str):
+def delete_event_webhook(url: str) -> dict[str, Any]:
     """Delete an event webhook by URL"""
     event_webhook_manager.remove_webhook(url=url)
 
-    return {
-        "message": "Event webhook deleted successfully",
-        "url": url
-    }
+    return {"message": "Event webhook deleted successfully", "url": url}
 
 
 @app.post("/events/start")
-def start_event_watcher(peer_address: str = None):
+def start_event_watcher(peer_address: str | None = None) -> dict[str, Any]:
     """
     Start the event watcher for real-time BGP event monitoring.
 
@@ -638,15 +607,13 @@ def start_event_watcher(peer_address: str = None):
     return {
         "message": "Event watcher started successfully",
         "peer_filter": peer_address,
-        "webhooks": len(event_webhook_manager.webhooks)
+        "webhooks": len(event_webhook_manager.webhooks),
     }
 
 
 @app.post("/events/stop")
-def stop_event_watcher():
+def stop_event_watcher() -> dict[str, Any]:
     """Stop the event watcher"""
     event_webhook_manager.stop()
 
-    return {
-        "message": "Event watcher stopped successfully"
-    }
+    return {"message": "Event watcher stopped successfully"}

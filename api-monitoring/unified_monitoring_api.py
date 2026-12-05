@@ -2,28 +2,40 @@
 Unified Monitoring API
 Combines BMP Server and NetFlow Collector into a single FastAPI application
 """
+
 import asyncio
 import logging
 import os
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Any
 
+import uvicorn
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-import uvicorn
 
 # Configure logging
 logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
-    stream=sys.stderr
+    level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s", stream=sys.stderr
 )
 logger = logging.getLogger("monitoring-api")
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    """Run the startup and shutdown handlers around the app's lifetime"""
+    await startup_event()
+    yield
+    await shutdown_event()
+
 
 # Create unified FastAPI app
 app = FastAPI(
     title="NetStream Monitoring API",
     description="Unified BMP and NetFlow monitoring service",
-    version="2.0"
+    version="2.0",
+    lifespan=lifespan,
 )
 
 # Add CORS middleware
@@ -38,13 +50,9 @@ app.add_middleware(
 
 # Import BMP server components
 try:
-    from bmp_server import (
-        app as bmp_app,
-        start_bmp_server,
-        bmp_peers,
-        bmp_routes,
-        bmp_stats
-    )
+    from bmp_server import app as bmp_app
+    from bmp_server import bmp_peers, bmp_routes, bmp_stats, start_bmp_server
+
     BMP_AVAILABLE = True
     logger.info("✓ BMP server module loaded")
 except ImportError as e:
@@ -55,22 +63,40 @@ except ImportError as e:
 # Import NetFlow collector components
 try:
     from netflow_collector import (
-        app as netflow_app,
+        active_websockets,
         collector,
         flows_storage,
-        triggers_storage,
-        triggered_events,
-        active_websockets,
-        sync_triggers_from_topology,
+        periodic_aggregated_trigger_check,
         periodic_trigger_sync,
-        periodic_aggregated_trigger_check
+        sync_triggers_from_topology,
+        triggered_events,
+        triggers_storage,
     )
+    from netflow_collector import app as netflow_app
+
     NETFLOW_AVAILABLE = True
     logger.info("✓ NetFlow collector module loaded")
 except ImportError as e:
     logger.error(f"Failed to import NetFlow collector: {e}")
     NETFLOW_AVAILABLE = False
 
+
+# Names re-exported for callers that reach the collectors' state through this module
+__all__ = [
+    "app",
+    "bmp_peers",
+    "bmp_routes",
+    "bmp_stats",
+    "start_bmp_server",
+    "active_websockets",
+    "collector",
+    "flows_storage",
+    "periodic_aggregated_trigger_check",
+    "periodic_trigger_sync",
+    "sync_triggers_from_topology",
+    "triggered_events",
+    "triggers_storage",
+]
 
 # ============================================================================
 # Mount sub-applications
@@ -91,8 +117,9 @@ if NETFLOW_AVAILABLE:
 # Unified health check endpoint
 # ============================================================================
 
+
 @app.get("/")
-async def root():
+async def root() -> dict[str, Any]:
     """API information and service status"""
     return {
         "service": "NetStream Monitoring API",
@@ -101,41 +128,38 @@ async def root():
             "bmp": {
                 "available": BMP_AVAILABLE,
                 "port": int(os.getenv("BMP_LISTEN_PORT", "11019")),
-                "peers_count": len(bmp_peers) if BMP_AVAILABLE else 0
+                "peers_count": len(bmp_peers) if BMP_AVAILABLE else 0,
             },
             "netflow": {
                 "available": NETFLOW_AVAILABLE,
                 "port": int(os.getenv("NETFLOW_PORT", "2055")),
-                "flows_count": len(flows_storage) if NETFLOW_AVAILABLE else 0
-            }
+                "flows_count": len(flows_storage) if NETFLOW_AVAILABLE else 0,
+            },
         },
         "endpoints": {
             "bmp": "/bmp/*" if BMP_AVAILABLE else "unavailable",
-            "netflow": "/netflow/*" if NETFLOW_AVAILABLE else "unavailable"
-        }
+            "netflow": "/netflow/*" if NETFLOW_AVAILABLE else "unavailable",
+        },
     }
 
 
 @app.get("/health")
-async def health_check():
+async def health_check() -> dict[str, Any]:
     """Combined health check for all services"""
-    health = {
-        "status": "healthy",
-        "services": {}
-    }
+    health: dict[str, Any] = {"status": "healthy", "services": {}}
 
     if BMP_AVAILABLE:
         health["services"]["bmp"] = {
             "status": "running",
             "peers": len(bmp_peers),
-            "port": int(os.getenv("BMP_LISTEN_PORT", "11019"))
+            "port": int(os.getenv("BMP_LISTEN_PORT", "11019")),
         }
 
     if NETFLOW_AVAILABLE:
         health["services"]["netflow"] = {
             "status": "running",
             "flows": len(flows_storage),
-            "port": int(os.getenv("NETFLOW_PORT", "2055"))
+            "port": int(os.getenv("NETFLOW_PORT", "2055")),
         }
 
     return health
@@ -145,8 +169,8 @@ async def health_check():
 # Startup/Shutdown Events
 # ============================================================================
 
-@app.on_event("startup")
-async def startup_event():
+
+async def startup_event() -> None:
     """Start both BMP and NetFlow collectors on app startup"""
     logger.info("=" * 60)
     logger.info("Starting Unified Monitoring API")
@@ -177,8 +201,7 @@ async def startup_event():
     logger.info("=" * 60)
 
 
-@app.on_event("shutdown")
-async def shutdown_event():
+async def shutdown_event() -> None:
     """Stop collectors on app shutdown"""
     logger.info("Shutting down monitoring services...")
 
@@ -193,9 +216,4 @@ if __name__ == "__main__":
     # Get API port from environment
     api_port = int(os.getenv("MONITORING_API_PORT", "5002"))
 
-    uvicorn.run(
-        app,
-        host="0.0.0.0",
-        port=api_port,
-        log_level="info"
-    )
+    uvicorn.run(app, host="0.0.0.0", port=api_port, log_level="info")

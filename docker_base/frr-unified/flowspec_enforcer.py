@@ -17,21 +17,19 @@ Supported FlowSpec actions:
 - redirect -> MARK for policy routing
 """
 
-import subprocess
-import re
-import time
-import logging
 import argparse
+import logging
+import re
 import signal
+import subprocess
 import sys
+import time
 from dataclasses import dataclass
-from typing import List, Dict, Optional, Set
+from types import FrameType
+from typing import NoReturn
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s [%(levelname)s] %(message)s'
-)
-logger = logging.getLogger('flowspec-enforcer')
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
+logger = logging.getLogger("flowspec-enforcer")
 
 # iptables chain name for FlowSpec rules
 FLOWSPEC_CHAIN = "FLOWSPEC"
@@ -40,36 +38,38 @@ FLOWSPEC_CHAIN = "FLOWSPEC"
 @dataclass
 class FlowSpecRule:
     """Represents a parsed FlowSpec rule"""
-    dest_addr: Optional[str] = None
-    src_addr: Optional[str] = None
-    protocol: Optional[int] = None
-    dest_port: Optional[int] = None
-    src_port: Optional[int] = None
-    rate: Optional[float] = None
 
-    def __hash__(self):
-        return hash((self.dest_addr, self.src_addr, self.protocol,
-                     self.dest_port, self.src_port))
+    dest_addr: str | None = None
+    src_addr: str | None = None
+    protocol: int | None = None
+    dest_port: int | None = None
+    src_port: int | None = None
+    rate: float | None = None
 
-    def __eq__(self, other):
+    def __hash__(self) -> int:
+        return hash((self.dest_addr, self.src_addr, self.protocol, self.dest_port, self.src_port))
+
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, FlowSpecRule):
             return False
-        return (self.dest_addr == other.dest_addr and
-                self.src_addr == other.src_addr and
-                self.protocol == other.protocol and
-                self.dest_port == other.dest_port and
-                self.src_port == other.src_port)
+        return (
+            self.dest_addr == other.dest_addr
+            and self.src_addr == other.src_addr
+            and self.protocol == other.protocol
+            and self.dest_port == other.dest_port
+            and self.src_port == other.src_port
+        )
 
     def to_iptables_match(self) -> str:
         """Convert to iptables match string"""
-        parts = []
+        parts: list[str] = []
 
         if self.src_addr:
             parts.append(f"-s {self.src_addr}")
         if self.dest_addr:
             parts.append(f"-d {self.dest_addr}")
         if self.protocol:
-            proto_map = {6: 'tcp', 17: 'udp', 1: 'icmp'}
+            proto_map = {6: "tcp", 17: "udp", 1: "icmp"}
             proto = proto_map.get(self.protocol, str(self.protocol))
             parts.append(f"-p {proto}")
 
@@ -110,7 +110,7 @@ class FlowSpecRule:
         many Linux kernel/tc versions. Port filtering is handled by iptables
         which is applied before tc sees the packet.
         """
-        matches = []
+        matches: list[str] = []
 
         # Match source IP (at offset 12 in IP header)
         if self.src_addr:
@@ -133,7 +133,7 @@ class FlowSpecRule:
 
     def description(self) -> str:
         """Human readable description"""
-        parts = []
+        parts: list[str] = []
         if self.src_addr:
             parts.append(f"src={self.src_addr}")
         if self.dest_addr:
@@ -149,15 +149,15 @@ class FlowSpecRule:
         return " ".join(parts)
 
 
-def run_cmd(cmd: str, check: bool = True) -> subprocess.CompletedProcess:
+def run_cmd(cmd: str, check: bool = True) -> subprocess.CompletedProcess[str]:
     """Run a shell command"""
     logger.debug(f"Running: {cmd}")
     return subprocess.run(cmd, shell=True, capture_output=True, text=True, check=check)
 
 
-def get_flowspec_routes() -> List[FlowSpecRule]:
+def get_flowspec_routes() -> list[FlowSpecRule]:
     """Parse FlowSpec routes from FRR vtysh"""
-    rules = []
+    rules: list[FlowSpecRule] = []
 
     try:
         result = run_cmd('vtysh -c "show bgp ipv4 flowspec detail" 2>/dev/null', check=False)
@@ -166,13 +166,13 @@ def get_flowspec_routes() -> List[FlowSpecRule]:
             return rules
 
         output = result.stdout
-        current_rule = None
+        current_rule: FlowSpecRule | None = None
 
-        for line in output.split('\n'):
+        for line in output.split("\n"):
             line = line.strip()
 
             # New entry starts with "BGP flowspec entry"
-            if line.startswith('BGP flowspec entry'):
+            if line.startswith("BGP flowspec entry"):
                 if current_rule:
                     rules.append(current_rule)
                 current_rule = FlowSpecRule()
@@ -182,38 +182,38 @@ def get_flowspec_routes() -> List[FlowSpecRule]:
                 continue
 
             # Parse destination address
-            if line.startswith('Destination Address'):
-                match = re.search(r'(\d+\.\d+\.\d+\.\d+/\d+)', line)
+            if line.startswith("Destination Address"):
+                match = re.search(r"(\d+\.\d+\.\d+\.\d+/\d+)", line)
                 if match:
                     current_rule.dest_addr = match.group(1)
 
             # Parse source address
-            elif line.startswith('Source Address'):
-                match = re.search(r'(\d+\.\d+\.\d+\.\d+/\d+)', line)
+            elif line.startswith("Source Address"):
+                match = re.search(r"(\d+\.\d+\.\d+\.\d+/\d+)", line)
                 if match:
                     current_rule.src_addr = match.group(1)
 
             # Parse protocol
-            elif line.startswith('IP Protocol'):
-                match = re.search(r'=\s*(\d+)', line)
+            elif line.startswith("IP Protocol"):
+                match = re.search(r"=\s*(\d+)", line)
                 if match:
                     current_rule.protocol = int(match.group(1))
 
             # Parse destination port
-            elif line.startswith('Destination Port'):
-                match = re.search(r'=\s*(\d+)', line)
+            elif line.startswith("Destination Port"):
+                match = re.search(r"=\s*(\d+)", line)
                 if match:
                     current_rule.dest_port = int(match.group(1))
 
             # Parse source port
-            elif line.startswith('Source Port'):
-                match = re.search(r'=\s*(\d+)', line)
+            elif line.startswith("Source Port"):
+                match = re.search(r"=\s*(\d+)", line)
                 if match:
                     current_rule.src_port = int(match.group(1))
 
             # Parse rate
-            elif line.startswith('FS:rate'):
-                match = re.search(r'FS:rate\s+([\d.]+)', line)
+            elif line.startswith("FS:rate"):
+                match = re.search(r"FS:rate\s+([\d.]+)", line)
                 if match:
                     current_rule.rate = float(match.group(1))
 
@@ -227,7 +227,7 @@ def get_flowspec_routes() -> List[FlowSpecRule]:
     return rules
 
 
-def setup_iptables_chain():
+def setup_iptables_chain() -> None:
     """Setup the FLOWSPEC iptables chain"""
     # Check if chain exists
     result = run_cmd(f"iptables -L {FLOWSPEC_CHAIN} -n 2>/dev/null", check=False)
@@ -250,15 +250,15 @@ def setup_iptables_chain():
         run_cmd(f"iptables -I INPUT -j {FLOWSPEC_CHAIN}")
 
 
-def get_existing_rules() -> Set[str]:
+def get_existing_rules() -> set[str]:
     """Get existing rules in the FLOWSPEC chain"""
-    rules = set()
+    rules: set[str] = set()
     result = run_cmd(f"iptables -L {FLOWSPEC_CHAIN} -n --line-numbers 2>/dev/null", check=False)
 
     if result.returncode == 0:
-        for line in result.stdout.split('\n'):
+        for line in result.stdout.split("\n"):
             # Skip header lines
-            if line.startswith('Chain') or line.startswith('num') or not line.strip():
+            if line.startswith("Chain") or line.startswith("num") or not line.strip():
                 continue
             # Extract rule (everything after the line number)
             parts = line.split(None, 1)
@@ -268,7 +268,7 @@ def get_existing_rules() -> Set[str]:
     return rules
 
 
-def setup_tc_policing(interface: str = "eth0"):
+def setup_tc_policing(interface: str = "eth0") -> None:
     """Setup tc qdisc for policing traffic with u32 classifiers"""
     # Check if ingress qdisc already exists
     result = run_cmd(f"tc qdisc show dev {interface}", check=False)
@@ -297,9 +297,11 @@ def add_tc_filter(rule: FlowSpecRule, interface: str = "eth0") -> bool:
 
     # Add u32 filter with police action
     # Use u32 to match on IP addresses/ports directly at ingress
-    cmd = (f"tc filter add dev {interface} parent ffff: protocol ip prio {filter_id & 0xFF} "
-           f"u32 {u32_match} "
-           f"police rate {rate_kbit}kbit burst {burst} drop flowid :1")
+    cmd = (
+        f"tc filter add dev {interface} parent ffff: protocol ip prio {filter_id & 0xFF} "
+        f"u32 {u32_match} "
+        f"police rate {rate_kbit}kbit burst {burst} drop flowid :1"
+    )
 
     try:
         run_cmd(cmd)
@@ -373,20 +375,20 @@ def remove_iptables_rule(rule: FlowSpecRule) -> bool:
         return False
 
 
-def get_network_interfaces() -> List[str]:
+def get_network_interfaces() -> list[str]:
     """Get list of network interfaces (excluding lo)"""
     result = run_cmd("ip -o link show | awk -F': ' '{print $2}' | grep -v lo", check=False)
-    interfaces = [iface.strip().split('@')[0] for iface in result.stdout.strip().split('\n') if iface.strip()]
+    interfaces = [iface.strip().split("@")[0] for iface in result.stdout.strip().split("\n") if iface.strip()]
     return interfaces if interfaces else ["eth0"]
 
 
-def flush_flowspec_chain():
+def flush_flowspec_chain() -> None:
     """Flush all rules from the FLOWSPEC chain"""
     logger.info(f"Flushing {FLOWSPEC_CHAIN} chain")
     run_cmd(f"iptables -F {FLOWSPEC_CHAIN}", check=False)
 
 
-def sync_rules(current_rules: Dict[int, FlowSpecRule], new_rules: List[FlowSpecRule]) -> Dict[int, FlowSpecRule]:
+def sync_rules(current_rules: dict[int, FlowSpecRule], new_rules: list[FlowSpecRule]) -> dict[int, FlowSpecRule]:
     """Synchronize iptables rules with FlowSpec routes"""
     new_rule_set = {hash(r): r for r in new_rules}
 
@@ -405,7 +407,7 @@ def sync_rules(current_rules: Dict[int, FlowSpecRule], new_rules: List[FlowSpecR
     return current_rules
 
 
-def cleanup(signum=None, frame=None):
+def cleanup(signum: int | None = None, frame: FrameType | None = None) -> NoReturn:
     """Cleanup on exit"""
     logger.info("Cleaning up FlowSpec iptables rules...")
     flush_flowspec_chain()
@@ -421,14 +423,11 @@ def cleanup(signum=None, frame=None):
     sys.exit(0)
 
 
-def main():
-    parser = argparse.ArgumentParser(description='FlowSpec to iptables enforcer')
-    parser.add_argument('--interval', type=int, default=5,
-                        help='Polling interval in seconds (default: 5)')
-    parser.add_argument('--debug', action='store_true',
-                        help='Enable debug logging')
-    parser.add_argument('--once', action='store_true',
-                        help='Run once and exit (for testing)')
+def main() -> None:
+    parser = argparse.ArgumentParser(description="FlowSpec to iptables enforcer")
+    parser.add_argument("--interval", type=int, default=5, help="Polling interval in seconds (default: 5)")
+    parser.add_argument("--debug", action="store_true", help="Enable debug logging")
+    parser.add_argument("--once", action="store_true", help="Run once and exit (for testing)")
     args = parser.parse_args()
 
     if args.debug:
@@ -448,7 +447,7 @@ def main():
     flush_flowspec_chain()
 
     # Track current rules
-    current_rules: Dict[int, FlowSpecRule] = {}
+    current_rules: dict[int, FlowSpecRule] = {}
 
     try:
         while True:
@@ -474,5 +473,5 @@ def main():
             cleanup()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

@@ -1,12 +1,15 @@
 """
 Daemon Manager - Manages BGP daemon containers
 """
-from fastapi import HTTPException
-from typing import List, Dict
-import docker
+
 import logging
 import os
-from .base import BaseManager
+from typing import Any
+
+import docker
+from fastapi import HTTPException
+
+from .base import BaseManager, as_text, unless_stopped
 
 logger = logging.getLogger("container-api")
 
@@ -14,13 +17,10 @@ logger = logging.getLogger("container-api")
 class DaemonManager(BaseManager):
     """Manages BGP daemon containers (GoBGP, FRR, ExaBGP)"""
 
-    def list_daemons(self) -> List[Dict]:
+    def list_daemons(self) -> list[dict[str, Any]]:
         """List all BGP daemon containers"""
         try:
-            containers = self.client.containers.list(
-                all=True,
-                filters={"label": "netstream.type=daemon"}
-            )
+            containers = self.client.containers.list(all=True, filters={"label": "netstream.type=daemon"})
 
             daemons = []
             for container in containers:
@@ -28,38 +28,37 @@ class DaemonManager(BaseManager):
 
                 # Get port mappings
                 ports = {}
-                if container.attrs.get('NetworkSettings', {}).get('Ports'):
-                    for internal, external in container.attrs['NetworkSettings']['Ports'].items():
+                if container.attrs.get("NetworkSettings", {}).get("Ports"):
+                    for internal, external in container.attrs["NetworkSettings"]["Ports"].items():
                         if external:
-                            ports[internal] = external[0]['HostPort']
+                            ports[internal] = external[0]["HostPort"]
 
                 # Get connected networks with IP addresses using base helper
-                current_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
                 networks = []
                 for network_name, network_info in current_networks.items():
                     ips = self.get_container_network_ips(container, network_info)
-                    networks.append({
-                        "name": network_name,
-                        "ips": ips
-                    })
+                    networks.append({"name": network_name, "ips": ips})
 
-                daemons.append({
-                    "id": container.id[:12],
-                    "name": container.name,
-                    "status": container.status,
-                    "daemon_type": labels.get("netstream.daemon_type", ""),
-                    "asn": labels.get("netstream.asn", ""),
-                    "router_id": labels.get("netstream.router_id", ""),
-                    "ip_address": self.get_public_host(),  # Dynamic host for browser access
-                    "api_port": ports.get("5000/tcp", "5000"),  # Host port for external access
-                    "created": container.attrs.get("Created", ""),
-                    "networks": networks
-                })
+                daemons.append(
+                    {
+                        "id": container.short_id,
+                        "name": container.name,
+                        "status": container.status,
+                        "daemon_type": labels.get("netstream.daemon_type", ""),
+                        "asn": labels.get("netstream.asn", ""),
+                        "router_id": labels.get("netstream.router_id", ""),
+                        "ip_address": self.get_public_host(),  # Dynamic host for browser access
+                        "api_port": ports.get("5000/tcp", "5000"),  # Host port for external access
+                        "created": container.attrs.get("Created", ""),
+                        "networks": networks,
+                    }
+                )
 
             return daemons
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to list daemons: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to list daemons: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to list daemons: {str(e)}") from e
 
     def create_daemon(
         self,
@@ -69,17 +68,14 @@ class DaemonManager(BaseManager):
         router_id: str,
         ip_address: str,
         api_port: int,
-        network: str = "netstream_lab_builder_network"
-    ) -> Dict:
+        network: str = "netstream_lab_builder_network",
+    ) -> dict[str, Any]:
         """Create a new BGP daemon container with network attached at creation time"""
         try:
             # Validate daemon type
             valid_types = ["gobgp", "frr", "exabgp"]
             if daemon_type not in valid_types:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Invalid daemon type. Must be one of: {valid_types}"
-                )
+                raise HTTPException(status_code=400, detail=f"Invalid daemon type. Must be one of: {valid_types}")
 
             # Check if container already exists
             try:
@@ -89,11 +85,7 @@ class DaemonManager(BaseManager):
                 pass
 
             # Determine image name
-            image_map = {
-                "gobgp": "gobgp-unified",
-                "frr": "frr-unified",
-                "exabgp": "exabgp-unified"
-            }
+            image_map = {"gobgp": "gobgp-unified", "frr": "frr-unified", "exabgp": "exabgp-unified"}
             image = image_map[daemon_type]
 
             # Build network config for creation - attach network at creation time
@@ -109,24 +101,21 @@ class DaemonManager(BaseManager):
                 environment={
                     "LOCAL_ASN": str(asn),
                     "LOCAL_ROUTER_ID": router_id,
-                    "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", "")
+                    "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", ""),
                 },
                 labels={
                     "netstream.type": "daemon",
                     "netstream.daemon_type": daemon_type,
                     "netstream.asn": str(asn),
                     "netstream.router_id": router_id,
-                    "netstream.ip_address": ip_address
+                    "netstream.ip_address": ip_address,
                 },
                 ports={"5000/tcp": api_port},
                 privileged=True,
                 cap_add=["NET_ADMIN", "SYS_ADMIN", "NET_RAW"],
-                sysctls={
-                    "net.ipv4.ip_forward": "1",
-                    "net.ipv4.conf.all.forwarding": "1"
-                },
-                restart_policy={"Name": "unless-stopped"},
-                **net_config  # Network attached at creation
+                sysctls={"net.ipv4.ip_forward": "1", "net.ipv4.conf.all.forwarding": "1"},
+                restart_policy=unless_stopped(),
+                **net_config,  # Network attached at creation
             )
 
             # Start container
@@ -140,16 +129,12 @@ class DaemonManager(BaseManager):
                 router_id=router_id,
                 ip_address=ip_address,
                 api_port=api_port,
-                docker_id=container.id[:12],
-                docker_image=image
+                docker_id=container.short_id,
+                docker_image=image,
             )
 
             # Record network association
-            self.db.add_daemon_network(
-                daemon_name=name,
-                network_name=network,
-                ipv4_address=ip_address
-            )
+            self.db.add_daemon_network(daemon_name=name, network_name=network, ipv4_address=ip_address)
 
             # Connect to mgmt_network for container-manager proxy access
             try:
@@ -166,29 +151,25 @@ class DaemonManager(BaseManager):
             logger.info(f"[DaemonManager] Created {daemon_type} daemon '{name}' (AS{asn}, {router_id})")
 
             return {
-                "id": container.id[:12],
+                "id": container.short_id,
                 "name": name,
                 "daemon_type": daemon_type,
                 "asn": asn,
                 "router_id": router_id,
                 "ip_address": ip_address,
                 "api_port": api_port,
-                "status": "created"
+                "status": "created",
             }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to create daemon: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to create daemon: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to create daemon: {str(e)}") from e
 
     def update_daemon(
-        self,
-        name: str,
-        asn: int = None,
-        router_id: str = None,
-        ip_address: str = None
-    ) -> Dict:
+        self, name: str, asn: int | None = None, router_id: str | None = None, ip_address: str | None = None
+    ) -> dict[str, Any]:
         """
         Update daemon configuration.
         Note: Daemon must be stopped before updating.
@@ -200,16 +181,12 @@ class DaemonManager(BaseManager):
 
             # Verify it's a netstream daemon
             if container.labels.get("netstream.type") != "daemon":
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Container '{name}' is not a netstream daemon"
-                )
+                raise HTTPException(status_code=400, detail=f"Container '{name}' is not a netstream daemon")
 
             # Container must be stopped to update
             if container.status == "running":
                 raise HTTPException(
-                    status_code=400,
-                    detail=f"Daemon '{name}' must be stopped before updating. Stop it first."
+                    status_code=400, detail=f"Daemon '{name}' must be stopped before updating. Stop it first."
                 )
 
             # Get current configuration
@@ -269,26 +246,21 @@ class DaemonManager(BaseManager):
                 environment={
                     "LOCAL_ASN": str(new_asn),
                     "LOCAL_ROUTER_ID": new_router_id,
-                    "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", "")
+                    "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", ""),
                 },
                 labels={
                     "netstream.type": "daemon",
                     "netstream.daemon_type": daemon_type,
                     "netstream.asn": str(new_asn),
                     "netstream.router_id": new_router_id,
-                    "netstream.ip_address": new_ip
+                    "netstream.ip_address": new_ip,
                 },
-                ports={
-                    "5000/tcp": api_port
-                } if api_port else {},
+                ports={"5000/tcp": api_port} if api_port else {},
                 volumes=config["HostConfig"]["Binds"],
                 privileged=True,
                 cap_add=["NET_ADMIN", "SYS_ADMIN", "NET_RAW"],
-                sysctls={
-                    "net.ipv4.ip_forward": "1",
-                    "net.ipv4.conf.all.forwarding": "1"
-                },
-                restart_policy={"Name": "unless-stopped"}
+                sysctls={"net.ipv4.ip_forward": "1", "net.ipv4.conf.all.forwarding": "1"},
+                restart_policy=unless_stopped(),
             )
 
             # Reconnect to network with potentially new IP
@@ -297,48 +269,36 @@ class DaemonManager(BaseManager):
                 network_obj.connect(new_container, ipv4_address=new_ip)
             except Exception as e:
                 new_container.remove(force=True)
-                raise HTTPException(
-                    status_code=500,
-                    detail=f"Failed to connect to network: {str(e)}"
-                )
+                raise HTTPException(status_code=500, detail=f"Failed to connect to network: {str(e)}") from e
 
             # Update database
-            self.db.update_daemon(
-                name=name,
-                asn=new_asn,
-                router_id=new_router_id,
-                ip_address=new_ip
-            )
+            self.db.update_daemon(name=name, asn=new_asn, router_id=new_router_id, ip_address=new_ip)
 
             # Update network association in database
             self.db.delete_daemon_networks(name)
-            self.db.add_daemon_network(
-                daemon_name=name,
-                network_name=network_name,
-                ipv4_address=new_ip
-            )
+            self.db.add_daemon_network(daemon_name=name, network_name=network_name, ipv4_address=new_ip)
 
             logger.info(f"[DaemonManager] Updated daemon '{name}': {', '.join(changes) if changes else 'no changes'}")
 
             return {
-                "id": new_container.id[:12],
+                "id": new_container.short_id,
                 "name": name,
                 "asn": new_asn,
                 "router_id": new_router_id,
                 "ip_address": new_ip,
                 "changes": changes,
-                "status": "updated (stopped - start to apply changes)"
+                "status": "updated (stopped - start to apply changes)",
             }
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Daemon '{name}' not found")
+            raise HTTPException(status_code=404, detail=f"Daemon '{name}' not found") from None
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to update daemon: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to update daemon: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to update daemon: {str(e)}") from e
 
-    def delete_daemon(self, name: str) -> Dict:
+    def delete_daemon(self, name: str) -> dict[str, Any]:
         """Delete a daemon container"""
         try:
             container = self.get_container_or_404(name)
@@ -359,17 +319,15 @@ class DaemonManager(BaseManager):
 
             logger.info(f"[DaemonManager] Deleted daemon '{name}'")
 
-            return {
-                "message": f"Daemon '{name}' deleted successfully"
-            }
+            return {"message": f"Daemon '{name}' deleted successfully"}
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to delete daemon: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to delete daemon: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to delete daemon: {str(e)}") from e
 
-    def start_daemon(self, name: str) -> Dict:
+    def start_daemon(self, name: str) -> dict[str, Any]:
         """
         Start a daemon container with idempotent behavior.
         - If container exists: validate/sync to topology data, ensure running
@@ -389,7 +347,7 @@ class DaemonManager(BaseManager):
                 self.validate_container_type(container, "daemon")
 
                 # Container exists - ensure it's running first
-                if container.status != 'running':
+                if container.status != "running":
                     container.start()
                     logger.info(f"[DaemonManager] Started existing daemon container '{name}'")
                 else:
@@ -415,11 +373,7 @@ class DaemonManager(BaseManager):
                 logger.info(f"[DaemonManager] Container '{name}' not found, creating from database")
 
                 # Determine image name
-                image_map = {
-                    "gobgp": "gobgp-unified",
-                    "frr": "frr-unified",
-                    "exabgp": "exabgp-unified"
-                }
+                image_map = {"gobgp": "gobgp-unified", "frr": "frr-unified", "exabgp": "exabgp-unified"}
                 image = image_map.get(daemon["daemon_type"], "gobgp-unified")
 
                 # Build network config from DB networks (already fetched above)
@@ -434,24 +388,21 @@ class DaemonManager(BaseManager):
                     environment={
                         "LOCAL_ASN": str(daemon["asn"]),
                         "LOCAL_ROUTER_ID": daemon["router_id"],
-                        "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", "")
+                        "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", ""),
                     },
                     labels={
                         "netstream.type": "daemon",
                         "netstream.daemon_type": daemon["daemon_type"],
                         "netstream.asn": str(daemon["asn"]),
                         "netstream.router_id": daemon["router_id"],
-                        "netstream.ip_address": daemon["ip_address"]
+                        "netstream.ip_address": daemon["ip_address"],
                     },
                     ports={"5000/tcp": daemon.get("api_port")},
                     privileged=True,
                     cap_add=["NET_ADMIN", "SYS_ADMIN", "NET_RAW"],
-                    sysctls={
-                        "net.ipv4.ip_forward": "1",
-                        "net.ipv4.conf.all.forwarding": "1"
-                    },
-                    restart_policy={"Name": "unless-stopped"},
-                    **net_config  # First network attached at creation
+                    sysctls={"net.ipv4.ip_forward": "1", "net.ipv4.conf.all.forwarding": "1"},
+                    restart_policy=unless_stopped(),
+                    **net_config,  # First network attached at creation
                 )
 
                 # Connect to additional networks (if any)
@@ -478,9 +429,9 @@ class DaemonManager(BaseManager):
 
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to start daemon: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to start daemon: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to start daemon: {str(e)}") from e
 
-    def stop_daemon(self, name: str) -> Dict:
+    def stop_daemon(self, name: str) -> dict[str, Any]:
         """Stop and remove a daemon container (keeps it in database for redeployment)"""
         try:
             container = self.get_container_or_404(name)
@@ -497,9 +448,9 @@ class DaemonManager(BaseManager):
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to stop daemon: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to stop daemon: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to stop daemon: {str(e)}") from e
 
-    def reset_networking(self, name: str) -> Dict:
+    def reset_networking(self, name: str) -> dict[str, Any]:
         """
         Reset daemon's networking configuration from database.
         Applies all network connections and secondary IPs from the database.
@@ -509,14 +460,14 @@ class DaemonManager(BaseManager):
             self.validate_container_type(container, "daemon")
             self.require_running(container, name)
 
-            results = {
+            results: dict[str, Any] = {
                 "networks_connected": [],
                 "networks_disconnected": [],
                 "ips_added": [],
                 "tunnels_restored": [],
                 "bgp_peers_restored": [],
                 "routes_advertised": [],
-                "errors": []
+                "errors": [],
             }
 
             # Get daemon's networks from database
@@ -525,7 +476,7 @@ class DaemonManager(BaseManager):
 
             # Get the topology's management network
             active_topology = self.db.get_active_topology()
-            management_network = active_topology.get('management_network') if active_topology else None
+            management_network = active_topology.get("management_network") if active_topology else None
 
             # Add management network to allowed networks
             if management_network:
@@ -537,11 +488,7 @@ class DaemonManager(BaseManager):
                 if dr["action"] == "disconnected":
                     results["networks_disconnected"].append(dr["network"])
                 elif dr["error"]:
-                    results["errors"].append({
-                        "network": dr["network"],
-                        "action": "disconnect",
-                        "error": dr["error"]
-                    })
+                    results["errors"].append({"network": dr["network"], "action": "disconnect", "error": dr["error"]})
 
             # Connect to networks from database (using base helper)
             for dn in daemon_networks:
@@ -551,50 +498,34 @@ class DaemonManager(BaseManager):
                 conn_result = self.ensure_network_connection(container, network_name, ipv4_address)
 
                 if conn_result["action"] in ["connected", "reconnected"]:
-                    results["networks_connected"].append({
-                        "network": network_name,
-                        "ip": ipv4_address,
-                        "action": conn_result["action"]
-                    })
+                    results["networks_connected"].append(
+                        {"network": network_name, "ip": ipv4_address, "action": conn_result["action"]}
+                    )
                 elif conn_result["action"] == "ip_added":
-                    results["ips_added"].append({
-                        "network": network_name,
-                        "ip": ipv4_address
-                    })
+                    results["ips_added"].append({"network": network_name, "ip": ipv4_address})
                 elif conn_result["error"]:
-                    results["errors"].append({
-                        "network": network_name,
-                        "error": conn_result["error"]
-                    })
+                    results["errors"].append({"network": network_name, "error": conn_result["error"]})
 
             # Also check and reconnect management network if needed (using base helper)
             if management_network:
                 mgmt_result = self.ensure_management_network(container, management_network)
                 if mgmt_result["action"] in ["connected", "reconnected"]:
-                    results["networks_connected"].append({
-                        "network": management_network,
-                        "action": f"{mgmt_result['action']} (management)"
-                    })
+                    results["networks_connected"].append(
+                        {"network": management_network, "action": f"{mgmt_result['action']} (management)"}
+                    )
                 elif mgmt_result["error"]:
-                    results["errors"].append({
-                        "network": management_network,
-                        "action": "management_network",
-                        "error": mgmt_result["error"]
-                    })
+                    results["errors"].append(
+                        {"network": management_network, "action": "management_network", "error": mgmt_result["error"]}
+                    )
 
             # Restore GRE tunnels from database (using base helper)
             tunnel_results = self.restore_gre_tunnels(container, name)
             for tr in tunnel_results:
                 if tr["success"]:
                     if not tr.get("already_exists"):
-                        results["tunnels_restored"].append({
-                            "tunnel_name": tr["tunnel_name"]
-                        })
+                        results["tunnels_restored"].append({"tunnel_name": tr["tunnel_name"]})
                 elif tr["error"]:
-                    results["errors"].append({
-                        "tunnel": tr["tunnel_name"],
-                        "error": tr["error"]
-                    })
+                    results["errors"].append({"tunnel": tr["tunnel_name"], "error": tr["error"]})
 
             # Restore BGP sessions from database (new unified model)
             try:
@@ -607,39 +538,30 @@ class DaemonManager(BaseManager):
 
                     for session in sessions:
                         # Determine if this daemon is daemon1 or daemon2 in the session
-                        if session['daemon1'] == name:
-                            local_ip = session['daemon1_ip']
-                            peer_ip = session['daemon2_ip']
-                            peer_asn = session.get('daemon2_asn') or local_asn
+                        if session["daemon1"] == name:
+                            local_ip = session["daemon1_ip"]
+                            peer_ip = session["daemon2_ip"]
+                            peer_asn = session.get("daemon2_asn") or local_asn
                         else:
-                            local_ip = session['daemon2_ip']
-                            peer_ip = session['daemon1_ip']
-                            peer_asn = session.get('daemon1_asn') or local_asn
+                            local_ip = session["daemon2_ip"]
+                            peer_ip = session["daemon1_ip"]
+                            peer_asn = session.get("daemon1_asn") or local_asn
 
                         # Configure peer via daemon API (using base helper)
                         # Include local_address for proper update-source configuration
                         api_result = self.call_container_api(
                             name,
                             f"/neighbor/{peer_ip}",
-                            payload={
-                                "remote_asn": peer_asn,
-                                "local_asn": local_asn,
-                                "local_address": local_ip
-                            }
+                            payload={"remote_asn": peer_asn, "local_asn": local_asn, "local_address": local_ip},
                         )
 
                         if api_result["success"]:
-                            results["bgp_peers_restored"].append({
-                                "peer_ip": peer_ip,
-                                "peer_asn": peer_asn,
-                                "status": "configured"
-                            })
+                            results["bgp_peers_restored"].append(
+                                {"peer_ip": peer_ip, "peer_asn": peer_asn, "status": "configured"}
+                            )
                             logger.info(f"[DaemonManager] Restored BGP peer {peer_ip} (AS{peer_asn}) on '{name}'")
                         else:
-                            results["errors"].append({
-                                "bgp_peer": peer_ip,
-                                "error": api_result["error"]
-                            })
+                            results["errors"].append({"bgp_peer": peer_ip, "error": api_result["error"]})
 
             except Exception as e:
                 logger.error(f"[DaemonManager] Failed to restore BGP sessions for '{name}': {e}")
@@ -653,6 +575,7 @@ class DaemonManager(BaseManager):
 
                     if topology_name:
                         from ..repositories.topology_config_repository import TopologyConfigRepository
+
                         config_repo = TopologyConfigRepository(self.db.db_path)
 
                         # Step 1: Get explicit route advertisements for this daemon
@@ -661,7 +584,7 @@ class DaemonManager(BaseManager):
 
                         for ad in daemon_ads:
                             route = f"{ad['prefix']}/{ad['cidr']}"
-                            payload = {}
+                            payload: dict[str, Any] = {}
                             if ad.get("next_hop"):
                                 payload["next_hop"] = ad["next_hop"]
                             if ad.get("communities"):
@@ -676,7 +599,9 @@ class DaemonManager(BaseManager):
                                 results["routes_advertised"].append({"route": route, "status": "configured"})
                                 logger.info(f"[DaemonManager] Restored route {route} on '{name}'")
                             else:
-                                results["errors"].append({"type": "route", "route": route, "error": api_result["error"]})
+                                results["errors"].append(
+                                    {"type": "route", "route": route, "error": api_result["error"]}
+                                )
 
                         # Step 2: Auto-advertise host network prefixes for hosts using this daemon as gateway
                         hosts = self.db.list_hosts(topology_name=topology_name)
@@ -691,10 +616,14 @@ class DaemonManager(BaseManager):
                                 subnet = network["subnet"]
                                 api_result = self.call_container_api(name, f"/route/{subnet}", payload={})
                                 if api_result["success"]:
-                                    results["routes_advertised"].append({
-                                        "route": subnet, "auto": True,
-                                        "reason": f"host_network:{host['name']}", "status": "configured"
-                                    })
+                                    results["routes_advertised"].append(
+                                        {
+                                            "route": subnet,
+                                            "auto": True,
+                                            "reason": f"host_network:{host['name']}",
+                                            "status": "configured",
+                                        }
+                                    )
                                     logger.info(f"[DaemonManager] Auto-advertised {subnet} for host '{host['name']}'")
 
                         # Step 3: Auto-advertise daemon's connected network subnets
@@ -708,10 +637,14 @@ class DaemonManager(BaseManager):
                             subnet = network["subnet"]
                             api_result = self.call_container_api(name, f"/route/{subnet}", payload={})
                             if api_result["success"]:
-                                results["routes_advertised"].append({
-                                    "route": subnet, "auto": True,
-                                    "reason": f"daemon_network:{network_name}", "status": "configured"
-                                })
+                                results["routes_advertised"].append(
+                                    {
+                                        "route": subnet,
+                                        "auto": True,
+                                        "reason": f"daemon_network:{network_name}",
+                                        "status": "configured",
+                                    }
+                                )
                                 logger.info(f"[DaemonManager] Auto-advertised daemon network {subnet}")
 
             except Exception as e:
@@ -720,18 +653,15 @@ class DaemonManager(BaseManager):
 
             logger.info(f"[DaemonManager] Reset networking for daemon '{name}'")
 
-            return {
-                "message": f"Daemon '{name}' networking reset from database",
-                "results": results
-            }
+            return {"message": f"Daemon '{name}' networking reset from database", "results": results}
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to reset networking: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to reset networking: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to reset networking: {str(e)}") from e
 
-    def configure_bmp(self, daemon_name: str, bmp_address: str = None, bmp_port: int = 11019) -> Dict:
+    def configure_bmp(self, daemon_name: str, bmp_address: str | None = None, bmp_port: int = 11019) -> dict[str, Any]:
         """
         Configure BMP (BGP Monitoring Protocol) on a daemon.
         If bmp_address is not provided, it will be auto-discovered.
@@ -745,30 +675,30 @@ class DaemonManager(BaseManager):
 
             # Auto-discover BMP address if not provided
             if not bmp_address:
-                monitoring_containers = [c for c in self.client.containers.list() if 'monitoring' in c.name.lower()]
+                monitoring_containers = [
+                    c for c in self.client.containers.list() if "monitoring" in (c.name or "").lower()
+                ]
                 if not monitoring_containers:
                     raise HTTPException(status_code=500, detail="Monitoring service container not found")
 
                 monitoring_container = monitoring_containers[0]
-                daemon_networks = set(container.attrs['NetworkSettings']['Networks'].keys())
-                monitoring_networks = monitoring_container.attrs['NetworkSettings']['Networks']
+                daemon_networks = set(container.attrs["NetworkSettings"]["Networks"].keys())
+                monitoring_networks = monitoring_container.attrs["NetworkSettings"]["Networks"]
 
                 for network_name in daemon_networks:
                     if network_name in monitoring_networks:
-                        bmp_address = monitoring_networks[network_name]['IPAddress']
+                        bmp_address = monitoring_networks[network_name]["IPAddress"]
                         logger.info(f"[DaemonManager] Auto-discovered BMP address {bmp_address}")
                         break
 
                 if not bmp_address:
                     raise HTTPException(
-                        status_code=500,
-                        detail=f"No common network found between daemon and monitoring service"
+                        status_code=500, detail="No common network found between daemon and monitoring service"
                     )
 
             # Use call_container_api helper
             api_result = self.call_container_api(
-                daemon_name, "/bmp",
-                payload={"address": bmp_address, "port": bmp_port}
+                daemon_name, "/bmp", payload={"address": bmp_address, "port": bmp_port}
             )
 
             if not api_result["success"]:
@@ -780,16 +710,16 @@ class DaemonManager(BaseManager):
                 "message": f"BMP configured on {daemon_name}",
                 "daemon": daemon_name,
                 "bmp_address": bmp_address,
-                "bmp_port": bmp_port
+                "bmp_port": bmp_port,
             }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to configure BMP on {daemon_name}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to configure BMP: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to configure BMP: {str(e)}") from e
 
-    def deploy_bgp_peer(self, daemon_name: str, peer_ip: str, peer_asn: int, local_asn: int) -> Dict:
+    def deploy_bgp_peer(self, daemon_name: str, peer_ip: str, peer_asn: int, local_asn: int) -> dict[str, Any]:
         """Deploy a BGP peer configuration to a running daemon via its unified API."""
         try:
             daemon_info = self.db.get_daemon(daemon_name)
@@ -800,9 +730,7 @@ class DaemonManager(BaseManager):
             self.require_running(container, daemon_name)
 
             api_result = self.call_container_api(
-                daemon_name,
-                f"/neighbor/{peer_ip}",
-                payload={"remote_asn": peer_asn, "local_asn": local_asn}
+                daemon_name, f"/neighbor/{peer_ip}", payload={"remote_asn": peer_asn, "local_asn": local_asn}
             )
 
             if not api_result["success"]:
@@ -814,18 +742,25 @@ class DaemonManager(BaseManager):
                 "message": f"BGP peer {peer_ip} configured on {daemon_name}",
                 "daemon": daemon_name,
                 "peer_ip": peer_ip,
-                "peer_asn": peer_asn
+                "peer_asn": peer_asn,
             }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to deploy BGP peer on {daemon_name}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to deploy BGP peer: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to deploy BGP peer: {str(e)}") from e
 
-    def deploy_route_advertisement(self, daemon_name: str, prefix: str, cidr: str,
-                                   next_hop: str = None, communities: str = None,
-                                   med: int = None, as_path: str = None) -> Dict:
+    def deploy_route_advertisement(
+        self,
+        daemon_name: str,
+        prefix: str,
+        cidr: str,
+        next_hop: str | None = None,
+        communities: str | None = None,
+        med: int | None = None,
+        as_path: str | None = None,
+    ) -> dict[str, Any]:
         """Deploy a route advertisement to a running daemon via its unified API."""
         try:
             daemon_info = self.db.get_daemon(daemon_name)
@@ -836,7 +771,7 @@ class DaemonManager(BaseManager):
             self.require_running(container, daemon_name)
 
             route = f"{prefix}/{cidr}"
-            payload = {}
+            payload: dict[str, Any] = {}
             if next_hop:
                 payload["next_hop"] = next_hop
             if communities:
@@ -856,16 +791,16 @@ class DaemonManager(BaseManager):
                 "success": True,
                 "message": f"Route {route} advertised on {daemon_name}",
                 "daemon": daemon_name,
-                "route": route
+                "route": route,
             }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[DaemonManager] Failed to deploy route advertisement on {daemon_name}: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to deploy route advertisement: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to deploy route advertisement: {str(e)}") from e
 
-    def _configure_netflow(self, daemon_name: str):
+    def _configure_netflow(self, daemon_name: str) -> None:
         """
         Configure NetFlow/softflowd on a daemon container using auto-discovered monitoring service
         Args:
@@ -883,14 +818,14 @@ class DaemonManager(BaseManager):
             # Get monitoring container's IP address on a shared network
             try:
                 monitoring_container = self.client.containers.get("netstream-monitoring")
-                networks = monitoring_container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                networks = monitoring_container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
                 # Try to find IP on mgmt_network first, fallback to netstream_lab_builder_network
                 collector_ip = None
-                if 'mgmt_network' in networks:
-                    collector_ip = networks['mgmt_network'].get('IPAddress')
-                elif 'netstream_lab_builder_network' in networks:
-                    collector_ip = networks['netstream_lab_builder_network'].get('IPAddress')
+                if "mgmt_network" in networks:
+                    collector_ip = networks["mgmt_network"].get("IPAddress")
+                elif "netstream_lab_builder_network" in networks:
+                    collector_ip = networks["netstream_lab_builder_network"].get("IPAddress")
 
                 if not collector_ip:
                     logger.warning(f"[DaemonManager] Could not find monitoring service IP for {daemon_name}")
@@ -908,17 +843,28 @@ class DaemonManager(BaseManager):
             # Get list of network interfaces with IP addresses (exclude lo, mgmt network, and tunnel interfaces)
             result = container.exec_run("ip -o addr show")
             if result.exit_code == 0:
-                output = result.output.decode('utf-8')
+                output = as_text(result.output)
                 interfaces = []
-                skip_prefixes = ['lo', 'tunl', 'gre0', 'gretap', 'erspan', 'ip_vti', 'ip6_vti', 'sit', 'ip6tnl', 'ip6gre']
+                skip_prefixes = [
+                    "lo",
+                    "tunl",
+                    "gre0",
+                    "gretap",
+                    "erspan",
+                    "ip_vti",
+                    "ip6_vti",
+                    "sit",
+                    "ip6tnl",
+                    "ip6gre",
+                ]
 
-                for line in output.split('\n'):
-                    if line.strip() and 'inet ' in line:
+                for line in output.split("\n"):
+                    if line.strip() and "inet " in line:
                         # Parse: "11: eth0    inet 10.0.1.2/24 brd 10.0.1.255 scope global eth0"
                         parts = line.split()
                         if len(parts) >= 4:
                             # Format is: "INDEX: IFNAME inet IP_ADDRESS ..."
-                            ifname = parts[1].strip().split('@')[0]
+                            ifname = parts[1].strip().split("@")[0]
                             ip_cidr = parts[3]  # e.g., "10.0.1.2/24" or "172.22.0.4/16"
 
                             # Skip tunnel interfaces by prefix
@@ -926,11 +872,11 @@ class DaemonManager(BaseManager):
                                 continue
 
                             # Skip management network (172.22.0.0/16) - this is where monitoring service is
-                            if ip_cidr.startswith('172.22.'):
+                            if ip_cidr.startswith("172.22."):
                                 continue
 
                             # Skip Docker bridge network (172.17.0.0/16)
-                            if ip_cidr.startswith('172.17.'):
+                            if ip_cidr.startswith("172.17."):
                                 continue
 
                             if ifname not in interfaces:
@@ -947,7 +893,10 @@ class DaemonManager(BaseManager):
                     for interface in interfaces:
                         cmd = f"softflowd -i {interface} -n {collector_ip}:{collector_port} -v 5 -d"
                         result = container.exec_run(cmd, detach=True)
-                        logger.info(f"[DaemonManager] Started softflowd on {daemon_name}:{interface} -> {collector_ip}:{collector_port}")
+                        logger.info(
+                            f"[DaemonManager] Started softflowd on {daemon_name}:{interface} -> "
+                            f"{collector_ip}:{collector_port}"
+                        )
                 else:
                     logger.warning(f"[DaemonManager] No suitable interfaces found for NetFlow on {daemon_name}")
             else:

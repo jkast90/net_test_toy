@@ -2,15 +2,13 @@
 Main entry point for Unified Monitoring API
 Single FastAPI application running BMP and NetFlow collectors
 """
+
 import logging
 import os
 import sys
 
 # Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 if __name__ == "__main__":
@@ -20,8 +18,8 @@ if __name__ == "__main__":
 
     # Import and run unified API
     try:
-        from unified_monitoring_api import app
         import uvicorn
+        from unified_monitoring_api import app
 
         api_port = int(os.getenv("MONITORING_API_PORT", "5002"))
 
@@ -30,12 +28,7 @@ if __name__ == "__main__":
         logger.info(f"  NetFlow Collector: UDP port {os.getenv('NETFLOW_PORT', '2055')}")
         logger.info("=" * 60)
 
-        uvicorn.run(
-            app,
-            host="0.0.0.0",
-            port=api_port,
-            log_level="info"
-        )
+        uvicorn.run(app, host="0.0.0.0", port=api_port, log_level="info")
 
     except Exception as e:
         logger.error(f"Failed to start unified monitoring API: {e}")

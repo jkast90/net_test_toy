@@ -7,16 +7,16 @@ FRR-specific models if needed in the future.
 
 # Import all shared models from common_models
 from common_models import (
-    RouteAttributes,
-    NeighborAttributes,
-    PolicyTerm,
-    PolicyDefinition,
-    PrefixListDefinition,
-    FlowSpecMatch,
-    FlowSpecAction,
-    FlowSpecRule,
     BmpServerConfig,
     EventWebhook,
+    FlowSpecAction,
+    FlowSpecMatch,
+    FlowSpecRule,
+    NeighborAttributes,
+    PolicyDefinition,
+    PolicyTerm,
+    PrefixListDefinition,
+    RouteAttributes,
 )
 
 # Re-export for backward compatibility

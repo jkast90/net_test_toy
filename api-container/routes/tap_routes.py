@@ -3,30 +3,46 @@ NetFlow Tap Routes
 Handles API endpoints for creating and managing NetFlow tap containers
 Taps are tied to container + network (the interface is resolved automatically)
 """
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel
-from typing import Optional
+
 import logging
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
+
+from docker import DockerClient
+from fastapi import APIRouter, FastAPI, HTTPException, Query
+from pydantic import BaseModel
+
+from ..core.database import Database
+
+if TYPE_CHECKING:
+    from ..managers.tap_manager import TapManager
 
 logger = logging.getLogger(__name__)
 
 
 class TapCreateRequest(BaseModel):
     """Request model for creating a NetFlow tap"""
+
     container_name: str
     network_name: str  # The Docker network to tap on this container
-    collector_ip: Optional[str] = None  # Auto-discover if not provided
-    collector_port: Optional[int] = 2055
-    netflow_version: Optional[int] = 5
-    topology_name: Optional[str] = None  # Save to topology database if provided
+    collector_ip: str | None = None  # Auto-discover if not provided
+    collector_port: int | None = 2055
+    netflow_version: int | None = 5
+    topology_name: str | None = None  # Save to topology database if provided
 
 
-def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client, database=None):
+def setup_tap_routes(
+    app: FastAPI,
+    tap_manager: "TapManager",
+    discover_monitoring_services_func: Callable[[DockerClient, str], dict[str, Any] | None],
+    client: DockerClient,
+    database: Database | None = None,
+) -> Any:
     """Setup NetFlow tap routes"""
     router = APIRouter(prefix="/taps", tags=["netflow-taps"])
 
     @router.post("/create")
-    def create_tap(request: TapCreateRequest):
+    def create_tap(request: TapCreateRequest) -> Any:
         """
         Create a NetFlow tap on a container's network connection
 
@@ -42,23 +58,19 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
                 monitoring_info = discover_monitoring_services_func(client, "localhost")
                 if not monitoring_info or not monitoring_info.get("netflow_udp_port"):
                     raise HTTPException(
-                        status_code=503,
-                        detail="Could not discover NetFlow collector and no collector_ip provided"
+                        status_code=503, detail="Could not discover NetFlow collector and no collector_ip provided"
                     )
 
                 # Get monitoring container's IP on mgmt_network
                 monitoring_container = client.containers.get("netstream-monitoring")
-                networks = monitoring_container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                networks = monitoring_container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
-                if 'mgmt_network' in networks:
-                    collector_ip = networks['mgmt_network'].get('IPAddress')
-                elif 'netstream_lab_builder_network' in networks:
-                    collector_ip = networks['netstream_lab_builder_network'].get('IPAddress')
+                if "mgmt_network" in networks:
+                    collector_ip = networks["mgmt_network"].get("IPAddress")
+                elif "netstream_lab_builder_network" in networks:
+                    collector_ip = networks["netstream_lab_builder_network"].get("IPAddress")
                 else:
-                    raise HTTPException(
-                        status_code=503,
-                        detail="Could not determine monitoring service IP"
-                    )
+                    raise HTTPException(status_code=503, detail="Could not determine monitoring service IP")
 
                 collector_port = monitoring_info["netflow_udp_port"]
 
@@ -68,7 +80,7 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
                 network_name=request.network_name,
                 collector_ip=collector_ip,
                 collector_port=collector_port,
-                netflow_version=request.netflow_version or 5
+                netflow_version=request.netflow_version or 5,
             )
 
             if result.get("status") == "error":
@@ -84,7 +96,7 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
                         network_name=request.network_name,
                         collector_ip=collector_ip,
                         collector_port=collector_port,
-                        netflow_version=request.netflow_version or 5
+                        netflow_version=request.netflow_version or 5,
                     )
                     logger.info(f"Tap saved to topology '{request.topology_name}'")
                 except Exception as e:
@@ -97,10 +109,10 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
             raise
         except Exception as e:
             logger.error(f"Failed to create tap: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     @router.delete("/{container_name}/{network_name}")
-    def delete_tap(container_name: str, network_name: str):
+    def delete_tap(container_name: str, network_name: str) -> Any:
         """
         Delete a NetFlow tap
 
@@ -117,7 +129,7 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
                 try:
                     active_topology = database.get_active_topology()
                     if active_topology:
-                        database.tap.delete(active_topology['name'], container_name, network_name)
+                        database.tap.delete(active_topology["name"], container_name, network_name)
                 except Exception as e:
                     logger.warning(f"Failed to delete tap from database: {e}")
 
@@ -127,10 +139,10 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
             raise
         except Exception as e:
             logger.error(f"Failed to delete tap: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     @router.get("/list")
-    def list_taps(container_name: Optional[str] = Query(None, description="Filter by container name")):
+    def list_taps(container_name: str | None = Query(None, description="Filter by container name")) -> dict[str, Any]:
         """
         List all NetFlow taps, optionally filtered by container
 
@@ -139,17 +151,14 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
         """
         try:
             taps = tap_manager.list_taps(container_name)
-            return {
-                "taps": taps,
-                "count": len(taps)
-            }
+            return {"taps": taps, "count": len(taps)}
 
         except Exception as e:
             logger.error(f"Failed to list taps: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     @router.get("/stats/{container_name}/{network_name}")
-    def get_tap_stats(container_name: str, network_name: str):
+    def get_tap_stats(container_name: str, network_name: str) -> Any:
         """
         Get statistics for a specific NetFlow tap
 
@@ -159,10 +168,7 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
             stats = tap_manager.get_tap_stats(container_name, network_name)
 
             if stats is None:
-                raise HTTPException(
-                    status_code=404,
-                    detail=f"Tap not found for {container_name} on {network_name}"
-                )
+                raise HTTPException(status_code=404, detail=f"Tap not found for {container_name} on {network_name}")
 
             return stats
 
@@ -170,10 +176,10 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
             raise
         except Exception as e:
             logger.error(f"Failed to get tap stats: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     @router.post("/start/{container_name}/{network_name}")
-    def start_tap(container_name: str, network_name: str):
+    def start_tap(container_name: str, network_name: str) -> Any:
         """
         Start a stopped NetFlow tap
 
@@ -191,10 +197,10 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
             raise
         except Exception as e:
             logger.error(f"Failed to start tap: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     @router.post("/stop/{container_name}/{network_name}")
-    def stop_tap(container_name: str, network_name: str):
+    def stop_tap(container_name: str, network_name: str) -> Any:
         """
         Stop a running NetFlow tap
 
@@ -212,7 +218,7 @@ def setup_tap_routes(app, tap_manager, discover_monitoring_services_func, client
             raise
         except Exception as e:
             logger.error(f"Failed to stop tap: {e}", exc_info=True)
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     # Register router with app
     app.include_router(router)

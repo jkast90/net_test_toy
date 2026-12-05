@@ -6,8 +6,134 @@ build-backend = "setuptools.build_meta"
 name = "netstream"
 version = "0.1.0"
 description = "Unified BGP API for FRR and GoBGP routers"
-requires-python = ">=3.8"
+requires-python = ">=3.11"
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["api-routing*"]
+
+# ---------------------------------------------------------------------------
+# Python tooling. This file is the single source for ruff and mypy; every
+# service's check (./check.sh api-container, api-monitoring, api-routing,
+# netknight, netstream-common) passes it with --config. The Python version
+# is .python-version (3.13); the Docker images still run 3.11, so ruff
+# targets py311, the oldest interpreter the code has to run on.
+# ---------------------------------------------------------------------------
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = [
+    "**/*_pb2.py",           # generated protobuf code
+    "**/*_pb2_grpc.py",
+    "**/.venv",
+    "api-routing/PyGoBGP",   # vendored third-party library (Apache-2.0), kept as upstream wrote it
+    "ui-net-test-toy",       # the UI is TypeScript and has its own checks
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "N", "W"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI's parameter markers are meant to sit in argument defaults.
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Query",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# These packages are deployed under their hyphenated directory names
+# (uvicorn api-container.core.container_api:app, python -m api-routing...),
+# which is not a valid module name by design.
+"api-container/**" = ["N999"]
+"api-monitoring/**" = ["N999"]
+"api-routing/**" = ["N999"]
+# The traceroute tool's API field is "maxHops": the UI sends it and
+# tool_runner reads it by that name, so the wire name cannot be renamed.
+"api-netknight/netknight/models.py" = ["N815"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+warn_unreachable = true
+pretty = false
+# One section per module that is not yet typed far enough for strict mode.
+# Each carries a comment saying why and is listed in the PR/report; none is
+# an inline "type: ignore".
+
+# --- api-container ---
+[[tool.mypy.overrides]]
+# These modules call methods that do not exist on the object they are called
+# on (Database.tap, Database.update_daemon, Database.delete_daemon_networks,
+# ContainerManager.docker_client, and the ContainerUtils calls to methods that
+# live on other managers): leftovers of the manager split that fail with
+# AttributeError if reached. Only attr-defined is relaxed, so everything else
+# in these modules is still checked. Fixing them changes behaviour, so it is
+# left for its own change.
+module = [
+    "api_container.managers.utils",
+    "api_container.managers.tap_manager",
+    "api_container.managers.daemon_manager",
+    "api_container.routes.tap_routes",
+    "api_container.routes.lab_routes",
+]
+disable_error_code = ["attr-defined"]
+# --- end api-container ---
+
+# --- api-netknight ---
+[[tool.mypy.overrides]]
+# Dead module: nothing imports it, it needs the traffic_tester package (not in
+# this repo or on PyPI) and a TrafficTestArgs model that does not exist.
+module = ["netknight.traffic_test_manager"]
+ignore_errors = true
+ignore_missing_imports = true
+# --- end api-netknight ---
+
+# --- api-routing ---
+[[tool.mypy.overrides]]
+# Imports that cannot resolve from the repo: pygobgp is the vendored library
+# (api-routing/PyGoBGP, not on PyPI, excluded from checks), netstream_common is
+# an optional package the images do not install (the managers fall back to
+# object), and the flat names are what the standalone *_http_api scripts import
+# when their own directory is the working directory.
+module = [
+    "pygobgp",
+    "pygobgp.*",
+    "netstream_common",
+    "netstream_common.*",
+    "frr_northbound_pb2",
+    "frr_northbound_pb2_grpc",
+    "common_models",
+    "connection_manager",
+    "event_handler",
+    "frr_manager",
+    "frr_grpc_manager",
+    "gobgp_manager",
+    "models",
+    "route_monitor",
+    "_pygobgp_path",
+]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Generated protobuf / gRPC code.
+module = ["api_routing.frr.frr_northbound_pb2", "api_routing.frr.frr_northbound_pb2_grpc"]
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+# The managers subclass the optional netstream_common BGPManager, which is Any
+# when that package is absent.
+module = ["api_routing.frr.frr_manager", "api_routing.gobgp.gobgp_manager", "api_routing.exabgp.exabgp_manager"]
+disallow_subclassing_any = false
+
+# --- end api-routing ---
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+# Zero warnings: a warning in a test run is a failure.
+filterwarnings = ["error"]
