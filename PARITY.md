@@ -160,10 +160,10 @@ Established in 2 s. Nothing else needed a hand: containers, tap, data addresses 
   (FRR answers 501 for `route` and `flowspec`, as designed), the monitoring `bmp/peers|routes|flowspec|health`,
   `netflow/flows|stats|triggers|top-talkers|conversations|protocols`, and `:5002` directly. WebSocket relays were not tried.
   **Fixed** in c12b4de for what the UI calls: `GET /backends` (the connection poller of every container manager) and
-  `GET /gre-tunnels` (the GRE tunnels page, as an array). The rest is dead UI code, no component calls it:
+  `GET /gre-tunnels` (the GRE tunnels page, as an array). The rest was dead UI code, no component called it, and is **deleted** (a4e93f0):
   `topologyService.getTopology` (`GET /topologies/{name}`), `getTopologyStats`, `getTemplates`, `createTemplate`,
   `applyTemplate` (`/topology-templates`), `getGreTunnels`, `deleteGreTunnel(id)` and `testGreTunnel(id)`
-  (`/gre-tunnels/{id}`). The monitoring proxy 404s stay absent (T-9).
+  (`/gre-tunnels/{id}`) with the types only they used. The monitoring proxy 404s stay absent (T-9).
 * **F-8** the TCP flow from a plain HTTP transfer between two nodes was not seen in the collector (ICMP and the manager's
   port 5000 polling were); not investigated.
   **Cause and fix** (bc27199, b143c43, e45f7e9, 741f14b): the flow did reach the collector, five minutes after the
@@ -174,6 +174,17 @@ Established in 2 s. Nothing else needed a hand: containers, tap, data addresses 
   so a quiet data link (BGP keepalives every 60 s) still shows a finished flow after about a minute. Two defects found on
   the way: nodes re-created by activate or the reconcile had no export at all (`reset_networking` starts it unless it
   runs), and the restart used `killall`, which the GoBGP image lacks, so it left a second exporter per interface.
+
+* **F-9 Deleting an active topology leaves its nodes (found driving the UI, 2026-12-05).** A topology `uitest` with frr1,
+  frr2, gobgp1, host-1 and host-2 was active. `DELETE /topologies/uitest` answered
+  `200 {"message":"Topology 'uitest' deleted"}`, `GET /topologies` was empty, and then `GET /daemons` still listed frr1,
+  frr2 and gobgp1 (`"status":"running"`), `GET /hosts` host-1 and host-2, `docker ps` showed the five containers and
+  `~/ntt-labs/ntt_uitest` was still there. `DELETE /daemons/frr1` (and the others) answered
+  `200 {"message":"Daemon 'frr1' deleted successfully"}` and stopped the container 10 to 30 s later but left it
+  `Exited (137)`; they went away with `docker rm -f`. With `POST /topologies/uitest/stop` first, the nodes are removed and
+  `/daemons` and `/hosts` are empty, but the lab directory `~/ntt-labs/ntt_uitest` stays in that case too (removed
+  through Docker). The UI's Stop-then-Delete is what `e2e/live-lab.spec.ts` does; the step that deletes an active
+  topology is `test.fixme` there (F-9). Owner: the API.
 
 ## Fixes and the re-check on the lab host (2026-12-05)
 
@@ -263,7 +274,30 @@ Cleaned up through the API: the IPsec link, the four sessions (each removed its 
 directories (`ntt_labfix`, `ntt_labcheck`, `ntt_parity`, `p1`, `p8`, `ntt_rbt`) were removed through Docker after
 `docker ps` showed no lab container; `~/ntt-labs` holds only `support/`. The stack is running.
 
-## Not checked by hand
+## The UI against the live lab (2026-12-05)
 
-The UI against the live lab (topology page, BMP and NetFlow pages, the network-testing page) was not driven: no browser
-session was available. The checks above go through the same HTTP API the UI calls.
+`ui-net-test-toy/ui/e2e/live-lab.spec.ts` (`LIVE_LAB=1 yarn e2e e2e/live-lab.spec.ts`, see `ui-net-test-toy/ui/e2e/README.md`)
+drives the real UI in Chromium against the lab on mini-pc through an ssh tunnel of :5010 and :5002: it creates topology
+`uitest`, deploys it, adds frr1, frr2 and a GoBGP daemon, a network, links and two BGP sessions, waits for four
+Established neighbors on the dashboard, configures BMP and sees three peers, sees NetFlow top talkers, creates two hosts
+and runs a ping between them on the testing page, then stops and deletes the topology. Any console error, page error,
+failed request or HTTP error fails it, except 502/500 answers on `/proxy/<node>/` for a node that is starting,
+restarting or gone (about 50 per run, counted). Seven steps pass; the eighth is `test.fixme` (F-9).
+
+The first run found that the UI had not been driven since the containerlab port, in 8 places; all were UI defects and
+are fixed with unit tests (commits a4e93f0 to ff76ae2): the topology page could not create, edit, load or delete a
+topology (the dialogs were never rendered) and called `POST /topologies` and `PUT /topologies/{name}`, which the manager
+does not have (`POST`/`PATCH /topologies/{name}?description=&management_network=`); daemons were created with
+`POST /topologies/{t}/daemons` (no such route; `POST /daemons` into the active topology) and the canvas drew only
+`details.nodes`, which the manager leaves empty for them (it lists `daemons`, `hosts`, `external_nodes`); every link
+gave the two nodes the same addresses (.10 and .20), so a node linked twice had a duplicate; the dashboard, the NetFlow
+targets and the neighbors never saw the lab (the discovery read an empty redux host list, then built `http://localhost:600x`
+URLs instead of `/proxy/<node>`) and nothing loaded the neighbors; the first page load requested `/topologies` from the
+page's own server before the manager was found; two console warnings (an unstable top-talkers selector on every page, a
+WebSocket closed while connecting on the testing page).
+
+Seen and not changed: `/proxy/monitoring/bmp/stats` is 404 (T-9, absent on purpose), so "BMP Statistics" shows 0 total
+peers while three are listed; the testing page offers a host's data-network interface with its management address.
+
+Cleaned up: `GET /topologies`, `/daemons` and `/hosts` are empty, `~/ntt-labs` holds only `support/` (`ntt_uitest` and
+`ntt_uitest2` removed through Docker), the stack is running.
