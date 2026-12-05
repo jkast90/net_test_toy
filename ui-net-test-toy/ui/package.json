@@ -51,6 +51,7 @@
     "vitest": "^5.1.2"
   },
   "resolutions": {
-    "minimatch": "^11.0.1"
+    "minimatch": "^11.0.1",
+    "tar": "^8.0.2"
   }
 }
