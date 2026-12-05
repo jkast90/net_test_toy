@@ -31,7 +31,6 @@ files=(
   "tsconfig/base.json:tsconfig/base.json"
   "tsconfig/react.json:tsconfig/react.json"
   "tsconfig/e2e.json:tsconfig/e2e.json"
-  "prettier/index.json:prettier.json5"
   "vitest/index.js:vitest.js"
   "vitest/index.d.ts:vitest.d.ts"
 )
@@ -47,5 +46,11 @@ for pair in "${files[@]}"; do
     cat "$src/$from"
   } >"$dest/$to"
 done
+# prettier takes a config as JSON only without comments, so the module form carries the two-line header.
+{
+  echo "// copied from kast-config $tag: prettier/index.json"
+  echo "// update with scripts/sync-kast-config.sh"
+  echo "export default $(cat "$src/prettier/index.json");"
+} >"$dest/prettier.js"
 printf '%s\n' "$tag" >"$dest/VERSION"
-echo "copied ${#files[@]} files from kast-config $tag into ${dest#"$here"/}"
+echo "copied $((${#files[@]} + 1)) files from kast-config $tag into ${dest#"$here"/}"
