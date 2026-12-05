@@ -2,12 +2,13 @@
 # Checks that this host can run the containerlab topology backend. Read-only; prints one line per check and exits
 # non-zero when one fails.
 #
-#   scripts/clab-doctor.sh [LABS_DIR]      (default /srv/ntt/labs, or NTT_LABS_DIR)
+#   scripts/clab-doctor.sh [LABS_DIR]      (default ~/ntt-labs, or NTT_LABS_DIR; under home because the
+#                                           snap Docker bind-mounts only paths there)
 #
 # Each fix is in ansible/lab-host.yml (make lab-host); this script never changes the host.
 set -uo pipefail
 
-labs_dir=${1:-${NTT_LABS_DIR:-/srv/ntt/labs}}
+labs_dir=${1:-${NTT_LABS_DIR:-$HOME/ntt-labs}}
 runner_image=${CLAB_RUNNER_IMAGE:-ghcr.io/srl-labs/clab:${CLAB_VERSION:-0.83.0}}
 modules="veth bridge br_netfilter ip_tables vxlan macvlan dummy 8021q sch_netem ip_gre gre ip_vti esp4 af_key"
 failed=0

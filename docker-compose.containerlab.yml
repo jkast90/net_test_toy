@@ -11,8 +11,9 @@ services:
   container-manager:
     environment:
       - TOPOLOGY_BACKEND=containerlab
-      - NTT_LABS_DIR=${NTT_LABS_DIR:-/srv/ntt/labs}
+      # Default under the user's home: the snap Docker on Ubuntu bind-mounts only paths there.
+      - NTT_LABS_DIR=${NTT_LABS_DIR:-${HOME}/ntt-labs}
       - CLAB_VERSION=${CLAB_VERSION:-0.83.0}
       - CLAB_RUNNER_IMAGE=${CLAB_RUNNER_IMAGE:-ghcr.io/srl-labs/clab:0.83.0}
     volumes:
-      - ${NTT_LABS_DIR:-/srv/ntt/labs}:${NTT_LABS_DIR:-/srv/ntt/labs}
+      - ${NTT_LABS_DIR:-${HOME}/ntt-labs}:${NTT_LABS_DIR:-${HOME}/ntt-labs}

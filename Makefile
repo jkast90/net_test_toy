@@ -135,7 +135,7 @@ network-info:
 up: network-create
 	@echo "🚀 Starting NetStream services (topology backend: $(TOPOLOGY_BACKEND))..."
 ifeq ($(TOPOLOGY_BACKEND),containerlab)
-	@scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),/srv/ntt/labs)" >/dev/null || { scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),/srv/ntt/labs)" | grep MISSING; echo "❌ This host is not ready for the containerlab backend: run 'make lab-host', or start with TOPOLOGY_BACKEND=docker make up"; exit 1; }
+	@scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),$(HOME)/ntt-labs)" >/dev/null || { scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),$(HOME)/ntt-labs)" | grep MISSING; echo "❌ This host is not ready for the containerlab backend: run 'make lab-host', or start with TOPOLOGY_BACKEND=docker make up"; exit 1; }
 endif
 	$(DOCKER_COMPOSE) up -d
 	@sleep 3
