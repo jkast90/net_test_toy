@@ -1,0 +1,39 @@
+name: ui
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ui-net-test-toy/ui/**"
+      - ".nvmrc"
+      - "check.sh"
+      - ".github/kast-config/**"
+      - ".github/workflows/ui.yml"
+  pull_request:
+    paths:
+      - "ui-net-test-toy/ui/**"
+      - ".nvmrc"
+      - "check.sh"
+      - ".github/kast-config/**"
+      - ".github/workflows/ui.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Node 26 does not ship corepack; Yarn 4 comes through it.
+      - run: npm install --global corepack@0.29.4 && corepack enable
+      - run: ./check.sh ui
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"

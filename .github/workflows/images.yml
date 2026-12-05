@@ -1,0 +1,72 @@
+name: images
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docker_base/**"
+      - "netflow-tap/**"
+      - "api-*/Dockerfile"
+      - "api-*/dockerfile"
+      - "api-*/.dockerignore"
+      - "api-*/entrypoint.sh"
+      - "docker-compose.yml"
+      - "docker-bake.hcl"
+      - ".hadolint.yaml"
+      - ".dockerignore"
+      - "scripts/**"
+      - "build.sh"
+      - "install-hooks.sh"
+      - "Makefile"
+      - "check.sh"
+      - ".github/kast-config/**"
+      - ".github/hooks/**"
+      - ".github/workflows/images.yml"
+  pull_request:
+    paths:
+      - "docker_base/**"
+      - "netflow-tap/**"
+      - "api-*/Dockerfile"
+      - "api-*/dockerfile"
+      - "api-*/.dockerignore"
+      - "api-*/entrypoint.sh"
+      - "docker-compose.yml"
+      - "docker-bake.hcl"
+      - ".hadolint.yaml"
+      - ".dockerignore"
+      - "scripts/**"
+      - "build.sh"
+      - "install-hooks.sh"
+      - "Makefile"
+      - "check.sh"
+      - ".github/kast-config/**"
+      - ".github/hooks/**"
+      - ".github/workflows/images.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HADOLINT_VERSION: "2.15.1"
+  HADOLINT_SHA256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install hadolint, checksum verified
+        run: |
+          curl -fsSL -o hadolint "https://github.com/hadolint/hadolint/releases/download/v${{ env.HADOLINT_VERSION }}/hadolint-linux-x86_64"
+          echo "${{ env.HADOLINT_SHA256 }}  hadolint" | sha256sum --check
+          sudo install -m 0755 hadolint /usr/local/bin/hadolint
+      - run: ./check.sh images
+  shell:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./check.sh shell

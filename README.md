@@ -13,8 +13,9 @@ A network simulation and BGP lab environment for building, testing, and visualiz
 ## Prerequisites
 
 - Docker and Docker Compose
-- Node.js 18+ (for UI development)
-- Python 3.10+ (for API development)
+- Node.js 26 (`.nvmrc`) with Yarn 4 through corepack (for UI development; never `npm install` here)
+- Python 3.13 (`.python-version`; for API development and the checks)
+- `hadolint` and `shellcheck` (for `./check.sh images` and `shell`)
 
 ## Quick Start
 
@@ -217,13 +218,26 @@ curl -X POST "http://localhost:5010/topologies/default/external_networks" \
 
 ```bash
 cd ui-net-test-toy/ui
-npm install
-npm run dev
+corepack enable   # Node 26 has no corepack: npm install -g corepack first
+yarn install --immutable
+yarn dev
 ```
 
 ### API Development
 
 The container-manager mounts the local `api-container` directory, so changes are reflected immediately with hot-reload.
+
+### Checks
+
+```bash
+./install-hooks.sh        # once: the pre-commit hook runs the checks for what you staged
+./check.sh                # every area (or: make check)
+./check.sh api-container  # one area: ui api-container api-monitoring netstream-common
+                          #   netknight routing images shell ansible
+```
+
+Each Python service gets its own `.venv` (created by the check, ignored by git).
+Ruff and mypy are configured in the root `pyproject.toml`. See [AGENTS.md](AGENTS.md).
 
 ### Building Individual Images
 
