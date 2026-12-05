@@ -46,7 +46,7 @@ interface UseTopologyDialogHandlersOptions {
   newBackendTopologyName: string;
   newBackendTopologyDescription: string;
   newBackendTopologyMgmtNetwork: string;
-  editTopologyForm: { description: string };
+  editTopologyForm: { description: string; managementNetwork: string };
   newDaemon: DaemonForm;
   editingDaemonName: string | null;
   newHostForm: HostForm;
@@ -55,7 +55,11 @@ interface UseTopologyDialogHandlersOptions {
   editingTriggerId: string | number | null;
 
   // Create topology operation
-  createTopology: (name: string, description?: string, mgmtNetwork?: string) => Promise<unknown>;
+  createTopology: (
+    name: string,
+    description?: string,
+    mgmtNetwork?: string,
+  ) => Promise<{ meta: { requestStatus: string } }>;
 }
 
 export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOptions) => {
@@ -150,8 +154,13 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
 
   // Create topology handler
   const handleCreateTopology = useCallback(async () => {
-    await createTopology(newBackendTopologyName, newBackendTopologyDescription, newBackendTopologyMgmtNetwork);
+    const result = await createTopology(
+      newBackendTopologyName,
+      newBackendTopologyDescription,
+      newBackendTopologyMgmtNetwork,
+    );
     closeCreateTopologyDialog();
+    return result.meta.requestStatus === "fulfilled";
   }, [
     createTopology,
     newBackendTopologyName,
@@ -167,7 +176,11 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
     try {
       const result = await topologyService.updateTopology(
         selectedTopologyName,
-        { name: selectedTopologyName, ...editTopologyForm },
+        {
+          name: selectedTopologyName,
+          description: editTopologyForm.description,
+          management_network: editTopologyForm.managementNetwork,
+        },
         containerManagerUrl,
       );
 

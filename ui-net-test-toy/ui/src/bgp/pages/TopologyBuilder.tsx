@@ -725,6 +725,7 @@ const TopologyBuilder: React.FC = () => {
         }}
         onOpenCreateTopologyDialog={dialogsHook.openCreateTopologyDialog}
         onOpenEditTopology={formsHook.openEditTopologyDialog}
+        onOpenLoadDialog={dialogsHook.openLoadDialog}
         onDeployTopology={handleDeployTopology}
         onStopTopology={handleStopTopology}
         onOpenCreateDaemon={formsHook.openCreateDaemonDialog}
@@ -790,6 +791,33 @@ const TopologyBuilder: React.FC = () => {
         onUpdateExternalNetworkForm={dialogsHook.updateExternalNetworkForm}
         onSaveExternalNetwork={dialogHandlers.handleSaveExternalNetwork}
 
+        // Create Topology Dialog
+        showCreateTopologyDialog={dialogsHook.showCreateTopologyDialog}
+        newTopologyName={dialogsHook.newBackendTopologyName}
+        newTopologyDescription={dialogsHook.newBackendTopologyDescription}
+        newTopologyMgmtNetwork={dialogsHook.newBackendTopologyMgmtNetwork}
+        availableNetworks={dialogsHook.availableNetworks}
+        onCloseCreateTopologyDialog={dialogsHook.closeCreateTopologyDialog}
+        onUpdateTopologyName={dialogsHook.updateTopologyName}
+        onUpdateTopologyDescription={dialogsHook.updateTopologyDescription}
+        onUpdateTopologyMgmtNetwork={dialogsHook.updateTopologyMgmtNetwork}
+        onCreateTopology={async () => {
+          const name = dialogsHook.newBackendTopologyName;
+          const created = await dialogHandlers.handleCreateTopology();
+          // Select what was just created
+          if (created) {
+            setPickedTopologyName(name);
+            operations.loadTopologyDetails(name);
+          }
+        }}
+
+        // Edit Topology Dialog
+        showEditTopology={formsHook.showEditTopology}
+        editTopologyForm={formsHook.editTopologyForm}
+        onCloseEditTopologyDialog={formsHook.closeEditTopologyDialog}
+        onUpdateEditTopologyForm={formsHook.updateEditTopologyForm}
+        onSaveTopologyEdit={dialogHandlers.handleSaveTopologyEdit}
+
         // Load Dialog
         showLoadDialog={dialogsHook.showLoadDialog}
         topologies={operations.topologies}
@@ -804,6 +832,7 @@ const TopologyBuilder: React.FC = () => {
         }}
         onDeleteTopology={async (name) => {
           await operations.deleteTopology(name);
+          if (name === selectedTopologyName) setPickedTopologyName(null);
         }}
 
         selectedTopologyName={selectedTopologyName}

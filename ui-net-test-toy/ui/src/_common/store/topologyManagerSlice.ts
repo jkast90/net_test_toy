@@ -77,13 +77,17 @@ export const createTopology = createAsyncThunk(
     hostUrl,
     name,
     description,
+    managementNetwork,
   }: {
     hostUrl: string;
     name: string;
     description: string;
     managementNetwork?: string;
   }) => {
-    const result = await topologyService.createTopology({ name, description }, hostUrl);
+    const result = await topologyService.createTopology(
+      { name, description, management_network: managementNetwork },
+      hostUrl,
+    );
     if (!result.success) {
       throw new Error(result.error || "Failed to create topology");
     }

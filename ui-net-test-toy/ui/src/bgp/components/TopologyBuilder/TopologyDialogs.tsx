@@ -83,6 +83,25 @@ interface TopologyDialogsProps {
   onUpdateExternalNetworkForm: (updates: Partial<{ name: string; subnet: string; gateway: string }>) => void;
   onSaveExternalNetwork: () => void;
 
+  // Create Topology Dialog
+  showCreateTopologyDialog: boolean;
+  newTopologyName: string;
+  newTopologyDescription: string;
+  newTopologyMgmtNetwork: string;
+  availableNetworks: Array<{ name: string; subnet: string }>;
+  onCloseCreateTopologyDialog: () => void;
+  onUpdateTopologyName: (name: string) => void;
+  onUpdateTopologyDescription: (description: string) => void;
+  onUpdateTopologyMgmtNetwork: (network: string) => void;
+  onCreateTopology: () => void;
+
+  // Edit Topology Dialog
+  showEditTopology: boolean;
+  editTopologyForm: { description: string; managementNetwork: string };
+  onCloseEditTopologyDialog: () => void;
+  onUpdateEditTopologyForm: (field: "description" | "managementNetwork", value: string) => void;
+  onSaveTopologyEdit: () => void;
+
   // Load Dialog
   showLoadDialog: boolean;
   topologies: Topology[];
@@ -172,6 +191,25 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
   onCloseExternalNetworkDialog,
   onUpdateExternalNetworkForm,
   onSaveExternalNetwork,
+
+  // Create Topology Dialog
+  showCreateTopologyDialog,
+  newTopologyName,
+  newTopologyDescription,
+  newTopologyMgmtNetwork,
+  availableNetworks,
+  onCloseCreateTopologyDialog,
+  onUpdateTopologyName,
+  onUpdateTopologyDescription,
+  onUpdateTopologyMgmtNetwork,
+  onCreateTopology,
+
+  // Edit Topology Dialog
+  showEditTopology,
+  editTopologyForm,
+  onCloseEditTopologyDialog,
+  onUpdateEditTopologyForm,
+  onSaveTopologyEdit,
 
   // Load Dialog
   showLoadDialog,
@@ -486,6 +524,95 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                   Create External Network
                 </Button>
                 <Button type="button" onClick={onCloseExternalNetworkDialog} className={buttonCss.buttonSecondary}>
+                  Cancel
+                </Button>
+              </ButtonGroup>
+            </form>
+          </div>
+        </BaseDialog>
+      )}
+
+      {/* Create Topology Dialog */}
+      {showCreateTopologyDialog && (
+        <BaseDialog open={showCreateTopologyDialog} onClose={onCloseCreateTopologyDialog}>
+          <div className={dialogCss.dialogContent}>
+            <h2 className={dialogCss.dialogTitle}>Create Topology</h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onCreateTopology();
+              }}
+            >
+              <InputField
+                label="Topology Name"
+                value={newTopologyName}
+                onChange={(e) => onUpdateTopologyName(e.target.value)}
+                placeholder="e.g., lab1"
+                required
+              />
+              <InputField
+                label="Description"
+                value={newTopologyDescription}
+                onChange={(e) => onUpdateTopologyDescription(e.target.value)}
+                placeholder="Optional"
+              />
+              <label style={{ display: "block", marginBottom: "1rem" }}>
+                <span style={{ display: "block", fontSize: "0.875rem", marginBottom: "0.25rem" }}>
+                  Management Network
+                </span>
+                <select
+                  aria-label="Management Network"
+                  value={newTopologyMgmtNetwork}
+                  onChange={(e) => onUpdateTopologyMgmtNetwork(e.target.value)}
+                  style={{ width: "100%", padding: "0.5rem" }}
+                >
+                  <option value="">None</option>
+                  {availableNetworks.map((n) => (
+                    <option key={n.name} value={n.name}>
+                      {n.name} ({n.subnet})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <ButtonGroup>
+                <Button type="submit" className={buttonCss.buttonPrimary}>
+                  Create Topology
+                </Button>
+                <Button type="button" onClick={onCloseCreateTopologyDialog} className={buttonCss.buttonSecondary}>
+                  Cancel
+                </Button>
+              </ButtonGroup>
+            </form>
+          </div>
+        </BaseDialog>
+      )}
+
+      {/* Edit Topology Dialog */}
+      {showEditTopology && (
+        <BaseDialog open={showEditTopology} onClose={onCloseEditTopologyDialog}>
+          <div className={dialogCss.dialogContent}>
+            <h2 className={dialogCss.dialogTitle}>Edit Topology</h2>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSaveTopologyEdit();
+              }}
+            >
+              <InputField
+                label="Description"
+                value={editTopologyForm.description}
+                onChange={(e) => onUpdateEditTopologyForm("description", e.target.value)}
+              />
+              <InputField
+                label="Management Network"
+                value={editTopologyForm.managementNetwork}
+                onChange={(e) => onUpdateEditTopologyForm("managementNetwork", e.target.value)}
+              />
+              <ButtonGroup>
+                <Button type="submit" className={buttonCss.buttonPrimary}>
+                  Save
+                </Button>
+                <Button type="button" onClick={onCloseEditTopologyDialog} className={buttonCss.buttonSecondary}>
                   Cancel
                 </Button>
               </ButtonGroup>
