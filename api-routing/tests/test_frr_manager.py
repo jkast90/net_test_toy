@@ -144,6 +144,18 @@ def test_configure_neighbor_ebgp_with_everything() -> None:
     ]
 
 
+def test_configure_neighbor_does_not_repeat_graceful_restart() -> None:
+    frr = make_frr(
+        running_config="router bgp 65001\n neighbor 192.0.2.1 remote-as 65002\n neighbor 192.0.2.1 graceful-restart\n"
+    )
+    frr.configure_neighbor("192.0.2.1", 65002, 65001, "peer")
+    assert "neighbor 192.0.2.1 graceful-restart" not in frr.configured()
+    assert "neighbor 192.0.2.1 update-source 192.0.2.10" in frr.configured()
+    other = make_frr(running_config=" neighbor 192.0.2.11 graceful-restart\n")  # another neighbor's line does not count
+    other.configure_neighbor("192.0.2.1", 65002, 65001, "peer")
+    assert "neighbor 192.0.2.1 graceful-restart" in other.configured()
+
+
 def test_configure_neighbor_ibgp_has_no_multihop() -> None:
     frr = make_frr()
     frr.configure_neighbor("192.0.2.1", 65001, 65001, "ibgp", local_address="10.9.9.9")
