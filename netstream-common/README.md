@@ -30,16 +30,12 @@ from netstream_common.interfaces import BGPManager
 from netstream_common.utils import allocate_next_ip
 
 # Use shared models
-route = RouteAttributes(
-    prefix="10.0.0.0",
-    cidr=24,
-    next_hop="192.168.1.1"
-)
+route = RouteAttributes(prefix="10.0.0.0", cidr=24, next_hop="192.168.1.1")
+
 
 # Implement interfaces
 class MyBGPManager(BGPManager):
-    def advertise_route(self, route: RouteAttributes):
-        ...
+    def advertise_route(self, route: RouteAttributes): ...
 ```
 
 ## Package Structure
