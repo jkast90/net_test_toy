@@ -99,3 +99,17 @@ def test_desired_state_column_is_added_to_an_existing_database(tmp_path: Path) -
         assert database.get_daemon("old")["desired_state"] == "present"
     finally:
         database.close()
+
+
+def test_teardown_never_removes_the_management_network(db: Any) -> None:
+    """The management network is the compose network the manager itself is on (found on the lab host)."""
+    db.create_network("netstream_lab_builder_network", "192.168.70.0/24", "192.168.70.1", topology_name="lab1")
+    mgmt = Removable()
+    transit = Removable()
+    client = SimpleNamespace(
+        containers=FakeByName({"gobgp1": Removable(), "host1": Removable()}),
+        networks=FakeByName({"netstream_lab_builder_network": mgmt, "transit": transit}),
+    )
+    result = load("managers.topology_manager").TopologyManager(client, db).teardown_topology("lab1")
+    assert result["networks_removed"] == ["transit"]
+    assert "remove" in transit.calls and mgmt.calls == []
