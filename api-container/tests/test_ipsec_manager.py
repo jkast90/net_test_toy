@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 
 import docker
 import pytest
+from fastapi.testclient import TestClient
 
 pytestmark = pytest.mark.usefixtures("app_module")
 
@@ -255,3 +256,28 @@ def test_activate_applies_a_link_through_apply_link(lab: SimpleNamespace, tmp_pa
     assert [(c["container1"], c["container2"], c["container1_ip"], c["container2_ip"]) for c in calls] == [
         ("frr1", "frr2", "10.0.0.1", "10.0.0.2")
     ]
+
+
+def test_deleting_a_link_through_the_api_takes_its_tunnels_out_of_the_nodes(
+    client: TestClient, app_module: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The UI's route (/topologies/{t}/ipsec/links) used to delete only the row."""
+    removed: list[tuple[str, str]] = []
+    manager = app_module.container_manager
+    monkeypatch.setattr(manager.ipsec_manager, "remove_link", lambda c1, c2: removed.append((c1, c2)))
+    manager.db.create_topology("ipsecroute")
+    first = manager.db.create_ipsec_link(
+        "a1", "a2", "transit", "172.31.60.1", "172.31.60.2", topology_name="ipsecroute"
+    )
+    second = manager.db.create_ipsec_link(
+        "b1", "b2", "transit", "172.31.61.1", "172.31.61.2", topology_name="ipsecroute"
+    )
+
+    assert client.delete(f"/topologies/ipsecroute/ipsec/links/{first}").status_code == 200
+    response = client.request(
+        "DELETE", "/topologies/ipsecroute/ipsec/links/by-containers", json={"container1": "b1", "container2": "b2"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert removed == [("a1", "a2"), ("b1", "b2")]
+    assert manager.db.get_ipsec_link(first) is None and manager.db.get_ipsec_link(second) is None

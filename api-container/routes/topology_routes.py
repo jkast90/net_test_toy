@@ -806,6 +806,20 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
             )
         return link
 
+    class DeleteIPsecLinkByContainersRequest(BaseModel):
+        container1: str
+        container2: str
+
+    @router.delete("/{topology_name}/ipsec/links/by-containers")
+    def delete_ipsec_link_by_containers(topology_name: str, req: DeleteIPsecLinkByContainersRequest) -> dict[str, Any]:
+        """Delete an IPsec link by the container names of both endpoints"""
+        if container_manager.ipsec_manager is not None:
+            container_manager.ipsec_manager.remove_link(req.container1, req.container2)
+        container_manager.db.delete_ipsec_link_by_containers(
+            container1=req.container1, container2=req.container2, topology_name=topology_name
+        )
+        return {"message": f"IPsec link between {req.container1} and {req.container2} deleted"}
+
     @router.delete("/{topology_name}/ipsec/links/{link_id}")
     def delete_ipsec_link_by_id(topology_name: str, link_id: int) -> dict[str, Any]:
         """Delete an IPsec link by ID"""
@@ -817,20 +831,11 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
                 status_code=400, detail=f"IPsec link {link_id} does not belong to topology '{topology_name}'"
             )
 
+        # The tunnels live in the nodes too: take the SAs, policies, conns and VTIs out before the row goes
+        if container_manager.ipsec_manager is not None:
+            container_manager.ipsec_manager.remove_link(link["container1"], link["container2"])
         container_manager.db.delete_ipsec_link(link_id)
         return {"message": f"IPsec link {link_id} deleted"}
-
-    class DeleteIPsecLinkByContainersRequest(BaseModel):
-        container1: str
-        container2: str
-
-    @router.delete("/{topology_name}/ipsec/links/by-containers")
-    def delete_ipsec_link_by_containers(topology_name: str, req: DeleteIPsecLinkByContainersRequest) -> dict[str, Any]:
-        """Delete an IPsec link by the container names of both endpoints"""
-        container_manager.db.delete_ipsec_link_by_containers(
-            container1=req.container1, container2=req.container2, topology_name=topology_name
-        )
-        return {"message": f"IPsec link between {req.container1} and {req.container2} deleted"}
 
     class UpdateIPsecLinkArcRequest(BaseModel):
         arc: float
