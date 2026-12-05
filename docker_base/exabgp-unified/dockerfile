@@ -1,5 +1,7 @@
 # exabgp-unified: ExaBGP daemon + unified API in one container
-FROM python-base
+# python-base is the local base image; docker-bake.hcl injects it under this name
+ARG PYTHON_BASE=python-base
+FROM ${PYTHON_BASE}
 
 # Install ExaBGP and dependencies
 RUN apt-get update && \
@@ -7,24 +9,22 @@ RUN apt-get update && \
         softflowd \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip3 install --break-system-packages \
-    exabgp \
-    fastapi \
-    uvicorn[standard] \
-    starlette \
-    docker
+RUN pip3 install --no-cache-dir --break-system-packages \
+    exabgp==5.0.15 \
+    fastapi==0.165.1 \
+    "uvicorn[standard]==0.55.0" \
+    starlette==1.10.0 \
+    docker==7.2.0
 
 WORKDIR /app
 
 # Copy unified API code
 COPY api-routing /app/api-routing
 
-# Copy entrypoint
+# Copy entrypoint and create the default ExaBGP config directory
 COPY docker_base/exabgp-unified/entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-
-# Default ExaBGP config directory
-RUN mkdir -p /etc/exabgp
+RUN chmod +x /entrypoint.sh && \
+    mkdir -p /etc/exabgp
 
 EXPOSE 5000
 

@@ -1,4 +1,6 @@
-FROM python-base
+# python-base is the local base image; docker-bake.hcl injects it under this name
+ARG PYTHON_BASE=python-base
+FROM ${PYTHON_BASE}
 
 # ENV HTTP_PROXY="http://proxy.scrubbingcenter.com:3128/"
 # ENV HTTPS_PROXY="http://proxy.scrubbingcenter.com:3128/"
@@ -12,14 +14,12 @@ WORKDIR /app
 COPY ./netknight /app/netknight
 COPY ./pyproject.toml /app/pyproject.toml
 COPY ./entrypoint.sh /entrypoint.sh
-RUN mkdir /app/testing_fiiles/
 
-# Install Python dependencies
-
-RUN pip install ./
-
-# Make entrypoint executable
-RUN chmod +x /entrypoint.sh
+# Create the test directory, install the Python dependencies and make the
+# entrypoint executable
+RUN mkdir /app/testing_fiiles/ && \
+    pip install --no-cache-dir ./ && \
+    chmod +x /entrypoint.sh
 
 # Expose API port
 EXPOSE 8000

@@ -1,12 +1,13 @@
 # gobgp-unified: GoBGP daemon + unified API in one container
-FROM python-base
+# python-base is the local base image; docker-bake.hcl injects it under this name
+ARG PYTHON_BASE=python-base
+FROM ${PYTHON_BASE}
 
 # ---- Install Go + GoBGP + FRR (for zebra) ----------------------------------
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         git \
         ca-certificates \
-        wget \
         build-essential \
         g++ \
         python3-dev \
@@ -16,33 +17,34 @@ RUN apt-get update && \
         lsb-release \
     && rm -rf /var/lib/apt/lists/*
 
-# Install FRR for zebra integration
+# Install FRR for zebra integration (bash for pipefail on the key download)
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN curl -s https://deb.frrouting.org/frr/keys.asc | gpg --dearmor -o /usr/share/keyrings/frr-archive-keyring.gpg && \
     echo "deb [signed-by=/usr/share/keyrings/frr-archive-keyring.gpg] https://deb.frrouting.org/frr $(lsb_release -s -c) frr-stable" | tee /etc/apt/sources.list.d/frr.list && \
     apt-get update && \
-    apt-get install -y frr frr-pythontools && \
+    apt-get install -y --no-install-recommends frr frr-pythontools && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Go
 RUN ARCH=$(dpkg --print-architecture) && \
-    wget https://go.dev/dl/go1.22.1.linux-${ARCH}.tar.gz && \
-    tar -C /usr/local -xzf go1.22.1.linux-${ARCH}.tar.gz && \
-    rm go1.22.1.linux-${ARCH}.tar.gz
+    curl -fsSLO "https://go.dev/dl/go1.22.1.linux-${ARCH}.tar.gz" && \
+    tar -C /usr/local -xzf "go1.22.1.linux-${ARCH}.tar.gz" && \
+    rm "go1.22.1.linux-${ARCH}.tar.gz"
 
 ENV PATH="/usr/local/go/bin:${PATH}" GOPATH="/root/go"
 
 # Install GoBGP
-RUN go install github.com/osrg/gobgp/v3/cmd/gobgpd@latest && \
-    go install github.com/osrg/gobgp/v3/cmd/gobgp@latest && \
+RUN go install github.com/osrg/gobgp/v3/cmd/gobgpd@v3.37.0 && \
+    go install github.com/osrg/gobgp/v3/cmd/gobgp@v3.37.0 && \
     mv /root/go/bin/gobgp* /usr/local/bin/
 
 # ---- Install Python dependencies -------------------------------------------
-RUN pip3 install --break-system-packages \
-    fastapi \
-    uvicorn[standard] \
-    starlette \
-    docker \
-    httpx
+RUN pip3 install --no-cache-dir --break-system-packages \
+    fastapi==0.165.1 \
+    "uvicorn[standard]==0.55.0" \
+    starlette==1.10.0 \
+    docker==7.2.0 \
+    httpx==0.29.0
 
 WORKDIR /app
 

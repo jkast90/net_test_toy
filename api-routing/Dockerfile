@@ -3,10 +3,11 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # Install build dependencies for grpcio and docker CLI
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     gcc \
     g++ \
     curl \
+    ca-certificates \
     && curl -fsSL https://get.docker.com -o get-docker.sh \
     && sh get-docker.sh \
     && rm get-docker.sh \
@@ -18,9 +19,11 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy PyGoBGP library (needed by gobgp backend)
 COPY PyGoBGP /app/PyGoBGP
-RUN cd /app/PyGoBGP && pip install --no-cache-dir -e .
+WORKDIR /app/PyGoBGP
+RUN pip install --no-cache-dir -e .
 
 # Copy the entire api-routing package structure
+WORKDIR /app
 COPY . /app/api-routing/
 
 # Set environment variables

@@ -18,7 +18,7 @@ echo "[NetFlow Tap] Version: ${NETFLOW_VERSION}"
 
 # Wait for interface to be ready
 for i in {1..30}; do
-    if ip link show ${TAP_INTERFACE} &>/dev/null; then
+    if ip link show "${TAP_INTERFACE}" &>/dev/null; then
         echo "[NetFlow Tap] Interface ${TAP_INTERFACE} is ready"
         break
     fi
@@ -27,8 +27,8 @@ for i in {1..30}; do
 done
 
 # Bring up the interface and enable promiscuous mode
-ip link set ${TAP_INTERFACE} up
-ip link set ${TAP_INTERFACE} promisc on
+ip link set "${TAP_INTERFACE}" up
+ip link set "${TAP_INTERFACE}" promisc on
 
 # Start pmacct (pmacctd) to export NetFlow
 # pmacctd can capture packets and export as NetFlow v5/v9 or IPFIX
@@ -52,4 +52,4 @@ nfprobe_engine: 0:0
 EOF
 
 # Start pmacctd with explicit interface flag
-exec pmacctd -i ${TAP_INTERFACE} -f /tmp/pmacctd.conf
+exec pmacctd -i "${TAP_INTERFACE}" -f /tmp/pmacctd.conf

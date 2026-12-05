@@ -1,0 +1,10 @@
+# The build context for the daemon and host images is the repo root. Keep the
+# local Python tooling and the UI's dependencies out of it.
+.git
+**/.venv
+**/.mypy_cache
+**/.pytest_cache
+**/.ruff_cache
+**/__pycache__
+**/tests
+ui-net-test-toy/ui/node_modules
