@@ -8,7 +8,7 @@ A network simulation and BGP lab environment for building, testing, and visualiz
 - **Visual Topology Builder**: Drag-and-drop network design with real-time updates
 - **GRE Tunnels**: Point-to-point tunnels between containers
 - **NetFlow Collection**: Traffic flow monitoring and visualization
-- **External Connectivity**: Connect lab networks to physical interfaces via macvlan
+- **External Connectivity**: Put lab nodes on the physical LAN (ipvlan, which works over Wi-Fi, or macvlan on a wired NIC)
 
 ## Prerequisites
 
@@ -89,6 +89,18 @@ Open http://localhost:3000 in your browser.
          └───────────────────┴───────────────────┘
                     Docker Networks
 ```
+
+The container manager builds the lab through a **topology backend**: `docker` (the default; Docker SDK, runs
+anywhere, including macOS) or `containerlab` (Linux hosts; [containerlab](https://containerlab.dev) creates and wires the
+nodes, the manager keeps everything else). Both produce the same containers (names, labels, ports), so the UI, the
+monitoring service and the in-container configuration do not change. Select it with `TOPOLOGY_BACKEND`:
+
+```bash
+TOPOLOGY_BACKEND=containerlab make up   # Linux only; `make lab-host` prepares the host, `make clab-doctor` checks it
+```
+
+How it works, the differences, the fallbacks and macOS: [docs/containerlab.md](docs/containerlab.md). Test status of each
+behaviour on each backend: [PARITY.md](PARITY.md).
 
 ## API Endpoints
 
@@ -193,24 +205,31 @@ curl -X POST "http://localhost:5010/topologies/mylab/bgp/sessions" \
 curl -X POST "http://localhost:5010/topologies/mylab/activate"
 ```
 
-## External Networks (macvlan)
+## External Networks (physical LAN)
 
-Connect containers to your physical network:
+Connect containers to your physical network (Linux only):
 
 ```bash
-# Linux only - requires physical interface access
+# ipvlan: works over Wi-Fi (one MAC per station), and is what a laptop-style lab host needs
 curl -X POST "http://localhost:5010/topologies/default/external_networks" \
   -H "Content-Type: application/json" \
   -d '{
     "name": "external-lan",
     "subnet": "192.168.1.0/24",
     "gateway": "192.168.1.1",
-    "driver": "macvlan",
-    "parent_interface": "eth0"
+    "driver": "ipvlan",
+    "parent_interface": "wlan0"
   }'
+# then connect a node to it with an unused address of that subnet
+curl -X POST "http://localhost:5010/containers/host1/networks/external-lan/connect" \
+  -H "Content-Type: application/json" -d '{"ipv4_address": "192.168.1.245"}'
 ```
 
-> Note: macvlan networks only work on Linux hosts with direct access to physical interfaces. On macOS (Docker Desktop), use bridge networks instead.
+Use `"driver": "macvlan"` with a wired `parent_interface` when the host has one. The lab host cannot reach its own
+ipvlan or macvlan children (a kernel rule); other LAN devices can. With the containerlab backend, macvlan is a
+containerlab link and ipvlan is attached by the manager: see [docs/containerlab.md](docs/containerlab.md#external-networks-the-physical-lan).
+
+> Note: on macOS (Docker Desktop) use bridge networks instead.
 
 ## Development
 
