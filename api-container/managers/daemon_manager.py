@@ -713,6 +713,35 @@ class DaemonManager(BaseManager):
             logger.error(f"[DaemonManager] Failed to reset networking: {e}")
             raise HTTPException(status_code=500, detail=f"Failed to reset networking: {str(e)}") from e
 
+    def remove_bgp_peer(self, daemon_name: str, peer_ip: str) -> dict[str, Any]:
+        """Forget a BGP peer: its database row, so the daemon's restore does not bring it back, and the neighbor in
+        the running daemon (skipped when the daemon has no running container: there is nothing to remove then)."""
+        self.db.delete_bgp_peer(daemon_name, peer_ip)
+        result: dict[str, Any] = {"daemon": daemon_name, "peer_ip": peer_ip, "neighbor_removed": False, "error": None}
+        if not self.db.get_daemon(daemon_name):
+            return result  # an external node or a host: no daemon API
+        try:
+            container = self.client.containers.get(daemon_name)
+        except docker.errors.NotFound:
+            return result
+        if container.status != "running":
+            return result
+        api_result = self.call_container_api(daemon_name, f"/neighbor/{peer_ip}", method="DELETE")
+        result["neighbor_removed"] = bool(api_result["success"])
+        result["error"] = api_result["error"]
+        if not api_result["success"]:
+            logger.warning(
+                f"[DaemonManager] Could not remove neighbor {peer_ip} from '{daemon_name}': {api_result['error']}"
+            )
+        return result
+
+    def remove_bgp_session(self, session: dict[str, Any]) -> list[dict[str, Any]]:
+        """Take a BGP session out of both daemons: each side's peer row and neighbor."""
+        return [
+            self.remove_bgp_peer(session["daemon1"], session["daemon2_ip"]),
+            self.remove_bgp_peer(session["daemon2"], session["daemon1_ip"]),
+        ]
+
     def configure_bmp(self, daemon_name: str, bmp_address: str | None = None, bmp_port: int = 11019) -> dict[str, Any]:
         """
         Configure BMP (BGP Monitoring Protocol) on a daemon.

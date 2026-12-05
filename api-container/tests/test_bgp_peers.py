@@ -6,6 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
+import docker
 import pytest
 import requests
 from fastapi.testclient import TestClient
@@ -91,3 +92,63 @@ def test_a_peer_saved_by_a_daemon_is_completed_from_its_session(client: TestClie
     assert response.status_code == 200, response.text
     (row,) = manager.db.get_daemon_peers("pf1")
     assert (row["local_asn"], row["local_ip"]) == (65011, "172.31.70.1")
+
+
+class RunningDaemons:
+    """client.containers for the daemon manager: the named daemons are running, the rest do not exist."""
+
+    def __init__(self, running: set[str]) -> None:
+        self.running = running
+
+    def get(self, name: str) -> Any:
+        if name not in self.running:
+            raise docker.errors.NotFound(name)
+        return SimpleNamespace(status="running")
+
+
+def test_removing_a_session_removes_both_peer_rows_and_neighbors(db: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Deleting a session left both peer rows (the daemons restored them on their next start) and the neighbors."""
+    db.create_bgp_peer("frr1", "172.31.50.2", 65002, 65001, "172.31.50.1")
+    db.create_bgp_peer("frr2", "172.31.50.1", 65001, 65002, "172.31.50.2")
+    db.create_bgp_peer("frr1", "10.0.0.9", 65009)  # another peer of frr1 stays
+    deleted: list[str] = []
+
+    def delete(url: str, timeout: int) -> SimpleNamespace:
+        deleted.append(url)
+        return SimpleNamespace(status_code=200, text="", json=lambda: {})
+
+    monkeypatch.setattr(requests, "delete", delete)
+    manager = load("managers.daemon_manager").DaemonManager(SimpleNamespace(containers=RunningDaemons({"frr1"})), db)
+    (session,) = db.list_bgp_sessions(topology_name="lab1")
+
+    removed = manager.remove_bgp_session(session)
+
+    assert deleted == ["http://frr1:5000/neighbor/172.31.50.2"]  # frr2 has no container: nothing to remove there
+    assert [r["neighbor_removed"] for r in removed] == [True, False]
+    assert [p["peer_ip"] for p in db.get_daemon_peers("frr1")] == ["10.0.0.9"]
+    assert db.get_daemon_peers("frr2") == []
+
+
+def test_deleting_a_session_through_the_api_removes_its_peers(client: TestClient, app_module: Any) -> None:
+    manager = app_module.container_manager
+    manager.db.create_topology("sessdel")
+    for name, asn, ip, port in (("sd1", 65021, "192.168.70.61", 6061), ("sd2", 65022, "192.168.70.62", 6062)):
+        manager.db.create_daemon(name, "frr", asn, ip, ip, port, topology_name="sessdel")
+    by_id = manager.db.create_bgp_session(
+        "sd1", "10.5.0.1", "sd2", "10.5.0.2", 65021, 65022, "n", topology_name="sessdel"
+    )
+    manager.db.create_bgp_session("sd1", "10.6.0.1", "sd2", "10.6.0.2", 65021, 65022, "n", topology_name="sessdel")
+    for ip_a, ip_b in (("10.5.0.1", "10.5.0.2"), ("10.6.0.1", "10.6.0.2")):
+        manager.db.create_bgp_peer("sd1", ip_b, 65022, 65021, ip_a)
+        manager.db.create_bgp_peer("sd2", ip_a, 65021, 65022, ip_b)
+
+    assert client.delete(f"/topologies/sessdel/bgp/sessions/{by_id}").status_code == 200
+    assert sorted(p["peer_ip"] for p in manager.db.get_daemon_peers("sd1")) == ["10.6.0.2"]
+
+    response = client.request(
+        "DELETE", "/topologies/sessdel/bgp/sessions/by-ips", json={"daemon1_ip": "10.6.0.2", "daemon2_ip": "10.6.0.1"}
+    )
+
+    assert response.status_code == 200, response.text
+    assert manager.db.get_daemon_peers("sd1") == [] and manager.db.get_daemon_peers("sd2") == []
+    assert manager.db.list_bgp_sessions(topology_name="sessdel") == []

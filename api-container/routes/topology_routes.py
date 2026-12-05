@@ -442,7 +442,7 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
             # Check if this peer points to peer_daemon by matching IPs
             for peer_daemon_record in peer_daemon_peers:
                 if peer.get("peer_ip") == peer_daemon_record.get("local_ip"):
-                    container_manager.db.delete_bgp_peer(req.local_daemon, peer.get("peer_ip"))
+                    container_manager.daemon_manager.remove_bgp_peer(req.local_daemon, peer["peer_ip"])
                     deleted_count += 1
                     break
 
@@ -451,7 +451,7 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
             # Check if this peer points to local_daemon by matching IPs
             for local_record in local_peers:
                 if peer.get("peer_ip") == local_record.get("local_ip"):
-                    container_manager.db.delete_bgp_peer(req.peer_daemon, peer.get("peer_ip"))
+                    container_manager.daemon_manager.remove_bgp_peer(req.peer_daemon, peer["peer_ip"])
                     deleted_count += 1
                     break
 
@@ -479,7 +479,7 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
                 status_code=404, detail=f"BGP peer {req.peer_ip} not found for daemon '{req.local_daemon}'"
             )
 
-        container_manager.db.delete_bgp_peer(req.local_daemon, req.peer_ip)
+        container_manager.daemon_manager.remove_bgp_peer(req.local_daemon, req.peer_ip)
         return {"message": f"BGP peer {req.peer_ip} deleted from {req.local_daemon}"}
 
     # ==============================================================================
@@ -535,9 +535,24 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
         sessions = container_manager.db.list_bgp_sessions(topology_name=topology_name)
         return {"topology_name": topology_name, "count": len(sessions), "sessions": sessions}
 
+    class DeleteBGPSessionByIPsRequest(BaseModel):
+        daemon1_ip: str
+        daemon2_ip: str
+
+    # Declared before {session_id}: "by-ips" would otherwise be read as a session id.
+    @router.delete("/{topology_name}/bgp/sessions/by-ips")
+    def delete_bgp_session_by_ips(topology_name: str, req: DeleteBGPSessionByIPsRequest) -> dict[str, Any]:
+        """Delete a BGP session by the IP addresses of both endpoints"""
+        wanted = {req.daemon1_ip, req.daemon2_ip}
+        for session in container_manager.db.list_bgp_sessions(topology_name=topology_name):
+            if {session["daemon1_ip"], session["daemon2_ip"]} == wanted:
+                container_manager.daemon_manager.remove_bgp_session(session)
+                container_manager.db.delete_bgp_session(session["id"])
+        return {"message": f"BGP session between {req.daemon1_ip} and {req.daemon2_ip} deleted"}
+
     @router.delete("/{topology_name}/bgp/sessions/{session_id}")
     def delete_bgp_session_by_id(topology_name: str, session_id: int) -> dict[str, Any]:
-        """Delete a BGP session by ID"""
+        """Delete a BGP session by ID: the record, and each daemon's peer row and neighbor"""
         session = container_manager.db.get_bgp_session(session_id)
         if not session:
             raise HTTPException(status_code=404, detail=f"BGP session {session_id} not found")
@@ -546,20 +561,9 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
                 status_code=400, detail=f"BGP session {session_id} does not belong to topology '{topology_name}'"
             )
 
+        removed = container_manager.daemon_manager.remove_bgp_session(session)
         container_manager.db.delete_bgp_session(session_id)
-        return {"message": f"BGP session {session_id} deleted"}
-
-    class DeleteBGPSessionByIPsRequest(BaseModel):
-        daemon1_ip: str
-        daemon2_ip: str
-
-    @router.delete("/{topology_name}/bgp/sessions/by-ips")
-    def delete_bgp_session_by_ips(topology_name: str, req: DeleteBGPSessionByIPsRequest) -> dict[str, Any]:
-        """Delete a BGP session by the IP addresses of both endpoints"""
-        container_manager.db.delete_bgp_session_by_ips(
-            daemon1_ip=req.daemon1_ip, daemon2_ip=req.daemon2_ip, topology_name=topology_name
-        )
-        return {"message": f"BGP session between {req.daemon1_ip} and {req.daemon2_ip} deleted"}
+        return {"message": f"BGP session {session_id} deleted", "peers": removed}
 
     class UpdateBGPSessionArcRequest(BaseModel):
         arc: float
