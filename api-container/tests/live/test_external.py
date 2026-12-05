@@ -48,7 +48,7 @@ def test_N5_ipvlan_external_network_attaches_nodes_and_survives_a_recreate(dc: d
         assert IP_A in dexec("frr1", "ip -4 -o addr show")[1]
         code, out = dexec("gobgp1", f"ping -c 3 -W 2 {IP_A}")  # two children of the same parent reach each other
         assert code == 0, out
-        names = [n["name"] for n in ok("GET", "/containers/frr1/networks")]
+        names = ok("GET", "/containers/frr1/networks")
         assert "lan" in names and "transit" in names
         if BACKEND == "containerlab":
             first = dc.containers.get("frr1").id

@@ -246,13 +246,20 @@ def test_R1_bgp_session_over_the_transit_network_establishes() -> None:
     )
 
     def established() -> bool:
-        # the UI applies a session the same way, and repeats it when a daemon's API was not up yet
-        ok("POST", "/daemons/gobgp1/reset-networking")
-        ok("POST", "/daemons/frr1/reset-networking")
         response = call("GET", "/proxy/gobgp1/neighbor")
         return response.status_code == 200 and "Established" in response.text
 
-    poll(established, timeout=300, every=20, what="gobgp1 neighbour established")
+    # The UI applies a session with reset-networking and repeats it when a daemon's API was not up yet. Every reset
+    # restarts the session, so each attempt gets a quiet minute to establish before the next one.
+    for _attempt in range(4):
+        ok("POST", "/daemons/gobgp1/reset-networking")
+        ok("POST", "/daemons/frr1/reset-networking")
+        try:
+            poll(established, timeout=75, every=5, what="gobgp1 neighbour established")
+            return
+        except AssertionError:
+            continue
+    raise AssertionError("gobgp1 neighbour did not establish in four attempts")
 
 
 def test_O1_gre_tunnel_carries_traffic() -> None:
