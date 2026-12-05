@@ -62,11 +62,11 @@ host's data-network membership when it is connected (so a restarted host comes b
 | T-10 live edits leave others alone | pass | `test_T10`, `test_N6_attach_and_detach...`, `test_P3_apply_touches_only_what_changed` |
 | O-1 GRE | pass | `test_O1` |
 | O-2 GRE link model | n/a | database only |
-| O-3 IPsec, O-4 IPsec links | **fail (manual 2026-12-05)**, shared exec path | The host modules are loaded. IKEv2 and the ESP SAs come up between two frr-unified nodes, and BGP reaches Established over the tunnel, but **only after a workaround**: strongSwan's own route (table 220) sends tunnel traffic over the underlay in clear, so a ping answers with 0 SAs and 0 ESP bytes; and the API's link delete does not remove the tunnel from the nodes. F-1 to F-3 below |
+| O-3 IPsec, O-4 IPsec links | pass (manual 2026-12-05, after the fixes F-1 and F-2) | `tests/test_ipsec_manager.py` (unit). On the lab host: a link created through `/topologies/{t}/ipsec/links` and activated puts the ping in ESP (`ip -s xfrm state` counts it), BGP is Established over the VTI addresses, and deleting the link leaves nothing in the nodes; see "Fixes and the re-check" below. The first manual run had found the traffic going in clear (strongSwan's route in table 220), no SA within the 5 s `timeout`, and a delete that removed the row only |
 | O-5 external nodes and the Pi | n/a | the Pi path is physical and needs a wired NIC |
-| M-1 NetFlow export | pass (manual 2026-12-05) | Every frr/gobgp node runs `softflowd -i eth0 -n 192.168.70.20:2055 -v 5` from its entrypoint. 20 pings frr1 to frr2 appear in `GET :5002/netflow/flows` from both exporters (20 packets, 8560 bytes, protocol 1), and `GET /daemons/{d}/netflow` reports the exporter. `NETFLOW_COLLECTOR` is empty in the node environment; the collector address is discovered |
+| M-1 NetFlow export | pass (manual 2026-12-05) | Every frr/gobgp node runs `softflowd -i eth0 -n 192.168.70.20:2055 -v 5` from its entrypoint. 20 pings frr1 to frr2 appear in `GET :5002/netflow/flows` from both exporters (20 packets, 8560 bytes, protocol 1), and `GET /daemons/{d}/netflow` reports the exporter. `NETFLOW_COLLECTOR` is empty in the node environment; the collector address is discovered. Export is started by `reset_networking` when a node has none (activate, the reconcile's recovery) and ended flows reach the collector in about a minute, not five (F-8) |
 | M-2 taps | pass (manual 2026-12-05: flows seen) | `test_M2` (both backends), `test_P8` (a sidecar node follows its target and leaves it alone). By hand: `POST /taps/create` on frr1/transit2; 40 pings over transit2 reached the collector as one flow (10.78.1.11 to 10.78.1.12, protocol 1, 42 packets, 21288 bytes) after the probe's 300 s ICMP timeout. The exporter address is the target node's (the tap shares its namespace). The tap was removed by pause and re-created by activate and by the boot reconcile |
-| M-3 BMP | pass (manual 2026-12-05) | `POST /daemons/{d}/configure-bmp` on GoBGP and on FRR (auto-discovered address 192.168.70.20, and explicit): `GET :5002/bmp/peers` listed the three BGP peers and `/bmp/routes` the routes per peer, including GoBGP's advertised 198.51.100.0/24. The BMP session is not persisted: after pause/activate and after the reboot it has to be configured again (F-6) |
+| M-3 BMP | pass (manual 2026-12-05) | `POST /daemons/{d}/configure-bmp` on GoBGP and on FRR (auto-discovered address 192.168.70.20, and explicit): `GET :5002/bmp/peers` listed the three BGP peers and `/bmp/routes` the routes per peer, including GoBGP's advertised 198.51.100.0/24. The request is kept on the daemon row and applied again by `reset_networking`: after pause and activate `/bmp/peers` lists the peers with no manual call (F-6, fixed) |
 | M-4 reachability | pass | `test_N4_M3_M4`, `test_M4` |
 | M-5 names | pass | `test_N4_M3_M4` (the manager resolves a node's name) |
 | M-6 proxies | pass | `test_M6` (HTTP proxy); WebSocket relays not run |
@@ -85,11 +85,11 @@ API; the stack stayed running.
 
 | Check | Result |
 | --- | --- |
-| 1 IPsec | **fail** (F-1 to F-3). With the workaround, IKEv2 and ESP between frr1 and frr2 and BGP Established over the VTI addresses |
-| 2 NetFlow export | pass (M-1, M-2) |
-| 3 BMP | pass; not persisted (F-6) |
-| 4 Pause and activate | pass; activate reports `bgp_peer` errors (F-4) |
-| 5 Host reboot | partial: stack, nodes, links, addresses and the GoBGP session came back by themselves; the FRR to FRR session needed `reset-networking` (F-5) |
+| 1 IPsec | **fail** at the first run (F-1 to F-3); **pass** after the fixes: IKEv2 and ESP between frr1 and frr2, the ping counted in `ip -s xfrm state`, BGP Established over the VTI addresses, and a delete that leaves nothing |
+| 2 NetFlow export | pass (M-1, M-2); the TCP flow of a plain transfer needed five minutes (F-8, fixed) |
+| 3 BMP | pass; was not persisted (F-6, fixed) |
+| 4 Pause and activate | pass; activate reported `bgp_peer` errors (F-4, fixed: it returns none) |
+| 5 Host reboot | partial: stack, nodes, links, addresses and the GoBGP session came back by themselves; the FRR to FRR session needed `reset-networking` (F-5, fixed and checked by removing a node; a full reboot has not been repeated) |
 | 6 UI endpoints, API level | all but 13 of the 68 GETs probed answer 200 with sane JSON (2 FRR 501s are by design); the 404s and one 405 are in F-7 |
 
 **Reboot timings** (clock of the host; the command was issued at 17:09:23 UTC): kernel up 17:10:03 (+40 s); ssh answered
@@ -108,25 +108,47 @@ Established in 2 s. Nothing else needed a hand: containers, tap, data addresses 
   done in time (the 5 s `timeout`), so no SA existed until `ipsec up` by hand (20 s). Flushing table 220 made the VTI
   carry the traffic (`252 bytes_i (3 pkts)`) and BGP on 172.31.50.1 and .2 reached Established. Setting
   `charon { install_routes = no }` in `/etc/strongswan.conf` before the reload gives the same result without the flush
-  (tested by hand in the nodes). In `managers/ipsec_manager.py`, shared by both backends, so not changed here.
+  (tested by hand in the nodes). The code is `managers/ipsec_manager.py`, shared by both backends.
   `swanctl --list-sas` does not work in frr-unified (no vici socket); use `ipsec statusall` and `ip xfrm state`.
+  **Fixed** in a3e9cd5: `install_routes = no` is written to `/etc/strongswan.d/ntt-no-routes.conf` (charon is restarted
+  once for it), `ipsec up` waits up to 60 s for the SA in the kernel (the link's second end initiates, after the first
+  end's conn exists), creating a tunnel replaces its conn, secret and VTI instead of appending, and the VTI name
+  carries a hash (two tunnels on a node used to share `vti-ipsec-fr`).
 * **F-2 Deleting the link leaves the tunnel.** `DELETE /topologies/{t}/ipsec/links/{id}` deletes the database row only;
   the SA, VTI, routed policies and `ipsec.conf` entries stay in the nodes and `GET /containers/ipsec` still lists both
   tunnels. `DELETE /containers/{c}/ipsec/{tunnel}` removes the SA and the VTI but not the `conn` in `ipsec.conf`
   (`ROUTED` policies remain).
+  **Fixed** in a3e9cd5 and 5e2e858: deleting a tunnel or a link takes the SA, the routed policies (`ipsec unroute`), the
+  conn, the secret and the VTI out of the nodes, under every name older code gave the tunnel. The UI's route
+  (`/topologies/{t}/ipsec/links`) is the one that deleted the row only; `by-containers` was declared after `{link_id}`
+  and never matched.
 * **F-3 Deleting a BGP session leaves its peers.** `DELETE /topologies/{t}/bgp/sessions/{id}` leaves the peer rows and the
   daemons' neighbors (`172.31.50.2 ... "Restored from DB"` came back after the reboot).
+  **Fixed** in fa4a24f: deleting a session (by id or by IPs, which was also unreachable behind `{session_id}`) removes
+  both peer rows and the neighbors from the running daemons; the single-peer routes remove the neighbor too.
 * **F-4 Activate's BGP step fails.** `TopologyManager.configure_topology` step 6 posts `local_asn: peer["local_asn"]`, which
   is null for peers created by the sessions endpoint, so activate returns six `HTTP 422 ... local_asn` errors for a
   topology whose sessions then come up anyway (step 5.5 `reset_networking` does the work).
+  **Fixed** in 3bd32ca and 1571959. The cause: the daemons save a neighbor through `POST /bgp/peers` without
+  `local_asn` or the address they peer from. The route now completes the row from the daemon and its session; step 6
+  fills the same for existing rows and no longer posts peers a session owns (step 5.5 configures those). FRR also
+  answered HTTP 500 to a second `neighbor ... graceful-restart`, so repeating a neighbor's configuration failed; the line
+  is sent once.
 * **F-5 Boot reconcile does not restore FRR to FRR sessions.** `reconcile_active` re-creates the nodes and addresses but
   does not run `reset_networking`; the daemons restore their own peers from the database with `update-source` set to the
   router id (`neighbor 10.78.1.12 update-source 192.168.70.141`), which the other FRR rejects. `reset_networking` sets
   `update-source 10.78.1.11`. A recreated node is repaired the same way by the 30-second loop, so the design's "activate
   converges" holds but "reconcile converges BGP" does not for sessions over a data network between FRR nodes.
+  **Fixed** in fe55add: the daemons save a neighbor's ASN and address and restore with them (root cause, in
+  `api-routing`), and the reconcile names the nodes it re-created or re-linked so the manager runs `reset_networking`
+  for them (daemons and hosts) and re-applies the IPsec links that end on them. The daemons' images have to be rebuilt
+  for the first part (`make build-daemons`); the second works with the images of before.
 * **F-6 BMP is not persisted.** The BMP target is set at runtime through the daemon API; after pause/activate or a reboot
   `/bmp/peers` is empty until `configure-bmp` is called again. (`/bmp/flowspec` also reports
   `Cannot connect to host gobgp1:5000`: a hard-coded node name.)
+  **Fixed** in e039376: the request is kept on the daemon row (`bmp_address`, `bmp_port`; no address means discover
+  the monitoring service) and `reset_networking` configures it again. `/bmp/flowspec` takes `?daemon=` or asks every
+  running GoBGP daemon the manager lists.
 * **F-7 UI endpoints that do not answer 200** on the live lab: manager `GET /backends` (404; the UI's connection check
   calls it, and the daemons' own `:620x/backends` answers 200), `GET /topologies/{name}` (405), `GET /topologies/{name}/stats`,
   `GET /gre-tunnels`, `GET /topology-templates` (404); monitoring through `/proxy/monitoring`: `bmp/stats`,
@@ -137,8 +159,42 @@ Established in 2 s. Nothing else needed a hand: containers, tap, data addresses 
   `/daemons/{d}/netflow`, `/taps/list`, `/proxy/{daemon}/backends|status|neighbor|route|flowspec|policy|prefix_list`
   (FRR answers 501 for `route` and `flowspec`, as designed), the monitoring `bmp/peers|routes|flowspec|health`,
   `netflow/flows|stats|triggers|top-talkers|conversations|protocols`, and `:5002` directly. WebSocket relays were not tried.
+  **Fixed** in c12b4de for what the UI calls: `GET /backends` (the connection poller of every container manager) and
+  `GET /gre-tunnels` (the GRE tunnels page, as an array). The rest is dead UI code, no component calls it:
+  `topologyService.getTopology` (`GET /topologies/{name}`), `getTopologyStats`, `getTemplates`, `createTemplate`,
+  `applyTemplate` (`/topology-templates`), `getGreTunnels`, `deleteGreTunnel(id)` and `testGreTunnel(id)`
+  (`/gre-tunnels/{id}`). The monitoring proxy 404s stay absent (T-9).
 * **F-8** the TCP flow from a plain HTTP transfer between two nodes was not seen in the collector (ICMP and the manager's
   port 5000 polling were); not investigated.
+  **Cause and fix** (bc27199, b143c43, e45f7e9, 741f14b): the flow did reach the collector, five minutes after the
+  transfer ended. softflowd exports a flow when it expires; the instances the manager starts by exec ran without
+  timeouts (a FIN-closed TCP flow waits 300 s), and since the image entrypoint is not what starts them in these nodes
+  (`NETFLOW_COLLECTOR` is empty) nothing set any. They now run with `maxlife=60 expint=10 tcp.fin=10 tcp.rst=10
+  icmp=30 udp=30 general=30`. softflowd 1.1.0 scans for expired flows only when a packet arrives on the interface,
+  so a quiet data link (BGP keepalives every 60 s) still shows a finished flow after about a minute. Two defects found on
+  the way: nodes re-created by activate or the reconcile had no export at all (`reset_networking` starts it unless it
+  runs), and the restart used `killall`, which the GoBGP image lacks, so it left a second exporter per interface.
+
+## Fixes and the re-check on the lab host (2026-12-05)
+
+Each finding was fixed at its cause with unit tests, landed on main, and checked on mini-pc after
+`git pull` and a restart of the manager (`docker restart container-manager`; the manager's code is a volume, so `make up`
+alone does not restart it) on topology `labfix` (frr1, frr2, gobgp1 on `transit2`). The daemons' images were rebuilt
+with `docker compose build _frr-unified _gobgp-unified` for the `api-routing` change.
+
+| Finding | Check on the lab host | Result |
+| --- | --- | --- |
+| F-1, F-2 | `POST /topologies/labfix/ipsec/links`, activate (`errors: []`), ping 172.31.50.2 from frr1, BGP session over 172.31.50.1/.2, then delete session and link | `ip route show table 220`: "FIB table does not exist". `ip -s xfrm state`: 1272 bytes / 16 packets before 5 pings, 1692 bytes / 21 packets after. `bgpState Established, update-source 172.31.50.1`. After the deletes both nodes: `xfrm=0 policies=0 vti=0 conns=0 secrets=0 ipsec-status=0 neighbors=0`, and `GET /containers/ipsec` is `[]` |
+| F-4 | activate on the running lab with sessions and legacy peers | `"errors": []` |
+| F-3 | `DELETE .../bgp/sessions/14` | `"peers":[{"daemon":"frr1",...,"neighbor_removed":true},{"daemon":"frr2",...,"neighbor_removed":true}]`; `GET /bgp/peers/frr1` no longer lists it and `show bgp summary` has no neighbor |
+| F-6 | `configure-bmp` on frr1 and gobgp1, sessions up, then `POST .../stop`, `docker restart netstream-monitoring` (empty `/bmp/peers`), `POST .../activate` | `/bmp/peers` lists 10.78.1.11, .12 and .13 again with no manual call; `/bmp/flowspec` returns `"daemons":["gobgp1"]` |
+| F-5 | `docker rm -f frr2` | reconcile at 17:56:35 ("drift: ['frr2: no container']"); frr1 to frr2 Active at 17:56:47, Established at 17:56:51 with `neighbor 10.78.1.11 update-source 10.78.1.12` and no manual reset; 17:56:57 "Restored the configuration of re-created node 'frr2'" and the IPsec link applied again (frr2 `INSTALLED`) |
+| F-7 | `GET /backends`, `GET /gre-tunnels` | 200 `{"default_backend":"containerlab",...}` and 200 `[]` |
+| F-8 | 2 MB HTTP transfer frr1 to frr2 over `transit2` | 4 TCP/8088 flows (protocol 6, 549 packets, 28642 bytes) in `/netflow/flows` about 65 s after, not 350 s |
+
+A full host reboot was not repeated here (it needs sudo). What a reboot adds to `docker rm -f` of a node is the manager
+starting after the nodes are gone, which the boot reconcile already handled on the first run; the daemons also restart
+their own restore. See the report for whether a second reboot is worth running.
 
 ## Not checked by hand
 
