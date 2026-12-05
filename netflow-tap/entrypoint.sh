@@ -35,21 +35,7 @@ ip link set "${TAP_INTERFACE}" promisc on
 echo "[NetFlow Tap] Starting pmacctd..."
 echo "[NetFlow Tap] Exporting to ${COLLECTOR_IP}:${COLLECTOR_PORT}"
 
-# Create pmacctd configuration
-# Note: pcap_ifindex is the correct config key for interface, but we use -i flag for clarity
-cat > /tmp/pmacctd.conf <<EOF
-!
-! pmacctd configuration for NetFlow export
-!
-daemonize: false
-promisc: true
-pcap_filter: ip
-aggregate: src_host, dst_host, src_port, dst_port, proto, tos
-plugins: nfprobe
-nfprobe_receiver: ${COLLECTOR_IP}:${COLLECTOR_PORT}
-nfprobe_version: ${NETFLOW_VERSION}
-nfprobe_engine: 0:0
-EOF
+/pmacctd-conf.sh > /tmp/pmacctd.conf
 
 # Start pmacctd with explicit interface flag
 exec pmacctd -i "${TAP_INTERFACE}" -f /tmp/pmacctd.conf

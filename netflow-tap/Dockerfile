@@ -11,7 +11,7 @@ RUN apk add --no-cache \
     bash
 
 # Create startup script
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY entrypoint.sh pmacctd-conf.sh /
+RUN chmod +x /entrypoint.sh /pmacctd-conf.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
