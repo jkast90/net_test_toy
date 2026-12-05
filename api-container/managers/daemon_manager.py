@@ -703,6 +703,15 @@ class DaemonManager(BaseManager):
                 logger.error(f"[DaemonManager] Failed to restore routes for '{name}': {e}")
                 results["errors"].append({"type": "route_advertisements", "error": str(e)})
 
+            # Restore the BMP session (the daemon forgets it when its node is recreated)
+            try:
+                bmp = self.restore_bmp(name)
+                if bmp:
+                    results["bmp_restored"] = bmp
+            except Exception as e:
+                logger.error(f"[DaemonManager] Failed to restore BMP for '{name}': {e}")
+                results["errors"].append({"type": "bmp", "error": str(getattr(e, "detail", e))})
+
             logger.info(f"[DaemonManager] Reset networking for daemon '{name}'")
 
             return {"message": f"Daemon '{name}' networking reset from database", "results": results}
@@ -742,6 +751,14 @@ class DaemonManager(BaseManager):
             self.remove_bgp_peer(session["daemon2"], session["daemon1_ip"]),
         ]
 
+    def restore_bmp(self, daemon_name: str) -> dict[str, Any] | None:
+        """Configure the BMP session the database remembers for a daemon again. None when none was configured."""
+        row = self.db.get_daemon(daemon_name)
+        if not row or not row.get("bmp_port"):
+            return None
+        self.configure_bmp(daemon_name, row.get("bmp_address"), row["bmp_port"])
+        return {"address": row.get("bmp_address"), "port": row["bmp_port"]}
+
     def configure_bmp(self, daemon_name: str, bmp_address: str | None = None, bmp_port: int = 11019) -> dict[str, Any]:
         """
         Configure BMP (BGP Monitoring Protocol) on a daemon.
@@ -753,6 +770,8 @@ class DaemonManager(BaseManager):
 
             if not daemon_info:
                 raise HTTPException(status_code=404, detail=f"Daemon '{daemon_name}' not found in database")
+
+            requested_address = bmp_address
 
             # Auto-discover BMP address if not provided
             if not bmp_address:
@@ -785,6 +804,8 @@ class DaemonManager(BaseManager):
             if not api_result["success"]:
                 raise HTTPException(status_code=500, detail=f"Failed to configure BMP: {api_result['error']}")
 
+            # Remember the request (an auto-discovered address stays "discover"), so a recreated node gets it again
+            self.db.set_daemon_bmp(daemon_name, requested_address, bmp_port)
             logger.info(f"[DaemonManager] Configured BMP on {daemon_name} to {bmp_address}:{bmp_port}")
             return {
                 "success": True,

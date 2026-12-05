@@ -107,6 +107,15 @@ class DaemonRepository:
         )
         self.conn.commit()
 
+    def set_bmp(self, name: str, address: str | None, port: int | None) -> None:
+        """Remember where the daemon's BMP session points (port None forgets it; address None = discover it)."""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "UPDATE daemons SET bmp_address = ?, bmp_port = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?",
+            (address, port, name),
+        )
+        self.conn.commit()
+
     def update_position(self, name: str, x: float, y: float) -> None:
         cursor = self.conn.cursor()
         cursor.execute(

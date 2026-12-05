@@ -250,6 +250,10 @@ class SchemaManager:
             for table, column, ddl in (
                 ("networks", "bridge_name", "TEXT"),
                 ("hosts", "api_port", "INTEGER"),
+                # Migration 23: where the daemon's BMP session points (bmp_port NULL = none configured; bmp_address
+                # NULL = discover the monitoring service), so pause/activate and a reboot can configure it again.
+                ("daemons", "bmp_address", "TEXT"),
+                ("daemons", "bmp_port", "INTEGER"),
             ):
                 cursor.execute(f"PRAGMA table_info({table})")
                 columns = [col[1] for col in cursor.fetchall()]
@@ -369,6 +373,8 @@ class SchemaManager:
                 map_x REAL,
                 map_y REAL,
                 color TEXT,
+                bmp_address TEXT,
+                bmp_port INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (topology_name) REFERENCES topologies(name) ON DELETE CASCADE
