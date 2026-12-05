@@ -133,4 +133,9 @@ def setup_tunnel_routes(app: FastAPI, container_manager: "ContainerManager") -> 
         """
         return container_manager.fix_tunnel(container_name, tunnel_name, auto_fix)
 
+    @app.get("/gre-tunnels", tags=["tunnels"])
+    def list_gre_tunnels() -> list[dict[str, Any]]:
+        """Every GRE tunnel across all containers, as a list (the UI's GRE tunnels page reads this)"""
+        return container_manager.list_gre_tunnels()
+
     return router

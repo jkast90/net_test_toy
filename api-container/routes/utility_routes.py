@@ -113,6 +113,14 @@ def setup_utility_routes(
             **container_manager.backend.info(),
         }
 
+    @router.get("/backends")
+    def get_backends() -> dict[str, Any]:
+        """The topology backend this manager runs, in the shape of a daemon's /backends. The UI checks that a
+        container manager is reachable by calling it."""
+        info = container_manager.backend.info()
+        name = str(info["backend"])
+        return {"default_backend": name, "backends": {name: {"available": True, "name": name, **info}}}
+
     @router.get("/config")
     def get_config(request: Request) -> dict[str, Any]:
         """
