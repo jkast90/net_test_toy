@@ -11,7 +11,8 @@ yarn e2e           # starts `yarn dev` on port 3100 and runs the specs in Chromi
 - **live-lab.spec.ts** drives the real UI against the running lab and is **skipped** unless `LIVE_LAB=1`. It creates
   topology `uitest`, deploys it, adds two FRR daemons, a GoBGP daemon and two hosts, a network, links and BGP sessions,
   waits for the sessions to show Established on the dashboard, looks at the BMP and NetFlow monitors, pings between
-  the hosts on the network-testing page and deletes the topology through the UI, with a screenshot of each page
+  the hosts on the network-testing page, stops the topology and brings it back, and deletes the running topology
+  through the UI (eight steps), with a screenshot of each page
   attached to the test output (`test-results/`). Any console error, page error, failed request or HTTP error fails it,
   except the 502s the manager answers for a node whose daemon is still starting. It needs the container manager on
   `localhost:5010` and the monitoring API on `localhost:5002` (tunnel them from the lab host:
