@@ -12,13 +12,14 @@ requires-python = ">=3.11"
 
 # Runtime deps
 dependencies = [
-  "fastapi>=0.112",
-  "uvicorn[standard]>=0.34",
-  "pydantic>=2.7",
-  "iperf3",
-  "rich",
-  "websocket-client",
-  "websocket-server",
+  "fastapi==0.165.1",
+  "uvicorn[standard]==0.55.0",
+  "pydantic==2.14.4",
+  "opentelemetry-api==1.45.3",  # fastapi dependency; 1.46 warns (DeprecationWarning) on import
+  "iperf3==0.1.11",
+  "rich==15.0.0",
+  "websocket-client==1.9.2",
+  "websocket-server==0.6.4",
 ]
 
 [project.urls]
@@ -29,10 +30,9 @@ Issues        = "https://github.com/your-org/netknight/issues"
 # Optional dev / test extras (install with:  `pip install -e .[dev]`)
 [project.optional-dependencies]
 dev = [
-  "pytest>=8.2",
-  "pytest-asyncio",
-  "black",
-  "ruff"
+  "pytest==9.2.0",
+  "pytest-asyncio==1.5.0",
+  "ruff==0.17.6"
 ]
 
 # ───────────────────────────────────────────────────────────────

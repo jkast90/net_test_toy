@@ -1,0 +1,12 @@
+# Python tooling shared by every service's venv (./check.sh creates them).
+# A service's own runtime pins live in its requirements.txt or pyproject.
+mypy==2.4.1
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.6
+types-docker==7.2.0.20261204
+types-requests==2.33.0.20261030
+httpx2==2.18.0
+types-grpcio==1.85.0.20261122
+# fastapi imports opentelemetry._logs, which warns from 1.46 on; the test runs treat warnings as errors.
+opentelemetry-api==1.45.3

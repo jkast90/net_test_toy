@@ -4,29 +4,26 @@ GoBGP Route Installer
 Monitors GoBGP RIB and automatically installs routes into the Linux kernel routing table.
 """
 
-import time
 import logging
 import subprocess
-from typing import Set, Dict
+import time
+from typing import Any
 
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
 
 class RouteInstaller:
     """Watches GoBGP RIB and installs routes into kernel"""
 
-    def __init__(self, gobgp_host: str = 'localhost', gobgp_port: int = 50051, poll_interval: int = 5):
+    def __init__(self, gobgp_host: str = "localhost", gobgp_port: int = 50051, poll_interval: int = 5):
         self.gobgp_host = gobgp_host
         self.gobgp_port = gobgp_port
         self.poll_interval = poll_interval
-        self.installed_routes: Set[str] = set()  # Track what we've installed
-        self.gobgp = None
+        self.installed_routes: set[str] = set()  # Track what we've installed
+        self.gobgp: Any = None
 
-    def connect(self):
+    def connect(self) -> None:
         """Connect to GoBGP via gRPC"""
         from pygobgp import PyGoBGP
 
@@ -41,7 +38,7 @@ class RouteInstaller:
             logger.error(f"Failed to connect to GoBGP: {e}")
             raise
 
-    def _get_local_ips(self) -> Set[str]:
+    def _get_local_ips(self) -> set[str]:
         """Get all local IP addresses on this host
 
         Returns:
@@ -49,22 +46,17 @@ class RouteInstaller:
         """
         local_ips = set()
         try:
-            result = subprocess.run(
-                ['ip', '-o', 'addr', 'show'],
-                capture_output=True,
-                text=True,
-                timeout=5
-            )
+            result = subprocess.run(["ip", "-o", "addr", "show"], capture_output=True, text=True, timeout=5)
 
             if result.returncode == 0:
-                for line in result.stdout.split('\n'):
-                    if 'inet ' in line:
+                for line in result.stdout.split("\n"):
+                    if "inet " in line:
                         # Parse lines like: "2: eth0    inet 10.1.0.2/24 brd ..."
                         parts = line.split()
                         for i, part in enumerate(parts):
-                            if part == 'inet' and i + 1 < len(parts):
+                            if part == "inet" and i + 1 < len(parts):
                                 ip_with_mask = parts[i + 1]
-                                ip_addr = ip_with_mask.split('/')[0]
+                                ip_addr = ip_with_mask.split("/")[0]
                                 local_ips.add(ip_addr)
                                 break
         except Exception as e:
@@ -73,13 +65,13 @@ class RouteInstaller:
         logger.debug(f"Local IPs: {local_ips}")
         return local_ips
 
-    def get_bgp_routes(self) -> Dict[str, str]:
+    def get_bgp_routes(self) -> dict[str, str]:
         """Get all BGP routes from GoBGP RIB using gRPC
 
         Returns:
             Dict mapping prefix -> next_hop
         """
-        routes = {}
+        routes: dict[str, str] = {}
 
         if not self.gobgp:
             logger.error("Not connected to GoBGP")
@@ -91,10 +83,10 @@ class RouteInstaller:
 
             # Parse routes - only use best paths
             for route in rib_routes:
-                prefix = route.get('prefix')
-                attrs = route.get('attributes', {})
-                next_hop = attrs.get('next_hop')
-                is_best = attrs.get('best', False)
+                prefix = route.get("prefix")
+                attrs = route.get("attributes", {})
+                next_hop = attrs.get("next_hop")
+                is_best = attrs.get("best", False)
 
                 # Only process best paths
                 if prefix and next_hop and is_best:
@@ -162,7 +154,7 @@ class RouteInstaller:
             logger.error(f"Error removing route {prefix}: {e}")
             return False
 
-    def sync_routes(self):
+    def sync_routes(self) -> None:
         """Synchronize kernel routes with BGP RIB"""
         try:
             logger.info("Starting route sync...")
@@ -192,7 +184,7 @@ class RouteInstaller:
         except Exception as e:
             logger.error(f"Error during route sync: {e}", exc_info=True)
 
-    def run(self):
+    def run(self) -> None:
         """Main loop: continuously sync routes"""
         logger.info(f"Starting route installer (poll interval: {self.poll_interval}s)")
 
@@ -208,12 +200,12 @@ class RouteInstaller:
                 time.sleep(self.poll_interval)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     import os
 
-    host = os.getenv('GOBGP_HOST', 'localhost')
-    port = int(os.getenv('GOBGP_PORT', '50051'))
-    interval = int(os.getenv('ROUTE_SYNC_INTERVAL', '5'))
+    host = os.getenv("GOBGP_HOST", "localhost")
+    port = int(os.getenv("GOBGP_PORT", "50051"))
+    interval = int(os.getenv("ROUTE_SYNC_INTERVAL", "5"))
 
     installer = RouteInstaller(gobgp_host=host, gobgp_port=port, poll_interval=interval)
     installer.connect()

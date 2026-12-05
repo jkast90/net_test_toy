@@ -1,10 +1,13 @@
 """
 Sync Manager - Syncs Docker container state to Database
 """
-from fastapi import HTTPException
-from typing import Dict
-import docker
+
 import logging
+from typing import Any
+
+import docker
+from fastapi import HTTPException
+
 from .base import BaseManager
 
 logger = logging.getLogger("container-manager")
@@ -17,7 +20,7 @@ class SyncManager(BaseManager):
     # Sync Methods - Read from Docker and Write to Database
     # ============================================================================
 
-    def sync_daemon_to_db(self, daemon_name: str, topology_name: str = "default") -> Dict:
+    def sync_daemon_to_db(self, daemon_name: str, topology_name: str = "default") -> dict[str, Any]:
         """
         Read a daemon's configuration from Docker and save/update it in the database.
         Also syncs its network associations.
@@ -29,7 +32,7 @@ class SyncManager(BaseManager):
             try:
                 container = self.client.containers.get(daemon_name)
             except docker.errors.NotFound:
-                raise HTTPException(status_code=404, detail=f"Daemon container '{daemon_name}' not found")
+                raise HTTPException(status_code=404, detail=f"Daemon container '{daemon_name}' not found") from None
 
             # Check if it's a daemon container
             labels = container.labels
@@ -46,16 +49,17 @@ class SyncManager(BaseManager):
 
             # Get management IP (from netstream_lab_builder_network)
             ip_address = self.get_public_host()  # Dynamic host for browser access
-            networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
-            if 'netstream_lab_builder_network' in networks:
+            networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
+            if "netstream_lab_builder_network" in networks:
                 # For internal Docker network, use the actual container IP
-                internal_ip = networks['netstream_lab_builder_network'].get('IPAddress')
+                internal_ip = networks["netstream_lab_builder_network"].get("IPAddress")
                 if internal_ip:
                     ip_address = internal_ip
 
             # Get Docker ID and image
-            docker_id = container.id[:12]
-            docker_image = container.image.tags[0] if container.image.tags else "unknown"
+            docker_id = container.short_id
+            image = container.image
+            docker_image = image.tags[0] if image is not None and image.tags else "unknown"
 
             # Save daemon to database
             self.db.create_daemon(
@@ -68,7 +72,7 @@ class SyncManager(BaseManager):
                 location="Local",
                 docker_id=docker_id,
                 docker_image=docker_image,
-                topology_name=topology_name
+                topology_name=topology_name,
             )
 
             # Update status
@@ -82,15 +86,13 @@ class SyncManager(BaseManager):
                     continue
 
                 # Get primary IP
-                ipv4_address = network_info.get('IPAddress', '')
+                ipv4_address = network_info.get("IPAddress", "")
                 if not ipv4_address:
                     continue
 
                 # Save network-daemon association
                 self.db.add_daemon_network(
-                    daemon_name=daemon_name,
-                    network_name=network_name,
-                    ipv4_address=ipv4_address
+                    daemon_name=daemon_name, network_name=network_name, ipv4_address=ipv4_address
                 )
                 network_count += 1
 
@@ -106,17 +108,17 @@ class SyncManager(BaseManager):
                     "asn": asn,
                     "router_id": router_id,
                     "ip_address": ip_address,
-                    "api_port": api_port
-                }
+                    "api_port": api_port,
+                },
             }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[SyncManager] Failed to sync daemon '{daemon_name}': {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to sync daemon: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to sync daemon: {str(e)}") from e
 
-    def sync_host_to_db(self, host_name: str, topology_name: str = "default") -> Dict:
+    def sync_host_to_db(self, host_name: str, topology_name: str = "default") -> dict[str, Any]:
         """
         Read a host's configuration from Docker and save/update it in the database.
         """
@@ -127,7 +129,7 @@ class SyncManager(BaseManager):
             try:
                 container = self.client.containers.get(host_name)
             except docker.errors.NotFound:
-                raise HTTPException(status_code=404, detail=f"Host container '{host_name}' not found")
+                raise HTTPException(status_code=404, detail=f"Host container '{host_name}' not found") from None
 
             # Check if it's a host container
             labels = container.labels
@@ -140,12 +142,12 @@ class SyncManager(BaseManager):
             loopback_network = labels.get("netstream.loopback_network", "24")
 
             # Get container IP and gateway IP from networks
-            networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+            networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
             # Get management IP
             container_ip = ""
-            if 'netstream_lab_builder_network' in networks:
-                container_ip = networks['netstream_lab_builder_network'].get('IPAddress', '')
+            if "netstream_lab_builder_network" in networks:
+                container_ip = networks["netstream_lab_builder_network"].get("IPAddress", "")
 
             # Determine gateway IP by finding the host's data network
             # The gateway IP is the daemon's IP on the same network as the host
@@ -157,24 +159,24 @@ class SyncManager(BaseManager):
                     continue
 
                 # This is a data network - get the gateway from it
-                host_ip = network_info.get('IPAddress', '')
+                host_ip = network_info.get("IPAddress", "")
                 if host_ip:
                     # Extract network portion (e.g., "10.0.1.2" -> "10.0.1")
-                    ip_parts = host_ip.split('.')
+                    ip_parts = host_ip.split(".")
                     if len(ip_parts) == 4:
                         # Common gateway patterns: .1 for network gateway, .3 for daemon
                         # We'll query the daemon to find its IP on this network
                         try:
                             daemon_container = self.client.containers.get(gateway_daemon)
-                            daemon_networks = daemon_container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                            daemon_networks = daemon_container.attrs.get("NetworkSettings", {}).get("Networks", {})
                             if network_name in daemon_networks:
-                                gateway_ip = daemon_networks[network_name].get('IPAddress', gateway_ip)
+                                gateway_ip = daemon_networks[network_name].get("IPAddress", gateway_ip)
                                 break
-                        except:
+                        except Exception:
                             pass
 
             # Get Docker ID
-            docker_id = container.id[:12]
+            docker_id = container.short_id
 
             # Save host to database
             self.db.create_host(
@@ -185,7 +187,7 @@ class SyncManager(BaseManager):
                 loopback_ip=loopback_ip,
                 loopback_network=loopback_network,
                 docker_id=docker_id,
-                topology_name=topology_name
+                topology_name=topology_name,
             )
 
             # Update status
@@ -195,16 +197,12 @@ class SyncManager(BaseManager):
             network_count = 0
             for network_name, network_info in networks.items():
                 # Get primary IP
-                ipv4_address = network_info.get('IPAddress', '')
+                ipv4_address = network_info.get("IPAddress", "")
                 if not ipv4_address:
                     continue
 
                 # Save network-host association
-                self.db.add_host_network(
-                    host_name=host_name,
-                    network_name=network_name,
-                    ipv4_address=ipv4_address
-                )
+                self.db.add_host_network(host_name=host_name, network_name=network_name, ipv4_address=ipv4_address)
                 network_count += 1
 
             logger.info(f"[SyncManager] Synced host '{host_name}' to database with {network_count} networks")
@@ -218,17 +216,17 @@ class SyncManager(BaseManager):
                     "gateway_daemon": gateway_daemon,
                     "gateway_ip": gateway_ip,
                     "container_ip": container_ip,
-                    "loopback_ip": loopback_ip
-                }
+                    "loopback_ip": loopback_ip,
+                },
             }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[SyncManager] Failed to sync host '{host_name}': {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to sync host: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to sync host: {str(e)}") from e
 
-    def sync_all_daemons(self, topology_name: str = "default") -> Dict:
+    def sync_all_daemons(self, topology_name: str = "default") -> dict[str, Any]:
         """
         Sync all running daemon containers to the database.
         """
@@ -236,17 +234,14 @@ class SyncManager(BaseManager):
             logger.info(f"[SyncManager] Syncing all daemons to database (topology: {topology_name})...")
 
             # Get all daemon containers
-            containers = self.client.containers.list(
-                all=True,
-                filters={"label": "netstream.type=daemon"}
-            )
+            containers = self.client.containers.list(all=True, filters={"label": "netstream.type=daemon"})
 
             synced = []
             errors = []
 
             for container in containers:
                 try:
-                    result = self.sync_daemon_to_db(container.name, topology_name)
+                    result = self.sync_daemon_to_db(container.name or "", topology_name)
                     synced.append(result)
                 except Exception as e:
                     error_msg = f"Failed to sync daemon '{container.name}': {str(e)}"
@@ -260,14 +255,14 @@ class SyncManager(BaseManager):
                 "topology": topology_name,
                 "daemons_synced": len(synced),
                 "daemons": synced,
-                "errors": errors
+                "errors": errors,
             }
 
         except Exception as e:
             logger.error(f"[SyncManager] Failed to sync all daemons: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to sync daemons: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to sync daemons: {str(e)}") from e
 
-    def sync_all_hosts(self, topology_name: str = "default") -> Dict:
+    def sync_all_hosts(self, topology_name: str = "default") -> dict[str, Any]:
         """
         Sync all running host containers to the database.
         """
@@ -275,17 +270,14 @@ class SyncManager(BaseManager):
             logger.info(f"[SyncManager] Syncing all hosts to database (topology: {topology_name})...")
 
             # Get all host containers
-            containers = self.client.containers.list(
-                all=True,
-                filters={"label": "netstream.type=host"}
-            )
+            containers = self.client.containers.list(all=True, filters={"label": "netstream.type=host"})
 
             synced = []
             errors = []
 
             for container in containers:
                 try:
-                    result = self.sync_host_to_db(container.name, topology_name)
+                    result = self.sync_host_to_db(container.name or "", topology_name)
                     synced.append(result)
                 except Exception as e:
                     error_msg = f"Failed to sync host '{container.name}': {str(e)}"
@@ -299,9 +291,9 @@ class SyncManager(BaseManager):
                 "topology": topology_name,
                 "hosts_synced": len(synced),
                 "hosts": synced,
-                "errors": errors
+                "errors": errors,
             }
 
         except Exception as e:
             logger.error(f"[SyncManager] Failed to sync all hosts: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to sync hosts: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to sync hosts: {str(e)}") from e

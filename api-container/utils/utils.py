@@ -1,13 +1,16 @@
 """
 Utility Functions for Container Management API
 """
-import logging
 
+import logging
+from typing import Any
+
+from docker import DockerClient
 
 logger = logging.getLogger("container-api")
 
 
-def discover_monitoring_services(client, base_host: str):
+def discover_monitoring_services(client: DockerClient, base_host: str) -> dict[str, Any] | None:
     """
     Discover BMP and NetFlow monitoring services using Docker API
     Returns discovered service URL and ports (UI uses proxy routes, not direct endpoints)
@@ -21,17 +24,13 @@ def discover_monitoring_services(client, base_host: str):
     """
     try:
         # Find monitoring containers
-        monitoring_info = {
-            "url": None,
-            "bmp_tcp_port": None,
-            "netflow_udp_port": None
-        }
+        monitoring_info: dict[str, Any] = {"url": None, "bmp_tcp_port": None, "netflow_udp_port": None}
 
         # Look for containers with "monitoring" in their name
         containers = client.containers.list()
 
         for container in containers:
-            container_name = container.name.lower()
+            container_name = (container.name or "").lower()
 
             # Check if this is a monitoring container
             if "monitoring" in container_name:

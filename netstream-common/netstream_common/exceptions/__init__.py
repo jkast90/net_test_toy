@@ -2,7 +2,7 @@
 Custom exceptions for NetStream services
 """
 
-from .bgp import BGPError, RouteError, NeighborError, PolicyError
+from .bgp import BGPError, NeighborError, PolicyError, RouteError
 from .container import ContainerError, NetworkError, TunnelError
 
 __all__ = [

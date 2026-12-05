@@ -6,9 +6,9 @@ injection is impossible (no `shell=True`).
 """
 
 from __future__ import annotations
-from typing import Dict, List
 
 import logging
+from typing import Any
 
 logger = logging.getLogger()
 
@@ -38,24 +38,24 @@ SUPPORTED_TOOLS = {
         "description": "HTTP traffic generator",
         "params": {
             "host": "str",
-            "path": "str",          # e.g., /index.html or /core
-            "interface": "str",     # which interface to bind curl to
-            "count": "int",         # number of times to send curl
-            "sleep": "float",       # delay between curls (in seconds)
+            "path": "str",  # e.g., /index.html or /core
+            "interface": "str",  # which interface to bind curl to
+            "count": "int",  # number of times to send curl
+            "sleep": "float",  # delay between curls (in seconds)
         },
     },
     "http_server": {
         "description": "Python HTTP server for curl/hping targets",
         "params": {
-            "port": "int",          # port to listen on (default 8080)
-            "bind": "str",          # address to bind to (optional)
-            "directory": "str",     # directory to serve files from
+            "port": "int",  # port to listen on (default 8080)
+            "bind": "str",  # address to bind to (optional)
+            "directory": "str",  # directory to serve files from
         },
     },
 }
 
 
-def build_command(tool: str, params: Dict) -> List[str]:
+def build_command(tool: str, params: dict[str, Any]) -> list[str]:
     if tool == "ping":
         cmd = ["ping"]
         # Add source IP binding if specified
@@ -138,7 +138,8 @@ def build_command(tool: str, params: Dict) -> List[str]:
             cmd.append("--one-off")
         else:
             # Client mode
-            cmd = ["iperf3", "-c", params.get("server", params.get("host"))]
+            target: Any = params.get("server", params.get("host"))
+            cmd = ["iperf3", "-c", target]
             # Add source IP binding if specified
             if params.get("source_ip"):
                 cmd += ["-B", params["source_ip"]]
@@ -152,10 +153,10 @@ def build_command(tool: str, params: Dict) -> List[str]:
                 cmd.append("--udp")
     elif tool == "curl":
         # Build base curl command string
-        curl_parts = [f"curl"]
+        curl_parts = ["curl"]
 
         # Target URL
-        target_url = f'{params["host"]}{params.get("path", "")}'
+        target_url = f"{params['host']}{params.get('path', '')}"
         curl_parts.append(target_url)
         logger.warning(params)
         logger.warning(params.get("header"))
@@ -189,7 +190,7 @@ def build_command(tool: str, params: Dict) -> List[str]:
         sleep_interval = params.get("sleep", 0.1)
 
         # Final bash -c command string
-        bash_cmd = f'for ((i=1;i<={count};i++)); do {curl_str}; sleep {sleep_interval}; done'
+        bash_cmd = f"for ((i=1;i<={count};i++)); do {curl_str}; sleep {sleep_interval}; done"
 
         # Assemble final command
         cmd = ["bash", "-c", bash_cmd]

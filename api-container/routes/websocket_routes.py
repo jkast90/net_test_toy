@@ -2,21 +2,38 @@
 WebSocket Routes
 Handles WebSocket connections for BMP, NetFlow, and Network Testing Tools
 """
-from fastapi import WebSocket, WebSocketDisconnect
-import logging
-import asyncio
-import os
-import websockets
 
+import asyncio
+import logging
+import os
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, cast
+
+import websockets
+from docker import DockerClient
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+
+from ..core.websocket_manager import ConnectionManager
+
+if TYPE_CHECKING:
+    from ..core.container_manager import ContainerManager
 
 logger = logging.getLogger("container-api")
 
 
-def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_manager, discover_monitoring_services_func, client, container_manager):
+def setup_websocket_routes(
+    app: FastAPI,
+    bmp_manager: ConnectionManager,
+    netflow_manager: ConnectionManager,
+    netflow_flows_manager: ConnectionManager,
+    discover_monitoring_services_func: Callable[[DockerClient, str], dict[str, Any] | None],
+    client: DockerClient,
+    container_manager: "ContainerManager",
+) -> None:
     """Setup WebSocket routes with managers and dependencies"""
 
     @app.websocket("/ws/bmp")
-    async def websocket_bmp(websocket: WebSocket):
+    async def websocket_bmp(websocket: WebSocket) -> None:
         """
         WebSocket endpoint that proxies BMP data from the monitoring service.
         Clients connect here instead of directly to the BMP service.
@@ -46,7 +63,7 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
             logger.info("BMP WebSocket client disconnected")
 
     @app.websocket("/ws/netflow")
-    async def websocket_netflow(websocket: WebSocket):
+    async def websocket_netflow(websocket: WebSocket) -> None:
         """
         WebSocket endpoint that proxies NetFlow NOTIFICATIONS from the monitoring service.
         Clients connect here to receive trigger_event notifications for the toast UI.
@@ -77,7 +94,7 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
             logger.info("NetFlow WebSocket client disconnected")
 
     @app.websocket("/ws/netflow/flows")
-    async def websocket_netflow_flows(websocket: WebSocket):
+    async def websocket_netflow_flows(websocket: WebSocket) -> None:
         """
         WebSocket endpoint that proxies raw NetFlow data from the monitoring service.
         Clients connect here to receive real-time flow data for Top Talkers, etc.
@@ -95,7 +112,9 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
                 # Connect to /netflow/ws/flows for raw flow data
                 netflow_flows_ws_url = "ws://netstream-monitoring:5002/netflow/ws/flows"
                 logger.info(f"Starting NetFlow flows relay from {netflow_flows_ws_url}")
-                netflow_flows_manager.relay_task = asyncio.create_task(netflow_flows_manager.relay_from_source(netflow_flows_ws_url))
+                netflow_flows_manager.relay_task = asyncio.create_task(
+                    netflow_flows_manager.relay_from_source(netflow_flows_ws_url)
+                )
             else:
                 logger.error("Could not discover NetFlow monitoring service for flows")
 
@@ -108,7 +127,7 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
             logger.info("NetFlow flows WebSocket client disconnected")
 
     @app.websocket("/tools/ws/start")
-    async def proxy_tools_start(websocket: WebSocket, host_name: str):
+    async def proxy_tools_start(websocket: WebSocket, host_name: str) -> None:
         """
         Proxy WebSocket endpoint for starting network tests on a specific host.
         Client connects here with host_name query param, and we proxy to that host's /tools/ws/start
@@ -118,9 +137,9 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
         try:
             # Get host information
             hosts = container_manager.list_hosts()
-            target_host = next((h for h in hosts if h['name'] == host_name), None)
+            target_host = next((h for h in hosts if h["name"] == host_name), None)
 
-            if not target_host or target_host['status'] != 'running':
+            if not target_host or target_host["status"] != "running":
                 await websocket.send_json({"error": f"Host '{host_name}' not found or not running"})
                 await websocket.close()
                 return
@@ -132,7 +151,7 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
 
             async with websockets.connect(target_url) as target_ws:
                 # Bidirectional proxy
-                async def forward_to_target():
+                async def forward_to_target() -> None:
                     try:
                         while True:
                             data = await websocket.receive_text()
@@ -140,34 +159,30 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
                     except Exception as e:
                         logger.debug(f"Forward to target ended: {e}")
 
-                async def forward_to_client():
+                async def forward_to_client() -> None:
                     try:
                         async for message in target_ws:
-                            await websocket.send_text(message)
+                            await websocket.send_text(cast(str, message))
                     except Exception as e:
                         logger.debug(f"Forward to client ended: {e}")
 
                 # Run both directions concurrently
-                await asyncio.gather(
-                    forward_to_target(),
-                    forward_to_client(),
-                    return_exceptions=True
-                )
+                await asyncio.gather(forward_to_target(), forward_to_client(), return_exceptions=True)
 
         except Exception as e:
             logger.error(f"Error in tools/ws/start proxy: {e}")
             try:
                 await websocket.send_json({"error": str(e)})
-            except:
+            except Exception:
                 pass
         finally:
             try:
                 await websocket.close()
-            except:
+            except Exception:
                 pass
 
     @app.websocket("/tools/ws/active")
-    async def proxy_tools_active(websocket: WebSocket, host_name: str):
+    async def proxy_tools_active(websocket: WebSocket, host_name: str) -> None:
         """
         Proxy WebSocket endpoint for monitoring active tests on a specific host.
         """
@@ -176,9 +191,9 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
         try:
             # Get host information
             hosts = container_manager.list_hosts()
-            target_host = next((h for h in hosts if h['name'] == host_name), None)
+            target_host = next((h for h in hosts if h["name"] == host_name), None)
 
-            if not target_host or target_host['status'] != 'running':
+            if not target_host or target_host["status"] != "running":
                 await websocket.send_json({"error": f"Host '{host_name}' not found or not running"})
                 await websocket.close()
                 return
@@ -189,37 +204,33 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
 
             async with websockets.connect(target_url) as target_ws:
                 # Bidirectional proxy
-                async def forward_to_target():
+                async def forward_to_target() -> None:
                     try:
                         while True:
                             data = await websocket.receive_text()
                             await target_ws.send(data)
-                    except:
+                    except Exception:
                         pass
 
-                async def forward_to_client():
+                async def forward_to_client() -> None:
                     try:
                         async for message in target_ws:
-                            await websocket.send_text(message)
-                    except:
+                            await websocket.send_text(cast(str, message))
+                    except Exception:
                         pass
 
-                await asyncio.gather(
-                    forward_to_target(),
-                    forward_to_client(),
-                    return_exceptions=True
-                )
+                await asyncio.gather(forward_to_target(), forward_to_client(), return_exceptions=True)
 
         except Exception as e:
             logger.error(f"Error in tools/ws/active proxy: {e}")
         finally:
             try:
                 await websocket.close()
-            except:
+            except Exception:
                 pass
 
     @app.websocket("/tools/ws/view/{test_id}")
-    async def proxy_tools_view(websocket: WebSocket, test_id: str, host_name: str):
+    async def proxy_tools_view(websocket: WebSocket, test_id: str, host_name: str) -> None:
         """
         Proxy WebSocket endpoint for viewing output of a specific test.
         """
@@ -228,9 +239,9 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
         try:
             # Get host information
             hosts = container_manager.list_hosts()
-            target_host = next((h for h in hosts if h['name'] == host_name), None)
+            target_host = next((h for h in hosts if h["name"] == host_name), None)
 
-            if not target_host or target_host['status'] != 'running':
+            if not target_host or target_host["status"] != "running":
                 await websocket.send_json({"error": f"Host '{host_name}' not found or not running"})
                 await websocket.close()
                 return
@@ -241,37 +252,33 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
 
             async with websockets.connect(target_url) as target_ws:
                 # Forward messages bidirectionally
-                async def forward_to_target():
+                async def forward_to_target() -> None:
                     try:
                         while True:
                             data = await websocket.receive_text()
                             await target_ws.send(data)
-                    except:
+                    except Exception:
                         pass
 
-                async def forward_to_client():
+                async def forward_to_client() -> None:
                     try:
                         async for message in target_ws:
-                            await websocket.send_text(message)
-                    except:
+                            await websocket.send_text(cast(str, message))
+                    except Exception:
                         pass
 
-                await asyncio.gather(
-                    forward_to_target(),
-                    forward_to_client(),
-                    return_exceptions=True
-                )
+                await asyncio.gather(forward_to_target(), forward_to_client(), return_exceptions=True)
 
         except Exception as e:
             logger.error(f"Error in tools/ws/view proxy: {e}")
         finally:
             try:
                 await websocket.close()
-            except:
+            except Exception:
                 pass
 
     @app.websocket("/tools/ws/stop/{test_id}")
-    async def proxy_tools_stop(websocket: WebSocket, test_id: str, host_name: str):
+    async def proxy_tools_stop(websocket: WebSocket, test_id: str, host_name: str) -> None:
         """
         Proxy WebSocket endpoint for stopping a specific test.
         """
@@ -280,9 +287,9 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
         try:
             # Get host information
             hosts = container_manager.list_hosts()
-            target_host = next((h for h in hosts if h['name'] == host_name), None)
+            target_host = next((h for h in hosts if h["name"] == host_name), None)
 
-            if not target_host or target_host['status'] != 'running':
+            if not target_host or target_host["status"] != "running":
                 await websocket.send_json({"error": f"Host '{host_name}' not found or not running"})
                 await websocket.close()
                 return
@@ -293,31 +300,27 @@ def setup_websocket_routes(app, bmp_manager, netflow_manager, netflow_flows_mana
 
             async with websockets.connect(target_url) as target_ws:
                 # Forward messages bidirectionally
-                async def forward_to_target():
+                async def forward_to_target() -> None:
                     try:
                         while True:
                             data = await websocket.receive_text()
                             await target_ws.send(data)
-                    except:
+                    except Exception:
                         pass
 
-                async def forward_to_client():
+                async def forward_to_client() -> None:
                     try:
                         async for message in target_ws:
-                            await websocket.send_text(message)
-                    except:
+                            await websocket.send_text(cast(str, message))
+                    except Exception:
                         pass
 
-                await asyncio.gather(
-                    forward_to_target(),
-                    forward_to_client(),
-                    return_exceptions=True
-                )
+                await asyncio.gather(forward_to_target(), forward_to_client(), return_exceptions=True)
 
         except Exception as e:
             logger.error(f"Error in tools/ws/stop proxy: {e}")
         finally:
             try:
                 await websocket.close()
-            except:
+            except Exception:
                 pass

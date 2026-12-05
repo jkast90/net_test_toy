@@ -2,12 +2,14 @@
 Base Repository with Database Connection Management
 Handles connection, migrations, and table creation
 """
-import sqlite3
-import os
-import logging
-from pathlib import Path
-from typing import Optional
 
+import logging
+import os
+import sqlite3
+from collections.abc import Iterable
+from pathlib import Path
+from types import TracebackType
+from typing import Any, Self
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +17,7 @@ logger = logging.getLogger(__name__)
 class BaseRepository:
     """Base repository class with shared database connection logic"""
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(self, db_path: str | None = None) -> None:
         """Initialize database connection"""
         # Use environment variable, fallback to default shared location
         if db_path is None:
@@ -26,10 +28,10 @@ class BaseRepository:
         db_dir.mkdir(parents=True, exist_ok=True)
 
         self.db_path = db_path
-        self.conn = None
+        self.conn: sqlite3.Connection
         self._connect()
 
-    def _connect(self):
+    def _connect(self) -> None:
         """Establish database connection"""
         try:
             self.conn = sqlite3.connect(self.db_path, check_same_thread=False)
@@ -41,26 +43,28 @@ class BaseRepository:
             logger.error(f"Failed to connect to database: {e}")
             raise
 
-    def close(self):
+    def close(self) -> None:
         """Close database connection"""
         if self.conn:
             self.conn.close()
             logger.info("Database connection closed")
 
-    def __enter__(self):
+    def __enter__(self) -> Self:
         """Context manager entry"""
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc_val: BaseException | None, exc_tb: TracebackType | None
+    ) -> None:
         """Context manager exit"""
         self.close()
 
-    def _row_to_dict(self, row):
+    def _row_to_dict(self, row: sqlite3.Row | None) -> dict[str, Any] | None:
         """Convert sqlite3.Row to dict"""
         if row is None:
             return None
         return dict(row)
 
-    def _rows_to_list(self, rows):
+    def _rows_to_list(self, rows: Iterable[sqlite3.Row]) -> list[dict[str, Any]]:
         """Convert list of sqlite3.Row to list of dicts"""
         return [dict(row) for row in rows]

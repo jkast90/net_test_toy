@@ -3,8 +3,10 @@ Abstract BGP Manager Interface
 
 Defines the contract that all BGP backend implementations must follow.
 """
+
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional
+from typing import Any
+
 from ..models.bgp import PolicyDefinition
 
 
@@ -16,7 +18,7 @@ class BGPManager(ABC):
     to ensure consistent API across implementations.
     """
 
-    def __init__(self, asn: int, router_id: str):
+    def __init__(self, asn: int, router_id: str) -> None:
         """
         Initialize BGP manager.
 
@@ -32,12 +34,7 @@ class BGPManager(ABC):
     # ========================================================================
 
     @abstractmethod
-    def advertise_route(
-        self,
-        prefix: str,
-        cidr: str,
-        **kwargs
-    ) -> Dict:
+    def advertise_route(self, prefix: str, cidr: str, **kwargs: Any) -> dict[str, Any]:
         """
         Advertise a BGP route.
 
@@ -52,7 +49,7 @@ class BGPManager(ABC):
         pass
 
     @abstractmethod
-    def withdraw_route(self, prefix: str, cidr: str) -> Dict:
+    def withdraw_route(self, prefix: str, cidr: str) -> dict[str, Any]:
         """
         Withdraw a BGP route.
 
@@ -70,12 +67,7 @@ class BGPManager(ABC):
     # ========================================================================
 
     @abstractmethod
-    def configure_neighbor(
-        self,
-        ip: str,
-        remote_asn: int,
-        **kwargs
-    ) -> Dict:
+    def configure_neighbor(self, ip: str, remote_asn: int, **kwargs: Any) -> dict[str, Any]:
         """
         Configure a BGP neighbor.
 
@@ -90,7 +82,7 @@ class BGPManager(ABC):
         pass
 
     @abstractmethod
-    def delete_neighbor(self, ip: str) -> Dict:
+    def delete_neighbor(self, ip: str) -> dict[str, Any]:
         """
         Delete a BGP neighbor.
 
@@ -103,7 +95,7 @@ class BGPManager(ABC):
         pass
 
     @abstractmethod
-    def get_all_neighbors_full_state(self) -> List[Dict]:
+    def get_all_neighbors_full_state(self) -> list[dict[str, Any]]:
         """
         Get all configured neighbors with their full state.
 
@@ -117,7 +109,7 @@ class BGPManager(ABC):
     # ========================================================================
 
     @abstractmethod
-    def create_or_update_policy(self, name: str, policy: PolicyDefinition) -> Dict:
+    def create_or_update_policy(self, name: str, policy: PolicyDefinition) -> dict[str, Any]:
         """
         Create or update a routing policy.
 
@@ -131,7 +123,7 @@ class BGPManager(ABC):
         pass
 
     @abstractmethod
-    def delete_policy(self, name: str) -> Dict:
+    def delete_policy(self, name: str) -> dict[str, Any]:
         """
         Delete a routing policy.
 
@@ -147,7 +139,7 @@ class BGPManager(ABC):
     # Optional Features (with default NotImplementedError)
     # ========================================================================
 
-    def add_flowspec_rule(self, family: str, match: Dict, actions: Dict) -> Dict:
+    def add_flowspec_rule(self, family: str, match: dict[str, Any], actions: dict[str, Any]) -> dict[str, Any]:
         """
         Add a FlowSpec rule (optional feature).
 
@@ -162,11 +154,9 @@ class BGPManager(ABC):
         Raises:
             NotImplementedError: If backend doesn't support FlowSpec
         """
-        raise NotImplementedError(
-            f"{self.__class__.__name__} does not support FlowSpec"
-        )
+        raise NotImplementedError(f"{self.__class__.__name__} does not support FlowSpec")
 
-    def add_bmp_server(self, address: str, port: int = 11019) -> Dict:
+    def add_bmp_server(self, address: str, port: int = 11019) -> dict[str, Any]:
         """
         Add BMP server (optional feature).
 
@@ -180,6 +170,4 @@ class BGPManager(ABC):
         Raises:
             NotImplementedError: If backend doesn't support BMP
         """
-        raise NotImplementedError(
-            f"{self.__class__.__name__} does not support BMP"
-        )
+        raise NotImplementedError(f"{self.__class__.__name__} does not support BMP")

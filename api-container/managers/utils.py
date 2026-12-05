@@ -1,15 +1,27 @@
 """
 Container Utils - Utility methods for container management
 """
-from fastapi import HTTPException
-from typing import Dict, Optional
-import docker
+
 import logging
 import os
-import yaml
+from typing import Any
+
+import docker
+from fastapi import HTTPException
+
 from .base import BaseManager
 
 logger = logging.getLogger("container-manager")
+
+# Ports blocked by browsers for security reasons
+BROWSER_BLOCKED_PORTS = {
+    6000,  # X11 forwarding
+    6665,
+    6666,
+    6667,
+    6668,
+    6669,  # IRC
+}
 
 
 def get_public_host() -> str:
@@ -27,7 +39,7 @@ def get_daemon_api_host() -> str:
     When running on host machine, use localhost.
     """
     # Check if we're running in Docker by looking for .dockerenv file
-    if os.path.exists('/.dockerenv'):
+    if os.path.exists("/.dockerenv"):
         return "host.docker.internal"
     return os.getenv("DAEMON_API_HOST", "localhost")
 
@@ -39,7 +51,7 @@ class ContainerUtils(BaseManager):
     # Utility Methods
     # ============================================================================
 
-    def get_next_available_ip(self, network: str = None) -> str:
+    def get_next_available_ip(self, network: str | None = None) -> str:
         """
         Get next available IP address in the network using topology IP counter.
         If network is not specified, uses the management network from the active topology.
@@ -51,12 +63,12 @@ class ContainerUtils(BaseManager):
             if not active_topology:
                 raise HTTPException(status_code=404, detail="No active topology found")
 
-            topology_name = active_topology['name']
+            topology_name = active_topology["name"]
 
             # If no network specified, try to use management network from active topology
             if network is None:
-                if active_topology.get('management_network'):
-                    network = active_topology['management_network']
+                if active_topology.get("management_network"):
+                    network = active_topology["management_network"]
                     logger.info(f"[ContainerUtils] Using management network '{network}' from active topology")
                 else:
                     network = "netstream_lab_builder_network"
@@ -66,11 +78,11 @@ class ContainerUtils(BaseManager):
             network_obj = self.client.networks.get(network)
 
             # Get network subnet to determine IP base
-            ipam_config = network_obj.attrs.get('IPAM', {}).get('Config', [])
-            if ipam_config and ipam_config[0].get('Subnet'):
-                subnet = ipam_config[0]['Subnet']
+            ipam_config = network_obj.attrs.get("IPAM", {}).get("Config", [])
+            if ipam_config and ipam_config[0].get("Subnet"):
+                subnet = ipam_config[0]["Subnet"]
                 # Parse subnet (e.g., "192.168.70.0/24" -> "192.168.70")
-                base_ip = '.'.join(subnet.split('/')[0].split('.')[:-1])
+                base_ip = ".".join(subnet.split("/")[0].split(".")[:-1])
             else:
                 # Fallback to hardcoded base if no subnet info
                 base_ip = "192.168.70"
@@ -84,8 +96,7 @@ class ContainerUtils(BaseManager):
             # Ensure we don't exceed 254
             if last_octet > 254:
                 raise HTTPException(
-                    status_code=500,
-                    detail=f"IP counter exhausted (counter: {counter_value}, would be .{last_octet})"
+                    status_code=500, detail=f"IP counter exhausted (counter: {counter_value}, would be .{last_octet})"
                 )
 
             ip = f"{base_ip}.{last_octet}"
@@ -94,19 +105,13 @@ class ContainerUtils(BaseManager):
             return ip
 
         except docker.errors.NotFound:
-            raise HTTPException(status_code=404, detail=f"Network '{network}' not found")
+            raise HTTPException(status_code=404, detail=f"Network '{network}' not found") from None
         except Exception as e:
             logger.error(f"[ContainerUtils] Failed to get available IP: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to get available IP: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get available IP: {str(e)}") from e
 
     def get_next_available_port(self, start_port: int = 6000, end_port: int = 7000) -> int:
         """Get next available host port"""
-        # Ports blocked by browsers for security reasons
-        BROWSER_BLOCKED_PORTS = {
-            6000,  # X11 forwarding
-            6665, 6666, 6667, 6668, 6669,  # IRC
-        }
-
         try:
             # Get all containers
             containers = self.client.containers.list(all=True)
@@ -114,11 +119,11 @@ class ContainerUtils(BaseManager):
             # Extract used ports
             used_ports = set()
             for container in containers:
-                if container.attrs.get('NetworkSettings', {}).get('Ports'):
-                    for internal, external in container.attrs['NetworkSettings']['Ports'].items():
+                if container.attrs.get("NetworkSettings", {}).get("Ports"):
+                    for _internal, external in container.attrs["NetworkSettings"]["Ports"].items():
                         if external:
                             for mapping in external:
-                                used_ports.add(int(mapping['HostPort']))
+                                used_ports.add(int(mapping["HostPort"]))
 
             # Find first available port (skipping browser-blocked ports)
             for port in range(start_port, end_port):
@@ -129,7 +134,7 @@ class ContainerUtils(BaseManager):
 
         except Exception as e:
             logger.error(f"[ContainerUtils] Failed to get available port: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to get available port: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get available port: {str(e)}") from e
 
     def get_next_available_asn(self) -> int:
         """Get next available ASN based on existing daemon containers"""
@@ -141,7 +146,7 @@ class ContainerUtils(BaseManager):
             used_asns = set()
             for daemon in daemons:
                 try:
-                    asn = int(daemon.get('asn', 0))
+                    asn = int(daemon.get("asn", 0))
                     if asn > 0:
                         used_asns.add(asn)
                 except (ValueError, TypeError):
@@ -156,7 +161,7 @@ class ContainerUtils(BaseManager):
 
         except Exception as e:
             logger.error(f"[ContainerUtils] Failed to get available ASN: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to get available ASN: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get available ASN: {str(e)}") from e
 
     def get_next_available_router_id(self, network: str = "netstream_lab_builder_network") -> str:
         """
@@ -166,7 +171,7 @@ class ContainerUtils(BaseManager):
         # Router IDs typically match the container IP for simplicity
         return self.get_next_available_ip(network)
 
-    def restore_lab_from_db(self) -> Dict:
+    def restore_lab_from_db(self) -> dict[str, Any]:
         """
         Restore the entire lab infrastructure from database.
         This recreates all networks, daemons, and hosts based on saved configuration.
@@ -175,12 +180,12 @@ class ContainerUtils(BaseManager):
         """
         logger.info("[ContainerUtils] Starting lab restoration from database...")
 
-        results = {
+        results: dict[str, Any] = {
             "networks": {"created": [], "skipped": [], "failed": []},
             "daemons": {"created": [], "skipped": [], "failed": []},
             "hosts": {"created": [], "skipped": [], "failed": []},
             "daemon_networks": {"connected": [], "failed": []},
-            "bgp_peers": {"configured": [], "failed": []}
+            "bgp_peers": {"configured": [], "failed": []},
         }
 
         try:
@@ -201,7 +206,7 @@ class ContainerUtils(BaseManager):
                         name=network["name"],
                         subnet=network["subnet"],
                         gateway=network["gateway"],
-                        driver=network.get("driver", "bridge")
+                        driver=network.get("driver", "bridge"),
                     )
                     results["networks"]["created"].append(network["name"])
                     logger.info(f"Restored network: {network['name']}")
@@ -229,7 +234,7 @@ class ContainerUtils(BaseManager):
                         router_id=daemon["router_id"],
                         ip_address=daemon["ip_address"],
                         api_port=daemon["api_port"],
-                        location=daemon.get("location", "Local")
+                        location=daemon.get("location", "Local"),
                     )
                     results["daemons"]["created"].append(daemon["name"])
                     logger.info(f"Restored daemon: {daemon['name']}")
@@ -251,21 +256,17 @@ class ContainerUtils(BaseManager):
                             self.connect_container_to_network(
                                 container_name=daemon["name"],
                                 network_name=dn["name"],
-                                ipv4_address=dn.get("ipv4_address")
+                                ipv4_address=dn.get("ipv4_address"),
                             )
-                            results["daemon_networks"]["connected"].append({
-                                "daemon": daemon["name"],
-                                "network": dn["name"],
-                                "ip": dn.get("ipv4_address")
-                            })
+                            results["daemon_networks"]["connected"].append(
+                                {"daemon": daemon["name"], "network": dn["name"], "ip": dn.get("ipv4_address")}
+                            )
                             logger.info(f"Connected daemon '{daemon['name']}' to network '{dn['name']}'")
                         except Exception as e:
                             logger.error(f"Failed to connect daemon '{daemon['name']}' to network '{dn['name']}': {e}")
-                            results["daemon_networks"]["failed"].append({
-                                "daemon": daemon["name"],
-                                "network": dn["name"],
-                                "error": str(e)
-                            })
+                            results["daemon_networks"]["failed"].append(
+                                {"daemon": daemon["name"], "network": dn["name"], "error": str(e)}
+                            )
                 except Exception as e:
                     logger.error(f"Failed to get network connections for daemon '{daemon['name']}': {e}")
 
@@ -288,7 +289,7 @@ class ContainerUtils(BaseManager):
                         gateway_ip=host["gateway_ip"],
                         container_ip=host["container_ip"],
                         loopback_ip=host["loopback_ip"],
-                        loopback_network=host.get("loopback_network", "24")
+                        loopback_network=host.get("loopback_network", "24"),
                     )
                     results["hosts"]["created"].append(host["name"])
                     logger.info(f"Restored host: {host['name']}")
@@ -306,19 +307,20 @@ class ContainerUtils(BaseManager):
                             # Use the unified BGP API to configure the peer
                             # Note: This assumes the daemon is already running and has the API available
                             # You may need to adjust this based on your actual BGP configuration method
-                            logger.info(f"BGP peer configuration for {daemon['name']} -> {peer['peer_ip']} recorded (manual configuration may be needed)")
-                            results["bgp_peers"]["configured"].append({
-                                "daemon": daemon["name"],
-                                "peer_ip": peer["peer_ip"],
-                                "peer_asn": peer["peer_asn"]
-                            })
+                            logger.info(
+                                f"BGP peer configuration for {daemon['name']} -> {peer['peer_ip']} recorded (manual "
+                                f"configuration may be needed)"
+                            )
+                            results["bgp_peers"]["configured"].append(
+                                {"daemon": daemon["name"], "peer_ip": peer["peer_ip"], "peer_asn": peer["peer_asn"]}
+                            )
                         except Exception as e:
-                            logger.error(f"Failed to configure BGP peer {peer['peer_ip']} for daemon '{daemon['name']}': {e}")
-                            results["bgp_peers"]["failed"].append({
-                                "daemon": daemon["name"],
-                                "peer_ip": peer["peer_ip"],
-                                "error": str(e)
-                            })
+                            logger.error(
+                                f"Failed to configure BGP peer {peer['peer_ip']} for daemon '{daemon['name']}': {e}"
+                            )
+                            results["bgp_peers"]["failed"].append(
+                                {"daemon": daemon["name"], "peer_ip": peer["peer_ip"], "error": str(e)}
+                            )
                 except Exception as e:
                     logger.error(f"Failed to get BGP peers for daemon '{daemon['name']}': {e}")
 
@@ -327,22 +329,22 @@ class ContainerUtils(BaseManager):
 
         except Exception as e:
             logger.error(f"[ContainerUtils] Lab restoration failed: {e}")
-            raise HTTPException(status_code=500, detail=f"Lab restoration failed: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Lab restoration failed: {str(e)}") from e
 
-    def get_lab_topology(self) -> Dict:
+    def get_lab_topology(self) -> dict[str, Any]:
         """
         Get complete lab topology including all networks, daemons, hosts, and their interfaces.
         This provides a structured view of the entire lab for visualization.
         """
         logger.info("[ContainerUtils] Gathering lab topology data...")
 
-        topology = {
+        topology: dict[str, Any] = {
             "networks": [],
             "daemons": [],
             "hosts": [],
             "connections": [],
             "bgp_peers": [],
-            "bgp_routes": []
+            "bgp_routes": [],
         }
 
         try:
@@ -353,45 +355,47 @@ class ContainerUtils(BaseManager):
             used_networks = set()
 
             for container in containers:
-                container_name = container.name
+                container_name = container.name or ""
 
                 # Get all network interfaces for this container
                 interfaces = []
-                networks_attached = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                networks_attached = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
                 for net_name, net_data in networks_attached.items():
                     # Try to get IP from active assignment first, fall back to static config
-                    ipv4 = net_data.get('IPAddress', '')
+                    ipv4 = net_data.get("IPAddress", "")
                     if not ipv4:
-                        ipam_config = net_data.get('IPAMConfig', {})
+                        ipam_config = net_data.get("IPAMConfig", {})
                         if ipam_config:
-                            ipv4 = ipam_config.get('IPv4Address', '')
+                            ipv4 = ipam_config.get("IPv4Address", "")
 
                     interface = {
                         "network": net_name,
                         "ipv4": ipv4,
-                        "gateway": net_data.get('Gateway', ''),
-                        "mac": net_data.get('MacAddress', '')
+                        "gateway": net_data.get("Gateway", ""),
+                        "mac": net_data.get("MacAddress", ""),
                     }
                     interfaces.append(interface)
 
                 # Build base container info
-                container_info = {
-                    "id": container.id[:12],
+                container_info: dict[str, Any] = {
+                    "id": container.short_id,
                     "name": container_name,
                     "status": container.status,
-                    "interfaces": interfaces
+                    "interfaces": interfaces,
                 }
 
                 # Check if it's a daemon (use database as source of truth)
                 daemon_db = self.db.get_daemon(container_name)
                 if daemon_db:
-                    container_info.update({
-                        "type": daemon_db.get("daemon_type", "unknown"),
-                        "asn": daemon_db.get("asn"),
-                        "router_id": daemon_db.get("router_id"),
-                        "api_port": daemon_db.get("api_port")
-                    })
+                    container_info.update(
+                        {
+                            "type": daemon_db.get("daemon_type", "unknown"),
+                            "asn": daemon_db.get("asn"),
+                            "router_id": daemon_db.get("router_id"),
+                            "api_port": daemon_db.get("api_port"),
+                        }
+                    )
                     topology["daemons"].append(container_info)
                     # Track networks used by this daemon
                     for iface in interfaces:
@@ -400,12 +404,14 @@ class ContainerUtils(BaseManager):
                     # Check if it's a host
                     host_db = self.db.get_host(container_name)
                     if host_db:
-                        container_info.update({
-                            "gateway_daemon": host_db.get("gateway_daemon"),
-                            "gateway_ip": host_db.get("gateway_ip"),
-                            "loopback_ip": host_db.get("loopback_ip"),
-                            "loopback_network": host_db.get("loopback_network")
-                        })
+                        container_info.update(
+                            {
+                                "gateway_daemon": host_db.get("gateway_daemon"),
+                                "gateway_ip": host_db.get("gateway_ip"),
+                                "loopback_ip": host_db.get("loopback_ip"),
+                                "loopback_network": host_db.get("loopback_network"),
+                            }
+                        )
                         topology["hosts"].append(container_info)
                         # Track networks used by this host
                         for iface in interfaces:
@@ -415,7 +421,7 @@ class ContainerUtils(BaseManager):
             networks = self.client.networks.list()
             for network in networks:
                 # Skip default docker networks
-                if network.name in ['bridge', 'host', 'none']:
+                if network.name in ["bridge", "host", "none"]:
                     continue
 
                 # Only include networks that are used by daemons or hosts
@@ -423,39 +429,41 @@ class ContainerUtils(BaseManager):
                     continue
 
                 network_info = {
-                    "id": network.id[:12],
+                    "id": network.short_id,
                     "name": network.name,
-                    "driver": network.attrs.get('Driver', 'bridge'),
+                    "driver": network.attrs.get("Driver", "bridge"),
                     "subnet": None,
                     "gateway": None,
-                    "containers": []
+                    "containers": [],
                 }
 
                 # Extract IPAM config
-                ipam_config = network.attrs.get('IPAM', {}).get('Config', [])
+                ipam_config = network.attrs.get("IPAM", {}).get("Config", [])
                 if ipam_config:
-                    network_info["subnet"] = ipam_config[0].get('Subnet')
-                    network_info["gateway"] = ipam_config[0].get('Gateway')
+                    network_info["subnet"] = ipam_config[0].get("Subnet")
+                    network_info["gateway"] = ipam_config[0].get("Gateway")
 
                 # Get containers on this network
-                containers_on_network = network.attrs.get('Containers', {})
+                containers_on_network = network.attrs.get("Containers", {})
                 for container_id, container_data in containers_on_network.items():
-                    network_info["containers"].append({
-                        "id": container_id[:12],
-                        "name": container_data.get('Name'),
-                        "ipv4": container_data.get('IPv4Address', '').split('/')[0] if container_data.get('IPv4Address') else None
-                    })
+                    network_info["containers"].append(
+                        {
+                            "id": container_id[:12],
+                            "name": container_data.get("Name"),
+                            "ipv4": container_data.get("IPv4Address", "").split("/")[0]
+                            if container_data.get("IPv4Address")
+                            else None,
+                        }
+                    )
 
                 topology["networks"].append(network_info)
 
             # Build connections map (which containers are on which networks)
             for network in topology["networks"]:
                 for container_info in network["containers"]:
-                    topology["connections"].append({
-                        "network": network["name"],
-                        "container": container_info["name"],
-                        "ip": container_info["ipv4"]
-                    })
+                    topology["connections"].append(
+                        {"network": network["name"], "container": container_info["name"], "ip": container_info["ipv4"]}
+                    )
 
             # Get BGP peering relationships from database
             logger.info("[ContainerUtils] Gathering BGP peering relationships...")
@@ -475,13 +483,15 @@ class ContainerUtils(BaseManager):
                                 break
 
                         if peer_daemon:
-                            topology["bgp_peers"].append({
-                                "source": daemon_name,
-                                "target": peer_daemon,
-                                "source_asn": daemon["asn"],
-                                "target_asn": peer["peer_asn"],
-                                "peer_ip": peer["peer_ip"]
-                            })
+                            topology["bgp_peers"].append(
+                                {
+                                    "source": daemon_name,
+                                    "target": peer_daemon,
+                                    "source_asn": daemon["asn"],
+                                    "target_asn": peer["peer_asn"],
+                                    "peer_ip": peer["peer_ip"],
+                                }
+                            )
                 except Exception as e:
                     logger.debug(f"Could not get peers for daemon {daemon_name}: {e}")
 
@@ -492,46 +502,52 @@ class ContainerUtils(BaseManager):
                 try:
                     routes = self.db.get_daemon_routes(daemon_name)
                     for route in routes:
-                        topology["bgp_routes"].append({
-                            "local_daemon": daemon_name,
-                            "prefix": route["prefix"],
-                            "next_hop": route.get("next_hop"),
-                            "origin": route.get("origin", "incomplete"),
-                            "local_pref": route.get("local_pref"),
-                            "med": route.get("med")
-                        })
+                        topology["bgp_routes"].append(
+                            {
+                                "local_daemon": daemon_name,
+                                "prefix": route["prefix"],
+                                "next_hop": route.get("next_hop"),
+                                "origin": route.get("origin", "incomplete"),
+                                "local_pref": route.get("local_pref"),
+                                "med": route.get("med"),
+                            }
+                        )
                 except Exception as e:
                     logger.debug(f"Could not get routes for daemon {daemon_name}: {e}")
 
-            logger.info(f"[ContainerUtils] Topology gathered: {len(topology['networks'])} networks, "
-                       f"{len(topology['daemons'])} daemons, {len(topology['hosts'])} hosts, "
-                       f"{len(topology['bgp_peers'])} BGP peers, {len(topology['bgp_routes'])} BGP routes")
+            logger.info(
+                f"[ContainerUtils] Topology gathered: {len(topology['networks'])} networks, "
+                f"{len(topology['daemons'])} daemons, {len(topology['hosts'])} hosts, "
+                f"{len(topology['bgp_peers'])} BGP peers, {len(topology['bgp_routes'])} BGP routes"
+            )
 
             return topology
 
         except Exception as e:
             logger.error(f"[ContainerUtils] Failed to get lab topology: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to get lab topology: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to get lab topology: {str(e)}") from e
 
-    def sync_daemons_to_db(self, topology_name: str = "default") -> Dict:
+    def sync_daemons_to_db(self, topology_name: str = "default") -> dict[str, Any]:
         """
         Sync existing Docker daemon containers to the database.
         This is useful when daemons were created outside the API (e.g., via docker-compose).
         Now calls the comprehensive sync_all_daemons method.
         """
         logger.info("[ContainerUtils] Syncing daemons from Docker to database...")
-        return self.sync_all_daemons(topology_name=topology_name)
+        synced: dict[str, Any] = self.sync_all_daemons(topology_name=topology_name)
+        return synced
 
-    def sync_hosts_to_db(self) -> Dict:
+    def sync_hosts_to_db(self) -> dict[str, Any]:
         """
         Sync existing Docker host containers to the database.
         This is useful when hosts were created outside the API (e.g., via docker-compose or manual creation).
         Now calls the comprehensive sync_all_hosts method.
         """
         logger.info("[ContainerUtils] Syncing hosts from Docker to database...")
-        return self.sync_all_hosts(topology_name="default")
+        synced: dict[str, Any] = self.sync_all_hosts(topology_name="default")
+        return synced
 
-    def sync_networks_to_db(self, topology_name: str = "default") -> Dict:
+    def sync_networks_to_db(self, topology_name: str = "default") -> dict[str, Any]:
         """
         Sync Docker networks that are used by daemons and hosts to the database.
         Only syncs networks that our containers are actually connected to.
@@ -545,11 +561,7 @@ class ContainerUtils(BaseManager):
         logger.info(f"[ContainerUtils] Syncing Docker networks to database for topology '{topology_name}'...")
 
         try:
-            results = {
-                "added": [],
-                "updated": [],
-                "skipped": []
-            }
+            results: dict[str, Any] = {"added": [], "updated": [], "skipped": []}
 
             # Build set of networks used by our containers
             networks_in_use = set()
@@ -559,7 +571,7 @@ class ContainerUtils(BaseManager):
             for daemon in daemons:
                 try:
                     container = self.client.containers.get(daemon["name"])
-                    container_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                    container_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
                     for network_name in container_networks.keys():
                         networks_in_use.add(network_name)
                 except docker.errors.NotFound:
@@ -572,7 +584,7 @@ class ContainerUtils(BaseManager):
             for host in hosts:
                 try:
                     container = self.client.containers.get(host["name"])
-                    container_networks = container.attrs.get('NetworkSettings', {}).get('Networks', {})
+                    container_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
                     for network_name in container_networks.keys():
                         networks_in_use.add(network_name)
                 except docker.errors.NotFound:
@@ -586,32 +598,26 @@ class ContainerUtils(BaseManager):
             for network_name in networks_in_use:
                 try:
                     network = self.client.networks.get(network_name)
-                    driver = network.attrs.get('Driver', 'unknown')
+                    driver = network.attrs.get("Driver", "unknown")
 
                     # Skip system networks (null, host, none drivers)
-                    if driver in ['null', 'host', 'none']:
+                    if driver in ["null", "host", "none"]:
                         logger.debug(f"Skipping system network '{network_name}' (driver: {driver})")
                         continue
 
                     # Get IPAM configuration
-                    ipam_config = network.attrs.get('IPAM', {}).get('Config', [])
+                    ipam_config = network.attrs.get("IPAM", {}).get("Config", [])
                     if not ipam_config or len(ipam_config) == 0:
                         logger.warning(f"Network '{network_name}' has no IPAM config, skipping")
-                        results["skipped"].append({
-                            "name": network_name,
-                            "reason": "No IPAM configuration"
-                        })
+                        results["skipped"].append({"name": network_name, "reason": "No IPAM configuration"})
                         continue
 
-                    subnet = ipam_config[0].get('Subnet')
-                    gateway = ipam_config[0].get('Gateway')
+                    subnet = ipam_config[0].get("Subnet")
+                    gateway = ipam_config[0].get("Gateway")
 
                     if not subnet:
                         logger.warning(f"Network '{network_name}' has no subnet, skipping")
-                        results["skipped"].append({
-                            "name": network_name,
-                            "reason": "No subnet defined"
-                        })
+                        results["skipped"].append({"name": network_name, "reason": "No subnet defined"})
                         continue
 
                     # Check if network already exists in database
@@ -623,8 +629,8 @@ class ContainerUtils(BaseManager):
                         subnet=subnet,
                         gateway=gateway if gateway else "unknown",
                         driver=driver,
-                        docker_id=network.id[:12],
-                        topology_name=topology_name
+                        docker_id=network.short_id,
+                        topology_name=topology_name,
                     )
 
                     if existing_network:
@@ -636,28 +642,25 @@ class ContainerUtils(BaseManager):
 
                 except docker.errors.NotFound:
                     logger.error(f"Network '{network_name}' not found in Docker")
-                    results["skipped"].append({
-                        "name": network_name,
-                        "error": "Network not found in Docker"
-                    })
+                    results["skipped"].append({"name": network_name, "error": "Network not found in Docker"})
                 except Exception as e:
                     logger.error(f"Failed to sync network '{network_name}' to database: {e}")
-                    results["skipped"].append({
-                        "name": network_name,
-                        "error": str(e)
-                    })
+                    results["skipped"].append({"name": network_name, "error": str(e)})
 
-            logger.info(f"[ContainerUtils] Network sync complete: {len(results['added'])} added, "
-                       f"{len(results['updated'])} updated, {len(results['skipped'])} skipped")
+            logger.info(
+                f"[ContainerUtils] Network sync complete: {len(results['added'])} added, "
+                f"{len(results['updated'])} updated, {len(results['skipped'])} skipped"
+            )
 
             return results
 
         except Exception as e:
             logger.error(f"[ContainerUtils] Failed to sync networks: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to sync networks: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to sync networks: {str(e)}") from e
 
-    def add_bgp_peer_to_topology(self, local_daemon: str, peer_ip: str, peer_asn: int,
-                                 peer_router_id: Optional[str] = None) -> Dict:
+    def add_bgp_peer_to_topology(
+        self, local_daemon: str, peer_ip: str, peer_asn: int, peer_router_id: str | None = None
+    ) -> dict[str, Any]:
         """
         Add a BGP peer relationship to the topology.
         This saves the peer to the database and configures it on the daemon.
@@ -691,12 +694,14 @@ class ContainerUtils(BaseManager):
                 # Try to find which daemon has this peer IP
                 all_daemons = self.db.list_daemons()
                 for d in all_daemons:
-                    networks = self.db.get_daemon_networks(d['name'])
+                    networks = self.db.get_daemon_networks(d["name"])
                     for net in networks:
                         # Check if this daemon has the peer IP (strip /24 or other CIDR notation)
-                        daemon_ip = net['ipv4_address'].split('/')[0] if '/' in net['ipv4_address'] else net['ipv4_address']
+                        daemon_ip = (
+                            net["ipv4_address"].split("/")[0] if "/" in net["ipv4_address"] else net["ipv4_address"]
+                        )
                         if daemon_ip == peer_ip:
-                            peer_router_id = d['name']
+                            peer_router_id = d["name"]
                             logger.info(f"[ContainerUtils] Auto-detected peer_router_id: {peer_router_id}")
                             break
                     if peer_router_id:
@@ -705,7 +710,7 @@ class ContainerUtils(BaseManager):
             # Check if peer_router_id is an external node (not a daemon)
             if peer_router_id:
                 external_nodes = self.db.list_external_nodes()
-                is_external_peer = any(node['name'] == peer_router_id for node in external_nodes)
+                is_external_peer = any(node["name"] == peer_router_id for node in external_nodes)
                 if is_external_peer:
                     logger.info(f"[ContainerUtils] Detected external node peer: {peer_router_id}")
 
@@ -713,9 +718,13 @@ class ContainerUtils(BaseManager):
             # This is needed for topology visualization to draw BGP links
             local_networks = self.db.get_daemon_networks(local_daemon)
             for local_net in local_networks:
-                local_net_ip = local_net['ipv4_address'].split('/')[0] if '/' in local_net['ipv4_address'] else local_net['ipv4_address']
-                local_net_prefix = local_net_ip.rsplit('.', 1)[0]  # Get network prefix (e.g., "192.168.50")
-                peer_prefix = peer_ip.rsplit('.', 1)[0]
+                local_net_ip = (
+                    local_net["ipv4_address"].split("/")[0]
+                    if "/" in local_net["ipv4_address"]
+                    else local_net["ipv4_address"]
+                )
+                local_net_prefix = local_net_ip.rsplit(".", 1)[0]  # Get network prefix (e.g., "192.168.50")
+                peer_prefix = peer_ip.rsplit(".", 1)[0]
 
                 if local_net_prefix == peer_prefix:
                     local_ip = local_net_ip
@@ -729,12 +738,12 @@ class ContainerUtils(BaseManager):
                 peer_asn=peer_asn,
                 local_asn=local_asn,
                 local_ip=local_ip,
-                peer_router_id=peer_router_id
+                peer_router_id=peer_router_id,
             )
 
             # If peer is an external node, skip live configuration (external nodes have no containers)
             if is_external_peer:
-                logger.info(f"[ContainerUtils] Peer is external node, saving to database only (no live configuration)")
+                logger.info("[ContainerUtils] Peer is external node, saving to database only (no live configuration)")
                 return {
                     "status": "success",
                     "message": f"BGP peer {peer_ip} to external node '{peer_router_id}' saved to database",
@@ -743,39 +752,38 @@ class ContainerUtils(BaseManager):
                     "peer_asn": peer_asn,
                     "peer_router_id": peer_router_id,
                     "is_external": True,
-                    "configured": False
+                    "configured": False,
                 }
 
             # Get the daemon's API port for live configuration
             try:
                 container = self.client.containers.get(local_daemon)
-                port_bindings = container.attrs.get('NetworkSettings', {}).get('Ports', {})
+                port_bindings = container.attrs.get("NetworkSettings", {}).get("Ports", {})
 
                 # Find the port mapping for port 5000 (daemon API)
                 api_port = None
-                if '5000/tcp' in port_bindings and port_bindings['5000/tcp']:
-                    host_port = port_bindings['5000/tcp'][0]['HostPort']
+                if "5000/tcp" in port_bindings and port_bindings["5000/tcp"]:
+                    host_port = port_bindings["5000/tcp"][0]["HostPort"]
                     api_port = int(host_port)
 
                 if not api_port:
                     logger.warning(f"Could not find API port for daemon '{local_daemon}', skipping live configuration")
                     return {
                         "status": "partial",
-                        "message": f"BGP peer {peer_ip} added to database but not configured on daemon (API port not found)",
+                        "message": f"BGP peer {peer_ip} added to database but not configured on daemon (API port "
+                        "not found)",
                         "local_daemon": local_daemon,
                         "peer_ip": peer_ip,
-                        "peer_asn": peer_asn
+                        "peer_asn": peer_asn,
                     }
 
                 # Configure the peer on the daemon via its API
                 import requests
+
                 api_host = self.get_daemon_api_host()
                 api_url = f"http://{api_host}:{api_port}/neighbor/{peer_ip}"
 
-                payload = {
-                    "remote_asn": peer_asn,
-                    "local_asn": local_asn
-                }
+                payload = {"remote_asn": peer_asn, "local_asn": local_asn}
 
                 response = requests.post(api_url, json=payload, timeout=10)
 
@@ -787,7 +795,7 @@ class ContainerUtils(BaseManager):
                         "local_daemon": local_daemon,
                         "peer_ip": peer_ip,
                         "peer_asn": peer_asn,
-                        "configured": True
+                        "configured": True,
                     }
                 else:
                     logger.warning(f"Failed to configure peer via API: {response.text}")
@@ -798,7 +806,7 @@ class ContainerUtils(BaseManager):
                         "peer_ip": peer_ip,
                         "peer_asn": peer_asn,
                         "configured": False,
-                        "error": response.text
+                        "error": response.text,
                     }
 
             except Exception as e:
@@ -810,11 +818,11 @@ class ContainerUtils(BaseManager):
                     "peer_ip": peer_ip,
                     "peer_asn": peer_asn,
                     "configured": False,
-                    "error": str(e)
+                    "error": str(e),
                 }
 
         except HTTPException:
             raise
         except Exception as e:
             logger.error(f"[ContainerUtils] Failed to add BGP peer: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to add BGP peer: {str(e)}")
+            raise HTTPException(status_code=500, detail=f"Failed to add BGP peer: {str(e)}") from e

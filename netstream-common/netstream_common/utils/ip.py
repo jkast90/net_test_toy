@@ -1,8 +1,8 @@
 """
 IP address utilities
 """
+
 import ipaddress
-from typing import Optional
 
 
 def is_valid_ip(ip: str) -> bool:
@@ -54,7 +54,7 @@ def ip_in_network(ip: str, network: str) -> bool:
         return False
 
 
-def allocate_next_ip(network: str, used_ips: list, skip_first: int = 1) -> Optional[str]:
+def allocate_next_ip(network: str, used_ips: list[str], skip_first: int = 1) -> str | None:
     """
     Allocate next available IP in network.
 

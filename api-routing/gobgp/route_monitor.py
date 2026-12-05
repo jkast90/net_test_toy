@@ -8,21 +8,21 @@ This module provides automated route monitoring and action-taking capabilities:
 """
 
 import asyncio
+import ipaddress
 import logging
-from typing import List, Dict, Callable, Optional, Any
+import os
+import re
+import sys
 from dataclasses import dataclass
 from enum import Enum
-import re
-import ipaddress
-import os
-import sys
-
-# Fix PyGoBGP import path issue
-pygobgp_api_path = '/usr/local/lib/python3.13/site-packages/pygobgp/api'
-if os.path.exists(pygobgp_api_path) and pygobgp_api_path not in sys.path:
-    sys.path.insert(0, pygobgp_api_path)
+from typing import Any
 
 import httpx
+
+# Fix PyGoBGP import path issue
+pygobgp_api_path = "/usr/local/lib/python3.13/site-packages/pygobgp/api"
+if os.path.exists(pygobgp_api_path) and pygobgp_api_path not in sys.path:
+    sys.path.insert(0, pygobgp_api_path)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -54,12 +54,13 @@ class ActionType(Enum):
 @dataclass
 class RouteCriteria:
     """Criteria for matching routes"""
+
     name: str
     match_type: MatchType
     pattern: str  # regex or prefix pattern
     description: str = ""
 
-    def matches(self, route: Dict[str, Any]) -> bool:
+    def matches(self, route: dict[str, Any]) -> bool:
         """Check if a route matches this criteria"""
         try:
             # Extract attributes (handle both nested and flat structures)
@@ -89,21 +90,22 @@ class RouteCriteria:
 
             # Try subnet match
             if "/" in self.pattern and "/" in prefix:
-                pattern_net = ipaddress.ip_network(self.pattern, strict=False)
-                prefix_net = ipaddress.ip_network(prefix, strict=False)
-                return prefix_net.subnet_of(pattern_net) or prefix_net == pattern_net
+                # Typed Any: subnet_of() raises TypeError for mixed IPv4/IPv6, which the except below turns into False
+                pattern_net: Any = ipaddress.ip_network(self.pattern, strict=False)
+                prefix_net: Any = ipaddress.ip_network(prefix, strict=False)
+                return bool(prefix_net.subnet_of(pattern_net) or prefix_net == pattern_net)
 
             # Try regex match
             return bool(re.match(self.pattern, prefix))
         except Exception:
             return False
 
-    def _match_as_path(self, as_path: List) -> bool:
+    def _match_as_path(self, as_path: list[Any]) -> bool:
         """Match AS path using regex"""
         as_path_str = " ".join(str(asn) for asn in as_path)
         return bool(re.search(self.pattern, as_path_str))
 
-    def _match_community(self, communities: List) -> bool:
+    def _match_community(self, communities: list[Any]) -> bool:
         """Match community string"""
         for comm in communities:
             if re.search(self.pattern, str(comm)):
@@ -118,10 +120,11 @@ class RouteCriteria:
 @dataclass
 class RouteAction:
     """Action to take on matching routes"""
-    action_type: ActionType
-    parameters: Dict[str, Any]
 
-    async def execute(self, route: Dict[str, Any], gobgp_manager) -> Dict[str, Any]:
+    action_type: ActionType
+    parameters: dict[str, Any]
+
+    async def execute(self, route: dict[str, Any], gobgp_manager: Any) -> dict[str, Any]:
         """Execute the action on a route"""
         result = {"action": self.action_type.value, "route": route["prefix"], "success": False}
 
@@ -132,7 +135,6 @@ class RouteAction:
             as_path = attrs.get("as_path") or route.get("as_path", [])
             communities = attrs.get("communities") or route.get("community", [])
             med = attrs.get("med") or route.get("med")
-            local_pref = attrs.get("local_pref") or route.get("local_pref")
 
             if self.action_type == ActionType.ACCEPT:
                 result["success"] = True
@@ -150,11 +152,12 @@ class RouteAction:
                 prefix, cidr = route["prefix"].split("/")
                 community = self.parameters.get("community", "")
                 gobgp_manager.advertise_route(
-                    prefix, cidr,
+                    prefix,
+                    cidr,
                     next_hop=next_hop,
                     community=community,
                     as_path=" ".join(str(a) for a in as_path) if as_path else None,
-                    med=med
+                    med=med,
                 )
                 result["success"] = True
                 result["message"] = f"Community set to {community}"
@@ -170,11 +173,12 @@ class RouteAction:
                     all_communities.append(new_community)
 
                 gobgp_manager.advertise_route(
-                    prefix, cidr,
+                    prefix,
+                    cidr,
                     next_hop=next_hop,
                     community=" ".join(all_communities),
                     as_path=" ".join(str(a) for a in as_path) if as_path else None,
-                    med=med
+                    med=med,
                 )
                 result["success"] = True
                 result["message"] = f"Added community {new_community} (total: {len(all_communities)})"
@@ -188,11 +192,12 @@ class RouteAction:
                 new_path = [prepend_asn] * count + list(as_path)
 
                 gobgp_manager.advertise_route(
-                    prefix, cidr,
+                    prefix,
+                    cidr,
                     next_hop=next_hop,
                     as_path=" ".join(str(a) for a in new_path),
                     community=" ".join(communities) if communities else None,
-                    med=med
+                    med=med,
                 )
                 result["success"] = True
                 result["message"] = f"Prepended AS {prepend_asn} x{count}"
@@ -203,11 +208,12 @@ class RouteAction:
                 new_med = self.parameters.get("med", 0)
 
                 gobgp_manager.advertise_route(
-                    prefix, cidr,
+                    prefix,
+                    cidr,
                     next_hop=next_hop,
                     med=new_med,
                     as_path=" ".join(str(a) for a in as_path) if as_path else None,
-                    community=" ".join(communities) if communities else None
+                    community=" ".join(communities) if communities else None,
                 )
                 result["success"] = True
                 result["message"] = f"MED set to {new_med}"
@@ -219,11 +225,12 @@ class RouteAction:
 
                 # Note: PyGoBGP v3 needs to support local_pref in advertise_route
                 gobgp_manager.advertise_route(
-                    prefix, cidr,
+                    prefix,
+                    cidr,
                     next_hop=next_hop,
                     as_path=" ".join(str(a) for a in as_path) if as_path else None,
                     community=" ".join(communities) if communities else None,
-                    med=med
+                    med=med,
                 )
                 result["success"] = True
                 result["message"] = f"Local preference set to {new_local_pref}"
@@ -240,11 +247,12 @@ class RouteAction:
                 summary_med = self.parameters.get("med", 50)
 
                 gobgp_manager.advertise_route(
-                    prefix, cidr,
+                    prefix,
+                    cidr,
                     next_hop=self.parameters.get("next_hop", next_hop),
                     community=summary_community,
                     as_path=str(gobgp_manager.asn),  # Originate locally
-                    med=summary_med
+                    med=summary_med,
                 )
                 result["success"] = True
                 result["message"] = f"Generated summary route {summary_prefix}"
@@ -269,7 +277,7 @@ class RouteAction:
 
         return result
 
-    async def _send_webhook(self, url: str, route: Dict[str, Any]):
+    async def _send_webhook(self, url: str, route: dict[str, Any]) -> None:
         """Send route data to webhook URL"""
         async with httpx.AsyncClient() as client:
             try:
@@ -279,9 +287,9 @@ class RouteAction:
                         "event": "route_matched",
                         "route": route,
                         "action": self.action_type.value,
-                        "parameters": self.parameters
+                        "parameters": self.parameters,
                     },
-                    timeout=5.0
+                    timeout=5.0,
                 )
                 response.raise_for_status()
                 logger.info(f"Webhook sent successfully to {url}")
@@ -292,13 +300,14 @@ class RouteAction:
 @dataclass
 class RoutePolicy:
     """Complete policy with criteria and actions"""
+
     name: str
-    criteria: List[RouteCriteria]
-    actions: List[RouteAction]
+    criteria: list[RouteCriteria]
+    actions: list[RouteAction]
     match_all: bool = True  # True = AND, False = OR
     enabled: bool = True
 
-    def matches(self, route: Dict[str, Any]) -> bool:
+    def matches(self, route: dict[str, Any]) -> bool:
         """Check if route matches this policy"""
         if not self.enabled:
             return False
@@ -313,7 +322,7 @@ class RoutePolicy:
         else:
             return any(matches)  # OR
 
-    async def execute_actions(self, route: Dict[str, Any], gobgp_manager) -> List[Dict]:
+    async def execute_actions(self, route: dict[str, Any], gobgp_manager: Any) -> list[dict[str, Any]]:
         """Execute all actions for this policy"""
         results = []
         for action in self.actions:
@@ -325,23 +334,23 @@ class RoutePolicy:
 class RouteMonitor:
     """Monitor routes and execute policies"""
 
-    def __init__(self, gobgp_manager):
+    def __init__(self, gobgp_manager: Any) -> None:
         self.gobgp_manager = gobgp_manager
-        self.policies: List[RoutePolicy] = []
-        self.route_cache: Dict[str, Dict] = {}  # prefix -> route data
+        self.policies: list[RoutePolicy] = []
+        self.route_cache: dict[str, dict[str, Any]] = {}  # prefix -> route data
         self.running = False
 
-    def add_policy(self, policy: RoutePolicy):
+    def add_policy(self, policy: RoutePolicy) -> None:
         """Add a route policy"""
         self.policies.append(policy)
         logger.info(f"Added policy: {policy.name}")
 
-    def remove_policy(self, name: str):
+    def remove_policy(self, name: str) -> None:
         """Remove a policy by name"""
         self.policies = [p for p in self.policies if p.name != name]
         logger.info(f"Removed policy: {name}")
 
-    def get_policies(self) -> List[Dict]:
+    def get_policies(self) -> list[dict[str, Any]]:
         """Get all policies as dicts"""
         return [
             {
@@ -349,12 +358,12 @@ class RouteMonitor:
                 "enabled": p.enabled,
                 "match_all": p.match_all,
                 "criteria_count": len(p.criteria),
-                "actions_count": len(p.actions)
+                "actions_count": len(p.actions),
             }
             for p in self.policies
         ]
 
-    async def check_route(self, route: Dict[str, Any]) -> List[Dict]:
+    async def check_route(self, route: dict[str, Any]) -> list[dict[str, Any]]:
         """Check a route against all policies and execute matching actions"""
         results = []
 
@@ -362,15 +371,11 @@ class RouteMonitor:
             if policy.matches(route):
                 logger.info(f"Route {route.get('prefix')} matched policy: {policy.name}")
                 action_results = await policy.execute_actions(route, self.gobgp_manager)
-                results.append({
-                    "policy": policy.name,
-                    "route": route.get("prefix"),
-                    "actions": action_results
-                })
+                results.append({"policy": policy.name, "route": route.get("prefix"), "actions": action_results})
 
         return results
 
-    async def monitor_routes(self, interval: int = 5):
+    async def monitor_routes(self, interval: int = 5) -> None:
         """Periodically monitor routes and check against policies"""
         self.running = True
         logger.info(f"Starting route monitor (interval={interval}s)")
@@ -401,12 +406,12 @@ class RouteMonitor:
                     logger.info(f"Route withdrawn: {prefix}")
                     del self.route_cache[prefix]
 
-            except Exception as e:
+            except Exception:
                 logger.exception("Error in route monitor loop")
 
             await asyncio.sleep(interval)
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the route monitor"""
         self.running = False
         logger.info("Route monitor stopped")

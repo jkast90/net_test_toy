@@ -2,8 +2,11 @@
 GRE Repository
 Handles GRE tunnel and link database operations
 """
+
 import logging
-from typing import Optional, List, Dict, Any
+import sqlite3
+from collections.abc import Callable, Iterable
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -11,26 +14,34 @@ logger = logging.getLogger(__name__)
 class GRERepository:
     """Repository for GRE tunnel and link database operations"""
 
-    def __init__(self, conn, get_active_topology_func):
+    def __init__(self, conn: sqlite3.Connection, get_active_topology_func: Callable[[], dict[str, Any] | None]) -> None:
         self.conn = conn
         self._get_active_topology = get_active_topology_func
 
-    def _row_to_dict(self, row) -> Optional[Dict[str, Any]]:
+    def _row_to_dict(self, row: sqlite3.Row | None) -> dict[str, Any] | None:
         if row is None:
             return None
         return dict(row)
 
-    def _rows_to_list(self, rows) -> List[Dict[str, Any]]:
+    def _rows_to_list(self, rows: Iterable[sqlite3.Row]) -> list[dict[str, Any]]:
         return [dict(row) for row in rows]
 
     # ========================================================================
     # GRE Links Methods (new model - single record per tunnel)
     # ========================================================================
 
-    def create_link(self, container1: str, container2: str, network: str,
-                    tunnel_ip1: str, tunnel_ip2: str, tunnel_network: str = "30",
-                    gre_key: Optional[int] = None, ttl: int = 64,
-                    topology_name: Optional[str] = None) -> int:
+    def create_link(
+        self,
+        container1: str,
+        container2: str,
+        network: str,
+        tunnel_ip1: str,
+        tunnel_ip2: str,
+        tunnel_network: str = "30",
+        gre_key: int | None = None,
+        ttl: int = 64,
+        topology_name: str | None = None,
+    ) -> int | None:
         """Create a GRE link between two containers. Returns link ID."""
         if topology_name is None:
             active_topo = self._get_active_topology()
@@ -43,8 +54,10 @@ class GRERepository:
             tunnel_ip1, tunnel_ip2 = tunnel_ip2, tunnel_ip1
 
         cursor = self.conn.cursor()
-        cursor.execute("""
-            INSERT INTO gre_links (topology_name, container1, container2, network, tunnel_ip1, tunnel_ip2, tunnel_network, gre_key, ttl)
+        cursor.execute(
+            """
+            INSERT INTO gre_links (topology_name, container1, container2, network,
+                tunnel_ip1, tunnel_ip2, tunnel_network, gre_key, ttl)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(topology_name, container1, container2) DO UPDATE SET
                 network = excluded.network,
@@ -53,27 +66,31 @@ class GRERepository:
                 tunnel_network = excluded.tunnel_network,
                 gre_key = excluded.gre_key,
                 ttl = excluded.ttl
-        """, (topology_name, container1, container2, network, tunnel_ip1, tunnel_ip2, tunnel_network, gre_key, ttl))
+        """,
+            (topology_name, container1, container2, network, tunnel_ip1, tunnel_ip2, tunnel_network, gre_key, ttl),
+        )
         self.conn.commit()
         logger.info(f"GRE link created between {container1} and {container2}")
         return cursor.lastrowid
 
-    def get_link(self, link_id: int) -> Optional[Dict[str, Any]]:
+    def get_link(self, link_id: int) -> dict[str, Any] | None:
         """Get a GRE link by ID."""
         cursor = self.conn.cursor()
         cursor.execute("SELECT * FROM gre_links WHERE id = ?", (link_id,))
         return self._row_to_dict(cursor.fetchone())
 
-    def list_links(self, topology_name: Optional[str] = None,
-                   container_name: Optional[str] = None) -> List[Dict[str, Any]]:
+    def list_links(self, topology_name: str | None = None, container_name: str | None = None) -> list[dict[str, Any]]:
         """List GRE links, optionally filtered by topology or container."""
         cursor = self.conn.cursor()
         if container_name:
-            cursor.execute("""
+            cursor.execute(
+                """
                 SELECT * FROM gre_links
                 WHERE (container1 = ? OR container2 = ?)
                 AND (topology_name = ? OR ? IS NULL)
-            """, (container_name, container_name, topology_name, topology_name))
+            """,
+                (container_name, container_name, topology_name, topology_name),
+            )
         elif topology_name:
             cursor.execute("SELECT * FROM gre_links WHERE topology_name = ?", (topology_name,))
         else:
@@ -87,8 +104,7 @@ class GRERepository:
         self.conn.commit()
         logger.info(f"GRE link {link_id} deleted")
 
-    def delete_link_by_containers(self, container1: str, container2: str,
-                                   topology_name: Optional[str] = None) -> None:
+    def delete_link_by_containers(self, container1: str, container2: str, topology_name: str | None = None) -> None:
         """Delete a GRE link by container names."""
         if topology_name is None:
             active_topo = self._get_active_topology()
@@ -99,10 +115,13 @@ class GRERepository:
             container1, container2 = container2, container1
 
         cursor = self.conn.cursor()
-        cursor.execute("""
+        cursor.execute(
+            """
             DELETE FROM gre_links
             WHERE topology_name = ? AND container1 = ? AND container2 = ?
-        """, (topology_name, container1, container2))
+        """,
+            (topology_name, container1, container2),
+        )
         self.conn.commit()
         logger.info(f"GRE link between {container1} and {container2} deleted")
 
@@ -117,18 +136,28 @@ class GRERepository:
     # GRE Tunnel Methods (legacy - per-container tunnel records)
     # ========================================================================
 
-    def create_tunnel(self, container_name: str, tunnel_name: str, local_ip: str,
-                      remote_ip: str, tunnel_ip: str, tunnel_network: str = "30",
-                      gre_key: Optional[int] = None, ttl: int = 64,
-                      topology_name: Optional[str] = None) -> None:
+    def create_tunnel(
+        self,
+        container_name: str,
+        tunnel_name: str,
+        local_ip: str,
+        remote_ip: str,
+        tunnel_ip: str,
+        tunnel_network: str | None = "30",
+        gre_key: int | None = None,
+        ttl: int | None = 64,
+        topology_name: str | None = None,
+    ) -> None:
         """Create or update a GRE tunnel record"""
         if topology_name is None:
             active_topo = self._get_active_topology()
             topology_name = active_topo["name"] if active_topo else "default"
 
         cursor = self.conn.cursor()
-        cursor.execute("""
-            INSERT INTO gre_tunnels (container_name, tunnel_name, topology_name, local_ip, remote_ip, tunnel_ip, tunnel_network, gre_key, ttl)
+        cursor.execute(
+            """
+            INSERT INTO gre_tunnels (container_name, tunnel_name, topology_name, local_ip,
+                remote_ip, tunnel_ip, tunnel_network, gre_key, ttl)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(container_name, tunnel_name) DO UPDATE SET
                 topology_name = excluded.topology_name,
@@ -138,18 +167,21 @@ class GRERepository:
                 tunnel_network = excluded.tunnel_network,
                 gre_key = excluded.gre_key,
                 ttl = excluded.ttl
-        """, (container_name, tunnel_name, topology_name, local_ip, remote_ip, tunnel_ip, tunnel_network, gre_key, ttl))
+        """,
+            (container_name, tunnel_name, topology_name, local_ip, remote_ip, tunnel_ip, tunnel_network, gre_key, ttl),
+        )
         self.conn.commit()
         logger.info(f"GRE tunnel '{tunnel_name}' saved for container '{container_name}'")
 
-    def get_tunnel(self, container_name: str, tunnel_name: str) -> Optional[Dict[str, Any]]:
+    def get_tunnel(self, container_name: str, tunnel_name: str) -> dict[str, Any] | None:
         """Get a specific GRE tunnel"""
         cursor = self.conn.cursor()
-        cursor.execute("SELECT * FROM gre_tunnels WHERE container_name = ? AND tunnel_name = ?", (container_name, tunnel_name))
+        cursor.execute(
+            "SELECT * FROM gre_tunnels WHERE container_name = ? AND tunnel_name = ?", (container_name, tunnel_name)
+        )
         return self._row_to_dict(cursor.fetchone())
 
-    def list_tunnels(self, container_name: Optional[str] = None,
-                     topology_name: Optional[str] = None) -> List[Dict[str, Any]]:
+    def list_tunnels(self, container_name: str | None = None, topology_name: str | None = None) -> list[dict[str, Any]]:
         """List GRE tunnels, optionally filtered by container or topology"""
         cursor = self.conn.cursor()
         if container_name:
@@ -163,6 +195,8 @@ class GRERepository:
     def delete_tunnel(self, container_name: str, tunnel_name: str) -> None:
         """Delete a GRE tunnel"""
         cursor = self.conn.cursor()
-        cursor.execute("DELETE FROM gre_tunnels WHERE container_name = ? AND tunnel_name = ?", (container_name, tunnel_name))
+        cursor.execute(
+            "DELETE FROM gre_tunnels WHERE container_name = ? AND tunnel_name = ?", (container_name, tunnel_name)
+        )
         self.conn.commit()
         logger.info(f"GRE tunnel '{tunnel_name}' deleted from container '{container_name}'")

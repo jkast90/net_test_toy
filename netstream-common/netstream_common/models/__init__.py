@@ -2,9 +2,9 @@
 Shared data models for NetStream services
 """
 
-from .bgp import RouteAttributes, NeighborAttributes, PolicyDefinition
+from .bgp import NeighborAttributes, PolicyDefinition, RouteAttributes
 from .container import DaemonConfig, HostConfig
-from .network import NetworkConfig, InterfaceConfig
+from .network import InterfaceConfig, NetworkConfig
 from .topology import TopologyConfig
 
 __all__ = [

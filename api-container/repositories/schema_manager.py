@@ -1,8 +1,9 @@
 """
 Schema Manager - Handles database table creation and migrations
 """
-import logging
 
+import logging
+import sqlite3
 
 logger = logging.getLogger(__name__)
 
@@ -10,11 +11,11 @@ logger = logging.getLogger(__name__)
 class SchemaManager:
     """Manages database schema - tables and migrations"""
 
-    def __init__(self, conn):
+    def __init__(self, conn: sqlite3.Connection) -> None:
         """Initialize with database connection"""
         self.conn = conn
 
-    def run_migrations(self):
+    def run_migrations(self) -> None:
         """Run database migrations to update schema"""
         cursor = self.conn.cursor()
 
@@ -22,7 +23,7 @@ class SchemaManager:
             # Migration 1: Add topology_name to networks table
             cursor.execute("PRAGMA table_info(networks)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'topology_name' not in columns and 'name' in columns:
+            if "topology_name" not in columns and "name" in columns:
                 logger.info("Running migration: Adding topology_name to networks table")
                 cursor.execute("ALTER TABLE networks ADD COLUMN topology_name TEXT DEFAULT 'default'")
                 self.conn.commit()
@@ -30,7 +31,7 @@ class SchemaManager:
             # Migration 2: Add topology_name to daemons table
             cursor.execute("PRAGMA table_info(daemons)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'topology_name' not in columns and 'name' in columns:
+            if "topology_name" not in columns and "name" in columns:
                 logger.info("Running migration: Adding topology_name to daemons table")
                 cursor.execute("ALTER TABLE daemons ADD COLUMN topology_name TEXT DEFAULT 'default'")
                 self.conn.commit()
@@ -38,7 +39,7 @@ class SchemaManager:
             # Migration 3: Add topology_name to hosts table
             cursor.execute("PRAGMA table_info(hosts)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'topology_name' not in columns and 'name' in columns:
+            if "topology_name" not in columns and "name" in columns:
                 logger.info("Running migration: Adding topology_name to hosts table")
                 cursor.execute("ALTER TABLE hosts ADD COLUMN topology_name TEXT DEFAULT 'default'")
                 self.conn.commit()
@@ -46,7 +47,7 @@ class SchemaManager:
             # Migration 4: Add topology_name to gre_tunnels table
             cursor.execute("PRAGMA table_info(gre_tunnels)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'topology_name' not in columns and 'container_name' in columns:
+            if "topology_name" not in columns and "container_name" in columns:
                 logger.info("Running migration: Adding topology_name to gre_tunnels table")
                 cursor.execute("ALTER TABLE gre_tunnels ADD COLUMN topology_name TEXT DEFAULT 'default'")
                 self.conn.commit()
@@ -58,7 +59,7 @@ class SchemaManager:
             # Migration 6: Add map positions to daemons table
             cursor.execute("PRAGMA table_info(daemons)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'map_x' not in columns and 'name' in columns:
+            if "map_x" not in columns and "name" in columns:
                 logger.info("Running migration: Adding map_x, map_y to daemons table")
                 cursor.execute("ALTER TABLE daemons ADD COLUMN map_x REAL")
                 cursor.execute("ALTER TABLE daemons ADD COLUMN map_y REAL")
@@ -67,7 +68,7 @@ class SchemaManager:
             # Migration 7: Add map positions to hosts table
             cursor.execute("PRAGMA table_info(hosts)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'map_x' not in columns and 'name' in columns:
+            if "map_x" not in columns and "name" in columns:
                 logger.info("Running migration: Adding map_x, map_y to hosts table")
                 cursor.execute("ALTER TABLE hosts ADD COLUMN map_x REAL")
                 cursor.execute("ALTER TABLE hosts ADD COLUMN map_y REAL")
@@ -76,7 +77,7 @@ class SchemaManager:
             # Migration 8: Add map positions to networks table
             cursor.execute("PRAGMA table_info(networks)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'map_x' not in columns and 'name' in columns:
+            if "map_x" not in columns and "name" in columns:
                 logger.info("Running migration: Adding map_x, map_y to networks table")
                 cursor.execute("ALTER TABLE networks ADD COLUMN map_x REAL")
                 cursor.execute("ALTER TABLE networks ADD COLUMN map_y REAL")
@@ -85,7 +86,7 @@ class SchemaManager:
             # Migration 9: Add management_network to topologies table
             cursor.execute("PRAGMA table_info(topologies)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'management_network' not in columns and 'name' in columns:
+            if "management_network" not in columns and "name" in columns:
                 logger.info("Running migration: Adding management_network to topologies table")
                 cursor.execute("ALTER TABLE topologies ADD COLUMN management_network TEXT")
                 self.conn.commit()
@@ -93,7 +94,7 @@ class SchemaManager:
             # Migration 10: Add ip_counter to topologies table
             cursor.execute("PRAGMA table_info(topologies)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'ip_counter' not in columns and 'name' in columns:
+            if "ip_counter" not in columns and "name" in columns:
                 logger.info("Running migration: Adding ip_counter to topologies table")
                 cursor.execute("ALTER TABLE topologies ADD COLUMN ip_counter INTEGER DEFAULT 0")
                 self.conn.commit()
@@ -102,7 +103,7 @@ class SchemaManager:
             # Check if bgp_peers table exists and has the old foreign key
             cursor.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='bgp_peers'")
             result = cursor.fetchone()
-            if result and 'FOREIGN KEY (local_daemon) REFERENCES daemons(name)' in result[0]:
+            if result and "FOREIGN KEY (local_daemon) REFERENCES daemons(name)" in result[0]:
                 logger.info("Running migration: Removing foreign key constraint from bgp_peers table")
                 # In SQLite, we need to recreate the table without the foreign key
                 # First, rename the old table
@@ -140,7 +141,7 @@ class SchemaManager:
             # Migration 12: Add external flag to networks table
             cursor.execute("PRAGMA table_info(networks)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'external' not in columns and 'name' in columns:
+            if "external" not in columns and "name" in columns:
                 logger.info("Running migration: Adding external flag to networks table")
                 cursor.execute("ALTER TABLE networks ADD COLUMN external BOOLEAN DEFAULT 0")
                 self.conn.commit()
@@ -148,7 +149,7 @@ class SchemaManager:
             # Migration 13: Add color column to daemons table
             cursor.execute("PRAGMA table_info(daemons)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'color' not in columns and 'name' in columns:
+            if "color" not in columns and "name" in columns:
                 logger.info("Running migration: Adding color column to daemons table")
                 cursor.execute("ALTER TABLE daemons ADD COLUMN color TEXT")
                 self.conn.commit()
@@ -156,7 +157,7 @@ class SchemaManager:
             # Migration 14: Add color column to hosts table
             cursor.execute("PRAGMA table_info(hosts)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'color' not in columns and 'name' in columns:
+            if "color" not in columns and "name" in columns:
                 logger.info("Running migration: Adding color column to hosts table")
                 cursor.execute("ALTER TABLE hosts ADD COLUMN color TEXT")
                 self.conn.commit()
@@ -164,7 +165,7 @@ class SchemaManager:
             # Migration 15: Add color column to external_nodes table
             cursor.execute("PRAGMA table_info(external_nodes)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'color' not in columns and 'name' in columns:
+            if "color" not in columns and "name" in columns:
                 logger.info("Running migration: Adding color column to external_nodes table")
                 cursor.execute("ALTER TABLE external_nodes ADD COLUMN color TEXT")
                 self.conn.commit()
@@ -173,7 +174,7 @@ class SchemaManager:
             # Check if old schema exists (missing daemon1_ip column)
             cursor.execute("PRAGMA table_info(bgp_sessions)")
             columns = [col[1] for col in cursor.fetchall()]
-            if columns and 'daemon1_ip' not in columns:
+            if columns and "daemon1_ip" not in columns:
                 logger.info("Running migration: Recreating bgp_sessions table with IPs and ASNs")
                 # Drop the old table (it's new and likely has no critical data)
                 cursor.execute("DROP TABLE IF EXISTS bgp_sessions")
@@ -183,7 +184,7 @@ class SchemaManager:
             # Migration 17: Add arc column to bgp_sessions table for line curvature
             cursor.execute("PRAGMA table_info(bgp_sessions)")
             columns = [col[1] for col in cursor.fetchall()]
-            if columns and 'arc' not in columns:
+            if columns and "arc" not in columns:
                 logger.info("Running migration: Adding arc column to bgp_sessions table")
                 cursor.execute("ALTER TABLE bgp_sessions ADD COLUMN arc REAL DEFAULT 0")
                 self.conn.commit()
@@ -191,7 +192,7 @@ class SchemaManager:
             # Migration 18: Change topology_taps from interface_name to network_name
             cursor.execute("PRAGMA table_info(topology_taps)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'interface_name' in columns and 'network_name' not in columns:
+            if "interface_name" in columns and "network_name" not in columns:
                 logger.info("Running migration: Changing topology_taps from interface_name to network_name")
                 # Rename old table
                 cursor.execute("ALTER TABLE topology_taps RENAME TO topology_taps_old")
@@ -220,7 +221,7 @@ class SchemaManager:
             # Migration 19: Add arc column to gre_links table for line curvature
             cursor.execute("PRAGMA table_info(gre_links)")
             columns = [col[1] for col in cursor.fetchall()]
-            if columns and 'arc' not in columns:
+            if columns and "arc" not in columns:
                 logger.info("Running migration: Adding arc column to gre_links table")
                 cursor.execute("ALTER TABLE gre_links ADD COLUMN arc REAL DEFAULT 0")
                 self.conn.commit()
@@ -228,7 +229,7 @@ class SchemaManager:
             # Migration 20: Add parent_interface column to networks table for macvlan/ipvlan
             cursor.execute("PRAGMA table_info(networks)")
             columns = [col[1] for col in cursor.fetchall()]
-            if 'parent_interface' not in columns and 'name' in columns:
+            if "parent_interface" not in columns and "name" in columns:
                 logger.info("Running migration: Adding parent_interface column to networks table")
                 cursor.execute("ALTER TABLE networks ADD COLUMN parent_interface TEXT")
                 self.conn.commit()
@@ -237,7 +238,7 @@ class SchemaManager:
             logger.error(f"Migration failed: {e}")
             # Don't raise - continue with table creation
 
-    def create_tables(self):
+    def create_tables(self) -> None:
         """Create database tables if they don't exist"""
         cursor = self.conn.cursor()
 
@@ -444,23 +445,23 @@ class SchemaManager:
         # Add new columns to existing bgp_peers table (migration)
         try:
             cursor.execute("ALTER TABLE bgp_peers ADD COLUMN local_asn INTEGER")
-        except:
+        except Exception:
             pass  # Column already exists
         try:
             cursor.execute("ALTER TABLE bgp_peers ADD COLUMN local_ip TEXT")
-        except:
+        except Exception:
             pass
         try:
             cursor.execute("ALTER TABLE bgp_peers ADD COLUMN address_families TEXT")
-        except:
+        except Exception:
             pass
         try:
             cursor.execute("ALTER TABLE bgp_peers ADD COLUMN auth_key TEXT")
-        except:
+        except Exception:
             pass
         try:
             cursor.execute("ALTER TABLE bgp_peers ADD COLUMN description TEXT")
-        except:
+        except Exception:
             pass
 
         # BGP routes table

@@ -10,15 +10,13 @@ import asyncio
 import logging
 import threading
 import time
-import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Dict, Optional
+from datetime import UTC, datetime
 
 from starlette.websockets import WebSocket, WebSocketState
-
 from traffic_tester.test_runner.traffic_controller import TrafficController
 from traffic_tester.test_runner.traffic_test import TrafficTest
+
 from netknight.models import TrafficTestArgs
 
 logger = logging.getLogger("default")
@@ -31,10 +29,10 @@ class TrafficTestSession:
     test_id: str
     args: TrafficTestArgs
     controller: TrafficController
-    test_obj: Optional[TrafficTest] = None
+    test_obj: TrafficTest | None = None
     listeners: list[WebSocket] = field(default_factory=list)
     output_history: list[str] = field(default_factory=list)
-    init_time: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    init_time: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
     is_running: bool = False
 
     def to_dict(self) -> dict:
@@ -63,7 +61,7 @@ class TrafficTestSession:
         if not isinstance(text, (str, bytes)):
             text = str(text)
 
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
         stamped_text = f"[{timestamp}] {text}"
 
         self.output_history.append(stamped_text)
@@ -91,7 +89,7 @@ class TrafficTestManager:
     """Manages all traffic test sessions."""
 
     def __init__(self):
-        self.sessions: Dict[str, TrafficTestSession] = {}
+        self.sessions: dict[str, TrafficTestSession] = {}
         self.active_ws_connections: list[WebSocket] = []
         self._lock = threading.Lock()
 
@@ -136,7 +134,7 @@ class TrafficTestManager:
 
     def _broadcast_sync(self, session: TrafficTestSession, text: str):
         """Synchronous version of broadcast for use in threads."""
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
         stamped_text = f"[{timestamp}] {text}"
         session.output_history.append(stamped_text)
         logger.info(stamped_text)
@@ -201,7 +199,7 @@ class TrafficTestManager:
         loop = asyncio.get_event_loop()
         await loop.run_in_executor(None, run_test)
 
-    def get_session(self, test_id: str) -> Optional[TrafficTestSession]:
+    def get_session(self, test_id: str) -> TrafficTestSession | None:
         """Get a session by test_id."""
         with self._lock:
             return self.sessions.get(test_id)

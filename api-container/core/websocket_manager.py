@@ -2,11 +2,14 @@
 WebSocket Connection Management
 Manages WebSocket connections for proxying data streams
 """
-import logging
-from typing import Set
-from fastapi import WebSocket
-import websockets
 
+import asyncio
+import logging
+from typing import cast
+
+import websockets
+from fastapi import WebSocket
+from websockets.asyncio.client import ClientConnection
 
 logger = logging.getLogger("container-api")
 
@@ -14,28 +17,28 @@ logger = logging.getLogger("container-api")
 class ConnectionManager:
     """Manages WebSocket connections for proxying data streams"""
 
-    def __init__(self):
-        self.active_connections: Set[WebSocket] = set()
-        self.relay_task = None
-        self.source_ws = None
+    def __init__(self) -> None:
+        self.active_connections: set[WebSocket] = set()
+        self.relay_task: asyncio.Task[None] | None = None
+        self.source_ws: ClientConnection | None = None
 
-    async def connect(self, websocket: WebSocket):
+    async def connect(self, websocket: WebSocket) -> None:
         """Accept a new WebSocket connection"""
         await websocket.accept()
         self.active_connections.add(websocket)
         logger.info(f"WebSocket client connected. Total: {len(self.active_connections)}")
 
-    def disconnect(self, websocket: WebSocket):
+    def disconnect(self, websocket: WebSocket) -> None:
         """Remove a WebSocket connection"""
         self.active_connections.discard(websocket)
         logger.info(f"WebSocket client disconnected. Total: {len(self.active_connections)}")
 
-    async def broadcast(self, message: str):
+    async def broadcast(self, message: str | bytes) -> None:
         """Broadcast message to all connected clients"""
         disconnected = set()
         for connection in self.active_connections:
             try:
-                await connection.send_text(message)
+                await connection.send_text(cast(str, message))
             except Exception as e:
                 logger.error(f"Error sending to client: {e}")
                 disconnected.add(connection)
@@ -44,7 +47,7 @@ class ConnectionManager:
         for conn in disconnected:
             self.disconnect(conn)
 
-    async def relay_from_source(self, source_url: str):
+    async def relay_from_source(self, source_url: str) -> None:
         """Connect to source WebSocket and relay messages to all clients"""
         try:
             logger.info(f"Connecting to source WebSocket: {source_url}")

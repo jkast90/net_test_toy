@@ -3,11 +3,13 @@ Event-Driven Routing with Webhooks
 Handles BGP events and triggers webhooks for automation
 """
 
-import threading
-import requests
 import logging
-from typing import List, Callable, Dict
-from datetime import datetime
+import threading
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import Any
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -23,13 +25,15 @@ class EventWebhookManager:
     4. Executes custom callback functions
     """
 
-    def __init__(self):
-        self.webhooks: List[Dict] = []
-        self.callbacks: List[Callable] = []
-        self.event_watcher_thread = None
+    def __init__(self) -> None:
+        self.webhooks: list[dict[str, Any]] = []
+        self.callbacks: list[Callable[[dict[str, Any]], Any]] = []
+        self.event_watcher_thread: threading.Thread | None = None
         self.is_running = False
 
-    def add_webhook(self, url: str, events: List[str] = None, peer_filter: str = None, enabled: bool = True):
+    def add_webhook(
+        self, url: str, events: list[str] | None = None, peer_filter: str | None = None, enabled: bool = True
+    ) -> None:
         """
         Add a webhook URL to receive BGP events.
 
@@ -40,29 +44,29 @@ class EventWebhookManager:
             enabled: Enable/disable webhook
         """
         if events is None:
-            events = ['peer', 'table']
+            events = ["peer", "table"]
 
         webhook = {
-            'url': url,
-            'events': events,
-            'peer_filter': peer_filter,
-            'enabled': enabled,
-            'created_at': datetime.utcnow().isoformat()
+            "url": url,
+            "events": events,
+            "peer_filter": peer_filter,
+            "enabled": enabled,
+            "created_at": datetime.now(UTC).replace(tzinfo=None).isoformat(),
         }
 
         self.webhooks.append(webhook)
         logger.info(f"[Event Webhook] Added webhook: {url} for events {events}")
 
-    def remove_webhook(self, url: str):
+    def remove_webhook(self, url: str) -> None:
         """Remove a webhook by URL"""
-        self.webhooks = [w for w in self.webhooks if w['url'] != url]
+        self.webhooks = [w for w in self.webhooks if w["url"] != url]
         logger.info(f"[Event Webhook] Removed webhook: {url}")
 
-    def list_webhooks(self) -> List[Dict]:
+    def list_webhooks(self) -> list[dict[str, Any]]:
         """List all configured webhooks"""
         return self.webhooks
 
-    def add_callback(self, callback: Callable):
+    def add_callback(self, callback: Callable[[dict[str, Any]], Any]) -> None:
         """
         Add a custom Python callback function for events.
 
@@ -74,7 +78,7 @@ class EventWebhookManager:
         self.callbacks.append(callback)
         logger.info(f"[Event Callback] Added custom callback: {callback.__name__}")
 
-    def handle_event(self, event: Dict):
+    def handle_event(self, event: dict[str, Any]) -> None:
         """
         Handle incoming BGP event.
 
@@ -84,31 +88,31 @@ class EventWebhookManager:
         if not event:
             return
 
-        event_type = event.get('type')
+        event_type = event.get("type")
         logger.debug(f"[Event Handler] Processing event type: {event_type}")
 
         # Add timestamp
-        event['timestamp'] = datetime.utcnow().isoformat()
+        event["timestamp"] = datetime.now(UTC).replace(tzinfo=None).isoformat()
 
         # Send to webhooks
         for webhook in self.webhooks:
-            if not webhook['enabled']:
+            if not webhook["enabled"]:
                 continue
 
             # Filter by event type
-            if event_type not in webhook['events']:
+            if event_type not in webhook["events"]:
                 continue
 
             # Filter by peer (if specified)
-            if webhook['peer_filter']:
-                if event_type == 'peer':
-                    peer_address = event.get('peer', {}).get('address')
-                    if peer_address != webhook['peer_filter']:
+            if webhook["peer_filter"]:
+                if event_type == "peer":
+                    peer_address = event.get("peer", {}).get("address")
+                    if peer_address != webhook["peer_filter"]:
                         continue
 
             # Send webhook
             try:
-                self._send_webhook(webhook['url'], event)
+                self._send_webhook(webhook["url"], event)
             except Exception as e:
                 logger.error(f"[Event Webhook] Failed to send webhook to {webhook['url']}: {e}")
 
@@ -119,15 +123,10 @@ class EventWebhookManager:
             except Exception as e:
                 logger.error(f"[Event Callback] Error in callback {callback.__name__}: {e}")
 
-    def _send_webhook(self, url: str, event: Dict):
+    def _send_webhook(self, url: str, event: dict[str, Any]) -> None:
         """Send HTTP POST to webhook URL"""
         try:
-            response = requests.post(
-                url,
-                json=event,
-                headers={'Content-Type': 'application/json'},
-                timeout=5
-            )
+            response = requests.post(url, json=event, headers={"Content-Type": "application/json"}, timeout=5)
 
             if response.status_code < 300:
                 logger.debug(f"[Event Webhook] Sent event to {url}: {response.status_code}")
@@ -139,7 +138,7 @@ class EventWebhookManager:
         except requests.exceptions.RequestException as e:
             logger.error(f"[Event Webhook] Request error to {url}: {e}")
 
-    def start(self, gobgp_manager, peer_address=None, table_type=None):
+    def start(self, gobgp_manager: Any, peer_address: str | None = None, table_type: str | None = None) -> None:
         """
         Start the event watcher in a background thread.
 
@@ -154,15 +153,13 @@ class EventWebhookManager:
 
         self.is_running = True
 
-        def watch_events():
+        def watch_events() -> None:
             try:
                 logger.info("[Event Watcher] Starting event monitoring thread...")
                 gobgp_manager.start_event_watcher(
-                    callback=self.handle_event,
-                    peer_address=peer_address,
-                    table_type=table_type
+                    callback=self.handle_event, peer_address=peer_address, table_type=table_type
                 )
-            except Exception as e:
+            except Exception:
                 logger.exception("[Event Watcher] Event watcher thread stopped with error")
                 self.is_running = False
 
@@ -170,7 +167,7 @@ class EventWebhookManager:
         self.event_watcher_thread.start()
         logger.info("[Event Watcher] Event monitoring thread started")
 
-    def stop(self):
+    def stop(self) -> None:
         """Stop the event watcher"""
         if not self.is_running:
             return
@@ -184,7 +181,7 @@ event_webhook_manager = EventWebhookManager()
 
 
 # Example callback for event-driven routing decisions
-def example_route_policy_callback(event: Dict):
+def example_route_policy_callback(event: dict[str, Any]) -> None:
     """
     Example callback demonstrating event-driven routing decisions.
 
@@ -194,13 +191,13 @@ def example_route_policy_callback(event: Dict):
     - Update route policies dynamically
     - Send alerts to monitoring systems
     """
-    event_type = event.get('type')
+    event_type = event.get("type")
 
-    if event_type == 'peer':
+    if event_type == "peer":
         # Peer state change
-        peer = event.get('peer', {})
-        address = peer.get('address')
-        state = peer.get('state')
+        peer = event.get("peer", {})
+        address = peer.get("address")
+        state = peer.get("state")
 
         logger.info(f"[Route Policy] Peer {address} changed state to {state}")
 
@@ -208,13 +205,13 @@ def example_route_policy_callback(event: Dict):
         # if state == 1:  # PEER_DOWN
         #     logger.info(f"[Route Policy] Peer {address} is down - triggering route withdrawal")
 
-    elif event_type == 'table':
+    elif event_type == "table":
         # Route update
-        paths = event.get('paths', [])
+        paths = event.get("paths", [])
 
         for path in paths:
-            is_withdraw = path.get('is_withdraw', False)
-            nlri = path.get('nlri')
+            is_withdraw = path.get("is_withdraw", False)
+            nlri = path.get("nlri")
 
             if is_withdraw:
                 logger.info(f"[Route Policy] Route withdrawn: {nlri}")

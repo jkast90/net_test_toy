@@ -6,10 +6,11 @@ and broadcasts them via WebSocket to connected UI clients
 
 import asyncio
 import logging
-from typing import Optional
-import grpc
+from typing import Any
 
+import grpc
 from pygobgp import PyGoBGP
+
 from ..common.websocket_manager import ws_manager
 
 logger = logging.getLogger("gobgp-streaming-monitor")
@@ -21,11 +22,11 @@ class GoBGPStreamingMonitor:
     def __init__(self, host: str = "localhost", port: int = 50051):
         self.host = host
         self.port = port
-        self.client: Optional[PyGoBGP] = None
-        self.monitoring_task: Optional[asyncio.Task] = None
+        self.client: Any = None  # a PyGoBGP, created in start()
+        self.monitoring_task: asyncio.Task[None] | None = None
         self.running = False
 
-    async def start(self):
+    async def start(self) -> None:
         """Start the streaming monitor"""
         if self.running:
             logger.warning("Streaming monitor already running")
@@ -36,7 +37,12 @@ class GoBGPStreamingMonitor:
         self.monitoring_task = asyncio.create_task(self._monitor_table_changes())
         logger.info(f"GoBGP streaming monitor started (connected to {self.host}:{self.port})")
 
-    async def stop(self):
+    def _stopped(self) -> bool:
+        # stop() flips `running` from another task; going through a method keeps
+        # mypy from narrowing it to True inside the `while self.running` loops.
+        return not self.running
+
+    async def stop(self) -> None:
         """Stop the streaming monitor"""
         self.running = False
         if self.monitoring_task:
@@ -47,7 +53,7 @@ class GoBGPStreamingMonitor:
                 pass
         logger.info("GoBGP streaming monitor stopped")
 
-    async def _monitor_table_changes(self):
+    async def _monitor_table_changes(self) -> None:
         """Monitor GoBGP routing table changes using MonitorTable gRPC stream"""
         retry_delay = 5
         max_retry_delay = 60
@@ -59,7 +65,7 @@ class GoBGPStreamingMonitor:
                 # Use PyGoBGP's monitor_table method to stream table changes
                 # This is a blocking call that streams route updates
                 for event in self.client.monitor_table():
-                    if not self.running:
+                    if self._stopped():
                         break
 
                     await self._process_table_event(event)
@@ -69,7 +75,7 @@ class GoBGPStreamingMonitor:
 
             except grpc.RpcError as e:
                 logger.error(f"gRPC error in MonitorTable stream: {e.code()} - {e.details()}")
-                if not self.running:
+                if self._stopped():
                     break
 
                 logger.info(f"Retrying in {retry_delay} seconds...")
@@ -78,14 +84,14 @@ class GoBGPStreamingMonitor:
 
             except Exception as e:
                 logger.exception(f"Unexpected error in MonitorTable stream: {e}")
-                if not self.running:
+                if self._stopped():
                     break
 
                 logger.info(f"Retrying in {retry_delay} seconds...")
                 await asyncio.sleep(retry_delay)
                 retry_delay = min(retry_delay * 2, max_retry_delay)
 
-    async def _process_table_event(self, event: dict):
+    async def _process_table_event(self, event: dict[str, Any]) -> None:
         """Process a routing table change event and broadcast to WebSocket clients"""
         try:
             # Event structure from PyGoBGP monitor_table:
@@ -115,7 +121,7 @@ class GoBGPStreamingMonitor:
                 "local_pref": path.get("local_pref"),
                 "med": path.get("med"),
                 "origin": path.get("origin"),
-                "best": path.get("best", False)
+                "best": path.get("best", False),
             }
 
             # Broadcast to WebSocket clients
@@ -127,7 +133,7 @@ class GoBGPStreamingMonitor:
         except Exception as e:
             logger.exception(f"Error processing table event: {e}")
 
-    async def monitor_peer_state(self):
+    async def monitor_peer_state(self) -> None:
         """Monitor BGP peer state changes (separate stream)"""
         retry_delay = 5
         max_retry_delay = 60
@@ -138,7 +144,7 @@ class GoBGPStreamingMonitor:
 
                 # Use PyGoBGP's monitor_peer method to stream peer state changes
                 for peer_event in self.client.monitor_peer():
-                    if not self.running:
+                    if self._stopped():
                         break
 
                     await self._process_peer_event(peer_event)
@@ -146,7 +152,7 @@ class GoBGPStreamingMonitor:
 
             except grpc.RpcError as e:
                 logger.error(f"gRPC error in MonitorPeer stream: {e.code()} - {e.details()}")
-                if not self.running:
+                if self._stopped():
                     break
 
                 await asyncio.sleep(retry_delay)
@@ -154,13 +160,13 @@ class GoBGPStreamingMonitor:
 
             except Exception as e:
                 logger.exception(f"Unexpected error in MonitorPeer stream: {e}")
-                if not self.running:
+                if self._stopped():
                     break
 
                 await asyncio.sleep(retry_delay)
                 retry_delay = min(retry_delay * 2, max_retry_delay)
 
-    async def _process_peer_event(self, event: dict):
+    async def _process_peer_event(self, event: dict[str, Any]) -> None:
         """Process a peer state change event"""
         try:
             # Extract neighbor information
@@ -169,7 +175,7 @@ class GoBGPStreamingMonitor:
                 "state": event.get("state"),
                 "remote_as": event.get("remote_as"),
                 "uptime": event.get("uptime"),
-                "fsm_state": event.get("fsm_state")
+                "fsm_state": event.get("fsm_state"),
             }
 
             await ws_manager.broadcast_neighbor_update(neighbor_data, backend="gobgp")
@@ -181,7 +187,7 @@ class GoBGPStreamingMonitor:
 
 
 # Global streaming monitor instance
-gobgp_stream_monitor: Optional[GoBGPStreamingMonitor] = None
+gobgp_stream_monitor: GoBGPStreamingMonitor | None = None
 
 
 def get_streaming_monitor() -> GoBGPStreamingMonitor:

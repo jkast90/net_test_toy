@@ -2,19 +2,27 @@
 NetFlow Configuration Routes
 Handles NetFlow/IPFIX configuration for BGP daemons and hosts
 """
-from fastapi import APIRouter, HTTPException, Query, Path
-from ..models import NetFlowConfig
-import logging
+
 import json
+import logging
 import re
 from pathlib import Path as PathLib
+from typing import TYPE_CHECKING, Any
 
+from fastapi import APIRouter, FastAPI, HTTPException
+
+from ..models import NetFlowConfig
+
+if TYPE_CHECKING:
+    from ..core.container_manager import ContainerManager
 
 router = APIRouter(prefix="/daemons", tags=["netflow"])
 logger = logging.getLogger(__name__)
 
 
-def configure_gobgp_netflow(container_manager, daemon_name: str, daemon_info: dict, config: NetFlowConfig) -> dict:
+def configure_gobgp_netflow(
+    container_manager: "ContainerManager", daemon_name: str, daemon_info: dict[str, Any], config: NetFlowConfig
+) -> dict[str, Any]:
     """Configure NetFlow using shared mounted config"""
     try:
         # Prepare NetFlow configuration
@@ -25,7 +33,7 @@ def configure_gobgp_netflow(container_manager, daemon_name: str, daemon_info: di
             "version": config.version,
             "sampling_rate": config.sampling_rate or 1,
             "active_timeout": config.active_timeout,
-            "inactive_timeout": config.inactive_timeout
+            "inactive_timeout": config.inactive_timeout,
         }
 
         # Write to host config file (mounted in containers at /etc/netflow/config.json)
@@ -36,7 +44,7 @@ def configure_gobgp_netflow(container_manager, daemon_name: str, daemon_info: di
         host_config_path.parent.mkdir(parents=True, exist_ok=True)
 
         # Write configuration to host file
-        with open(host_config_path, 'w') as f:
+        with open(host_config_path, "w") as f:
             json.dump(netflow_config, f, indent=2)
 
         logger.info(f"Updated shared NetFlow config: {netflow_config}")
@@ -60,10 +68,14 @@ def configure_gobgp_netflow(container_manager, daemon_name: str, daemon_info: di
                 container_manager.exec_in_container(daemon_name, start_wrapper_cmd)
                 logger.info(f"Started NetFlow wrapper on {daemon_name}")
             else:
-                logger.warning(f"NetFlow wrapper script not found on {daemon_name}. Mount /scripts/netflow-wrapper.sh to enable dynamic NetFlow.")
+                logger.warning(
+                    f"NetFlow wrapper script not found on {daemon_name}. Mount /scripts/netflow-wrapper.sh to "
+                    f"enable dynamic NetFlow."
+                )
 
         # Give wrapper time to process the config
         import time
+
         time.sleep(2)
 
         # Verify and return status
@@ -81,27 +93,26 @@ def configure_gobgp_netflow(container_manager, daemon_name: str, daemon_info: di
                     "collector": f"{config.collector_address}:{config.collector_port}",
                     "version": config.version,
                     "running_processes": running_count,
-                    "method": "mounted-config"
+                    "method": "mounted-config",
                 },
-                "message": f"NetFlow configuration updated, {running_count} processes running"
+                "message": f"NetFlow configuration updated, {running_count} processes running",
             }
         else:
             return {
                 "status": "success",
                 "daemon": daemon_name,
                 "type": "gobgp",
-                "netflow": {
-                    "enabled": False,
-                    "running_processes": running_count
-                },
-                "message": "NetFlow disabled"
+                "netflow": {"enabled": False, "running_processes": running_count},
+                "message": "NetFlow disabled",
             }
 
     except Exception as e:
-        raise Exception(f"Failed to configure NetFlow on GoBGP: {str(e)}")
+        raise Exception(f"Failed to configure NetFlow on GoBGP: {str(e)}") from e
 
 
-def configure_frr_netflow(container_manager, daemon_name: str, daemon_info: dict, config: NetFlowConfig) -> dict:
+def configure_frr_netflow(
+    container_manager: "ContainerManager", daemon_name: str, daemon_info: dict[str, Any], config: NetFlowConfig
+) -> dict[str, Any]:
     """Configure NetFlow on FRR using shared mounted config"""
     try:
         # Use the same shared configuration approach as GoBGP
@@ -112,14 +123,14 @@ def configure_frr_netflow(container_manager, daemon_name: str, daemon_info: dict
             "version": config.version,
             "sampling_rate": config.sampling_rate or 1,
             "active_timeout": config.active_timeout,
-            "inactive_timeout": config.inactive_timeout
+            "inactive_timeout": config.inactive_timeout,
         }
 
         # Write to shared config file
         host_config_path = PathLib("/configs/netflow/config.json")
         host_config_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with open(host_config_path, 'w') as f:
+        with open(host_config_path, "w") as f:
             json.dump(netflow_config, f, indent=2)
 
         logger.info(f"Updated shared NetFlow config for FRR: {netflow_config}")
@@ -143,10 +154,14 @@ def configure_frr_netflow(container_manager, daemon_name: str, daemon_info: dict
                 container_manager.exec_in_container(daemon_name, start_wrapper_cmd)
                 logger.info(f"Started NetFlow wrapper on {daemon_name}")
             else:
-                logger.warning(f"NetFlow wrapper script not found on {daemon_name}. Mount /scripts/netflow-wrapper.sh to enable dynamic NetFlow.")
+                logger.warning(
+                    f"NetFlow wrapper script not found on {daemon_name}. Mount /scripts/netflow-wrapper.sh to "
+                    f"enable dynamic NetFlow."
+                )
 
         # Give wrapper time to process the config
         import time
+
         time.sleep(2)
 
         # Verify and return status
@@ -164,31 +179,28 @@ def configure_frr_netflow(container_manager, daemon_name: str, daemon_info: dict
                     "collector": f"{config.collector_address}:{config.collector_port}",
                     "version": config.version,
                     "running_processes": running_count,
-                    "method": "mounted-config"
+                    "method": "mounted-config",
                 },
-                "message": f"NetFlow configuration updated, {running_count} processes running"
+                "message": f"NetFlow configuration updated, {running_count} processes running",
             }
         else:
             return {
                 "status": "success",
                 "daemon": daemon_name,
                 "type": "frr",
-                "netflow": {
-                    "enabled": False,
-                    "running_processes": running_count
-                },
-                "message": "NetFlow disabled"
+                "netflow": {"enabled": False, "running_processes": running_count},
+                "message": "NetFlow disabled",
             }
 
     except Exception as e:
-        raise Exception(f"Failed to configure NetFlow on FRR: {str(e)}")
+        raise Exception(f"Failed to configure NetFlow on FRR: {str(e)}") from e
 
 
-def setup_netflow_routes(app, container_manager):
+def setup_netflow_routes(app: FastAPI, container_manager: "ContainerManager") -> Any:
     """Setup NetFlow routes with container_manager dependency"""
 
     @router.post("/{daemon_name}/netflow")
-    def configure_netflow(daemon_name: str, config: NetFlowConfig):
+    def configure_netflow(daemon_name: str, config: NetFlowConfig) -> Any:
         """Configure NetFlow/IPFIX on a BGP daemon"""
         try:
             # Get daemon info
@@ -210,10 +222,10 @@ def setup_netflow_routes(app, container_manager):
             raise
         except Exception as e:
             logger.error(f"Failed to configure NetFlow: {e}")
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     @router.get("/{daemon_name}/netflow")
-    def get_netflow_status(daemon_name: str):
+    def get_netflow_status(daemon_name: str) -> dict[str, Any]:
         """Get NetFlow configuration status for a daemon"""
         try:
             # Check if softflowd is running
@@ -230,15 +242,15 @@ def setup_netflow_routes(app, container_manager):
                 interface = "unknown"
 
                 # softflowd process typically looks like: softflowd -i eth0 -n host:port -v 9 -d
-                collector_match = re.search(r'-n\s+([^\s]+)', process_info)
+                collector_match = re.search(r"-n\s+([^\s]+)", process_info)
                 if collector_match:
                     collector = collector_match.group(1)
 
-                version_match = re.search(r'-v\s+(\d+)', process_info)
+                version_match = re.search(r"-v\s+(\d+)", process_info)
                 if version_match:
                     version = int(version_match.group(1))
 
-                interface_match = re.search(r'-i\s+([^\s]+)', process_info)
+                interface_match = re.search(r"-i\s+([^\s]+)", process_info)
                 if interface_match:
                     interface = interface_match.group(1)
 
@@ -256,23 +268,17 @@ def setup_netflow_routes(app, container_manager):
                         "version": version,
                         "interface": interface,
                         "method": "softflowd",
-                        "statistics": stats if stats != "N/A" else None
-                    }
+                        "statistics": stats if stats != "N/A" else None,
+                    },
                 }
             else:
-                return {
-                    "daemon": daemon_name,
-                    "netflow": {
-                        "enabled": False,
-                        "running": False
-                    }
-                }
+                return {"daemon": daemon_name, "netflow": {"enabled": False, "running": False}}
 
         except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     @router.delete("/{daemon_name}/netflow")
-    def disable_netflow(daemon_name: str):
+    def disable_netflow(daemon_name: str) -> dict[str, Any]:
         """Disable NetFlow on a daemon"""
         try:
             # Stop softflowd
@@ -283,15 +289,9 @@ def setup_netflow_routes(app, container_manager):
             rm_cmd = "rm -f /var/run/softflowd.* 2>/dev/null || true"
             container_manager.exec_in_container(daemon_name, rm_cmd)
 
-            return {
-                "status": "success",
-                "daemon": daemon_name,
-                "netflow": {
-                    "enabled": False
-                }
-            }
+            return {"status": "success", "daemon": daemon_name, "netflow": {"enabled": False}}
 
         except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
+            raise HTTPException(status_code=500, detail=str(e)) from e
 
     return router
