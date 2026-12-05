@@ -1,37 +1,36 @@
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
+import { useEffect, useEffectEvent, useReducer, useState, ReactNode, useCallback } from "react";
 import { configService, AppConfig } from "../services/configService";
-
-export interface ContainerManager {
-  id: string;
-  name: string;
-  url: string;
-}
-
-interface ConfigContextType {
-  config: AppConfig | null;
-  loading: boolean;
-  error: string | null;
-  refetch: () => Promise<void>;
-
-  // Container Manager management
-  containerManagers: ContainerManager[];
-  selectedContainerManagerId: string | null;
-  selectedContainerManager: ContainerManager | null;
-  addContainerManager: (name: string, url: string) => Promise<boolean>;
-  updateContainerManager: (id: string, name: string, url: string) => Promise<boolean>;
-  removeContainerManager: (id: string) => void;
-  selectContainerManager: (id: string) => void;
-}
-
-const ConfigContext = createContext<ConfigContextType | undefined>(undefined);
+import { ConfigContext, type ContainerManager } from "./configContextValue";
 
 const STORAGE_KEY_CONTAINER_MANAGERS = "netstream_container_managers";
 const STORAGE_KEY_SELECTED_MANAGER = "netstream_selected_container_manager";
 
+interface FetchState {
+  config: AppConfig | null;
+  loading: boolean;
+  error: string | null;
+}
+
+type FetchAction =
+  { type: "start" } | { type: "success"; config: AppConfig } | { type: "failure"; error: string } | { type: "done" };
+
+const initialFetchState: FetchState = { config: null, loading: true, error: null };
+
+function fetchReducer(state: FetchState, action: FetchAction): FetchState {
+  switch (action.type) {
+    case "start":
+      return { ...state, loading: true, error: null };
+    case "success":
+      return { ...state, config: action.config };
+    case "failure":
+      return { ...state, error: action.error };
+    case "done":
+      return { ...state, loading: false };
+  }
+}
+
 export function ConfigProvider({ children }: { children: ReactNode }) {
-  const [config, setConfig] = useState<AppConfig | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [{ config, loading, error }, dispatchFetch] = useReducer(fetchReducer, initialFetchState);
 
   // Container Manager management state
   const [containerManagers, setContainerManagers] = useState<ContainerManager[]>(() => {
@@ -142,8 +141,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
 
   const fetchConfig = async (suppressLogs = false) => {
     try {
-      setLoading(true);
-      setError(null);
+      dispatchFetch({ type: "start" });
 
       // If we have a selected Container Manager, use it
       if (selectedContainerManager) {
@@ -164,23 +162,27 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
 
       // Validate the configuration
       if (configService.validateConfig(data)) {
-        setConfig(data);
+        dispatchFetch({ type: "success", config: data });
       } else {
         throw new Error("Invalid configuration received");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      dispatchFetch({ type: "failure", error: err instanceof Error ? err.message : "Unknown error" });
       console.error("Failed to fetch config:", err);
     } finally {
-      setLoading(false);
+      dispatchFetch({ type: "done" });
     }
   };
 
+  // Always runs the latest fetchConfig without making it an effect dependency.
+  const runFetchConfig = useEffectEvent((suppressLogs?: boolean) => fetchConfig(suppressLogs));
+
   useEffect(() => {
-    fetchConfig();
+    // Deferred a microtask so the fetch's loading/error updates are not set synchronously in the effect body.
+    void Promise.resolve().then(() => runFetchConfig());
 
     // Refetch every 30 seconds to pick up new daemons/hosts
-    const interval = setInterval(() => fetchConfig(true), 30000); // Suppress logs for polling
+    const interval = setInterval(() => runFetchConfig(true), 30000); // Suppress logs for polling
     return () => clearInterval(interval);
   }, [selectedContainerManagerId]); // Re-fetch when selected Container Manager changes
 
@@ -203,61 +205,4 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       {children}
     </ConfigContext.Provider>
   );
-}
-
-export function useConfig() {
-  const context = useContext(ConfigContext);
-  if (context === undefined) {
-    throw new Error("useConfig must be used within a ConfigProvider");
-  }
-  return context;
-}
-
-// Convenience hooks
-export function useContainerManager() {
-  const { selectedContainerManager } = useConfig();
-  // Return the selected Container Manager object which has { id, name, url }
-  return selectedContainerManager;
-}
-
-export function useContainerManagers() {
-  const {
-    containerManagers,
-    addContainerManager,
-    updateContainerManager,
-    removeContainerManager,
-    selectContainerManager,
-  } = useConfig();
-  return {
-    containerManagers,
-    addContainerManager,
-    updateContainerManager,
-    removeContainerManager,
-    selectContainerManager,
-  };
-}
-
-export function useMonitoring() {
-  const { config } = useConfig();
-  return config?.monitoring;
-}
-
-export function useDaemons() {
-  const { config } = useConfig();
-  return config?.daemons || [];
-}
-
-export function useDaemon(name: string) {
-  const daemons = useDaemons();
-  return daemons.find((d) => d.name === name);
-}
-
-export function useHosts() {
-  const { config } = useConfig();
-  return config?.hosts || [];
-}
-
-export function useHost(name: string) {
-  const hosts = useHosts();
-  return hosts.find((h) => h.name === name);
 }

@@ -34,10 +34,11 @@ export default function Auth() {
             console.log("[Auth] Found existing profile:", profile);
             // Profile exists, go to home
             navigate("/", { replace: true });
-          } catch (error: any) {
+          } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : "";
             // Profile doesn't exist (404), create it
             console.log("[Auth] Profile lookup error:", error);
-            if (error.message?.includes("404") || error.message?.includes("Profile not found")) {
+            if (message.includes("404") || message.includes("Profile not found")) {
               console.log("[Auth] Creating new profile for:", email);
               const newProfile = await profilesApi.create({ email, first_name: "", last_name: "" });
               console.log("[Auth] Created profile:", newProfile);

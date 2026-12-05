@@ -36,7 +36,7 @@ export const { updateCacheStatus, enterCachedMode, exitCachedMode } = cacheSlice
 export default cacheSlice.reducer;
 
 // Initialize cache status listener
-export const initializeCacheListener = (dispatch: any) => {
+export const initializeCacheListener = (dispatch: (action: ReturnType<typeof updateCacheStatus>) => unknown) => {
   // Get initial status
   const initialStatus = cache.getStatus();
   dispatch(updateCacheStatus(initialStatus));

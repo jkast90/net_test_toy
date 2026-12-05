@@ -1,5 +1,6 @@
 import { createSelector } from "@reduxjs/toolkit";
 import { RootState } from "./store";
+import type { FlowSpecRule } from "../services/flowspecService";
 
 // Base selectors
 export const selectFlowSpecState = (state: RootState) => state.flowspec;
@@ -12,7 +13,7 @@ export const selectFlowSpecRulesForClient = createSelector(
 );
 
 export const selectAllFlowSpecRules = createSelector([selectFlowSpecRulesByClient], (rulesByClient) => {
-  const allRules: any[] = [];
+  const allRules: Array<FlowSpecRule & { clientUrl: string }> = [];
   Object.entries(rulesByClient).forEach(([clientUrl, rules]) => {
     rules.forEach((rule) => {
       allRules.push({ ...rule, clientUrl });

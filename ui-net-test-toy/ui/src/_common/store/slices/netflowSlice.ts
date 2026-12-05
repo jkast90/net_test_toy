@@ -552,7 +552,7 @@ const netflowSlice = createSlice({
     });
 
     // Export data
-    builder.addCase(exportNetFlowData.fulfilled, (state, action) => {
+    builder.addCase(exportNetFlowData.fulfilled, (_state, action) => {
       // Create download link
       const url = window.URL.createObjectURL(action.payload.blob);
       const link = document.createElement("a");

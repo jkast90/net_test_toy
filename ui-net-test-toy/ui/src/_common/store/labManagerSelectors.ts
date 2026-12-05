@@ -54,13 +54,13 @@ export const selectHostsByHost = createSelector(
 // Get daemons for the selected host
 export const selectSelectedHostDaemons = createSelector(
   [selectLabDaemons, selectSelectedHostId],
-  (daemons, selectedHostId) => daemons[selectedHostId] || [],
+  (daemons, selectedHostId) => (selectedHostId ? daemons[selectedHostId] : undefined) || [],
 );
 
 // Get hosts for the selected host
 export const selectSelectedHostHosts = createSelector(
   [selectLabHosts, selectSelectedHostId],
-  (hosts, selectedHostId) => hosts[selectedHostId] || [],
+  (hosts, selectedHostId) => (selectedHostId ? hosts[selectedHostId] : undefined) || [],
 );
 
 // Combined data for all enabled managed hosts

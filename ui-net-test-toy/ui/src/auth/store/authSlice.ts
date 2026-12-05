@@ -105,7 +105,7 @@ export const fetchToken = createAsyncThunk<AuthTokens, void, { rejectValue: stri
       });
 
       return tokens;
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Fetch token failed", err);
       return rejectWithValue("Exception during token fetch");
     }
@@ -137,7 +137,7 @@ export const refreshAccessToken = createAsyncThunk<AuthTokens, string, { rejectV
         id_token: tokens.id_token,
         refresh_token: tokens.refresh_token || refreshToken,
       };
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Token refresh failed", err);
       return rejectWithValue("Token refresh failed");
     }
@@ -148,7 +148,7 @@ export const validateToken = createAsyncThunk<
   TokenValidationResult,
   { silent?: boolean } | void,
   { rejectValue: string }
->("auth/validateToken", async (options, { rejectWithValue }) => {
+>("auth/validateToken", async (_options, { rejectWithValue }) => {
   const accessToken = localStorage.getItem(LS_KEYS.accessToken);
   const refreshToken = localStorage.getItem(LS_KEYS.refreshToken);
   const idToken = localStorage.getItem(LS_KEYS.idToken);

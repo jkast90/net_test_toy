@@ -26,7 +26,7 @@ export interface LabManagerState {
   managedHosts: ManagedHost[];
   daemons: Record<string, LabDaemon[]>; // Keyed by managed host ID
   hosts: Record<string, LabHost[]>; // Keyed by managed host ID
-  selectedHostId: string;
+  selectedHostId: string | null;
   isLoading: boolean;
   error: string | null;
   // Mutation states
@@ -67,20 +67,34 @@ const initialState: LabManagerState = {
   mutationError: null,
 };
 
-// Async thunk to fetch lab data from all managed hosts
-export const fetchLabData = createAsyncThunk("labManager/fetchLabData", async (_, { getState }) => {
-  const state = getState() as any;
-  const managedHosts = state.labManager.managedHosts.filter((h: ManagedHost) => h.enabled);
+// Thunks read the slice's own state. getState is untyped here because importing RootState
+// from the store would be a type cycle; this helper is the single narrowing point.
+const selectManagedHosts = (getState: () => unknown): ManagedHost[] =>
+  (getState() as { labManager: LabManagerState }).labManager.managedHosts;
 
-  return labManagerService.getLabDataFromHosts(managedHosts);
-});
+interface SingleHostData {
+  hostId: string;
+  daemons: LabDaemon[];
+  hosts: LabHost[];
+  status: "connected" | "error";
+  error?: string;
+}
+
+// Async thunk to fetch lab data from all managed hosts
+export const fetchLabData = createAsyncThunk<Awaited<ReturnType<typeof labManagerService.getLabDataFromHosts>>, void>(
+  "labManager/fetchLabData",
+  async (_, { getState }) => {
+    const managedHosts = selectManagedHosts(getState).filter((h) => h.enabled);
+
+    return labManagerService.getLabDataFromHosts(managedHosts);
+  },
+);
 
 // Async thunk to fetch data from a single managed host
-export const fetchSingleHostData = createAsyncThunk(
+export const fetchSingleHostData = createAsyncThunk<SingleHostData, string>(
   "labManager/fetchSingleHostData",
-  async (hostId: string, { getState }) => {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: ManagedHost) => h.id === hostId);
+  async (hostId, { getState }) => {
+    const host = selectManagedHosts(getState).find((h) => h.id === hostId);
 
     if (!host || !host.enabled) {
       throw new Error("Host not found or not enabled");

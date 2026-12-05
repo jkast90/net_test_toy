@@ -5,7 +5,7 @@
 
 import { createSelector } from "@reduxjs/toolkit";
 import { RootState } from "./store";
-import { BMPPeer, BMPRoute, BMPFlowSpecRule } from "../services/bmp/types";
+import { BMPPeer, BMPFlowSpecRule } from "../services/bmp/types";
 
 // Base selectors
 export const selectBMPState = (state: RootState) => state.bmp;
@@ -48,7 +48,7 @@ export const selectFilteredBMPPeers = createSelector([selectBMPPeers], (peers) =
 });
 
 // Memoized selector for routes by peer
-export const selectRoutesForPeer = (peerAddress: string, as: number) =>
+export const selectRoutesForPeer = (peerAddress: string) =>
   createSelector([selectBMPRoutes], (routes) => {
     // Routes are keyed by just the peer address, not address_as
     const peerRoutes = routes[peerAddress] || { advertised: [], received: [] };

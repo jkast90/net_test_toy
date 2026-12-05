@@ -3,7 +3,7 @@
  * Manages Docker network data across multiple container manager hosts
  */
 
-import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import {
   containerManagerService,
   Network,
