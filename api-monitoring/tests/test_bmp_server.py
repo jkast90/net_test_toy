@@ -31,8 +31,10 @@ def clean_state() -> Iterator[None]:
         bmp_server.bmp_stats,
         bmp_server.flowspec_timestamps,
         bmp_server.peer_sources,
+        bmp_server.message_times,
     ):
         store.clear()
+    bmp_server.last_message_at = None
     yield
     for store in (
         bmp_server.bmp_peers,
@@ -431,3 +433,32 @@ def test_flowspec_with_no_gobgp_daemon_is_empty_not_an_error(stub: type[StubHand
     stub.daemons = [{"name": "frr1", "daemon_type": "frr", "status": "running"}]
     body = TestClient(bmp_server.app).get("/flowspec").json()
     assert body == {"source": "gobgp_api", "rules": [], "count": 0, "daemons": []}
+
+
+async def test_stats_report_peers_routes_and_the_message_rate() -> None:
+    """GET /bmp/stats: the BMP page called it and got a 404 (T-9), so it showed 0 peers while three were listed."""
+    client = TestClient(bmp_server.app)
+    empty = client.get("/stats").json()
+    assert (empty["total_peers"], empty["active_peers"], empty["total_routes"], empty["total_prefixes"]) == (0, 0, 0, 0)
+    assert empty["messages_per_second"] == 0
+
+    await bmp_server.handle_bmp_message(bmp_message(bmp_server.BMP_MSG_TYPE_PEER_UP, per_peer_header()), "c1")
+    update = bgp_update(standard_attrs(), prefix_nlri("198.51.100.0", 24))
+    await bmp_server.handle_bmp_message(route_monitoring(update, post_policy=True), "c1")
+    await bmp_server.handle_bmp_message(route_monitoring(update, post_policy=False), "c1")
+
+    stats = client.get("/stats").json()
+    assert stats["total_peers"] == 1 and stats["active_peers"] == 1
+    assert stats["total_routes"] == 2  # advertised and received
+    assert stats["total_prefixes"] == 1  # the same prefix
+    assert stats["messages_per_second"] == round(3 / bmp_server.RATE_WINDOW_SECONDS, 2)
+    assert datetime.fromisoformat(stats["last_update"]) == bmp_server.last_message_at
+
+
+async def test_stats_drop_a_peer_that_went_away_and_old_messages() -> None:
+    client = TestClient(bmp_server.app)
+    await bmp_server.handle_bmp_message(bmp_message(bmp_server.BMP_MSG_TYPE_PEER_UP, per_peer_header()), "c1")
+    bmp_server.message_times[0] -= bmp_server.RATE_WINDOW_SECONDS + 1
+    assert client.get("/stats").json()["messages_per_second"] == 0
+    bmp_server.forget_connection("c1")
+    assert client.get("/stats").json()["total_peers"] == 0
