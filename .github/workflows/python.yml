@@ -1,0 +1,91 @@
+name: python
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api-container/**"
+      - "api-monitoring/**"
+      - "api-netknight/netknight/**"
+      - "api-netknight/pyproject.toml"
+      - "api-netknight/tests/**"
+      - "api-routing/**"
+      - "configs/**"
+      - "docker_base/frr-unified/flowspec_enforcer.py"
+      - "netstream-common/**"
+      - "pyproject.toml"
+      - "requirements-dev.txt"
+      - ".python-version"
+      - "check.sh"
+      - ".github/kast-config/**"
+      - ".github/workflows/python.yml"
+  pull_request:
+    paths:
+      - "api-container/**"
+      - "api-monitoring/**"
+      - "api-netknight/netknight/**"
+      - "api-netknight/pyproject.toml"
+      - "api-netknight/tests/**"
+      - "api-routing/**"
+      - "configs/**"
+      - "docker_base/frr-unified/flowspec_enforcer.py"
+      - "netstream-common/**"
+      - "pyproject.toml"
+      - "requirements-dev.txt"
+      - ".python-version"
+      - "check.sh"
+      - ".github/kast-config/**"
+      - ".github/workflows/python.yml"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  api-container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: ./check.sh api-container
+
+  api-monitoring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: ./check.sh api-monitoring
+
+  netstream-common:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: ./check.sh netstream-common
+
+  netknight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: ./check.sh netknight
+
+  routing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+      - run: ./check.sh routing

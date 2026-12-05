@@ -1,0 +1,52 @@
+# Monthly, and one grouped PR per ecosystem (every directory of an ecosystem
+# is in one group). The npm entry covers the UI (Yarn 4; Dependabot reads
+# yarn.lock).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - "/ui-net-test-toy/ui"
+    schedule:
+      interval: monthly
+    groups:
+      npm:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directories:
+      - "/"
+      - "/api-container"
+      - "/api-monitoring"
+      - "/api-routing"
+      - "/api-netknight"
+      - "/netstream-common"
+    schedule:
+      interval: monthly
+    groups:
+      pip:
+        patterns: ["*"]
+  - package-ecosystem: docker
+    directories:
+      - "/api-container"
+      - "/api-monitoring"
+      - "/api-routing"
+      - "/api-netknight"
+      - "/docker_base/python-base"
+      - "/docker_base/bullseye-base"
+      - "/docker_base/frr-unified"
+      - "/docker_base/gobgp-unified"
+      - "/docker_base/exabgp-unified"
+      - "/docker_base/host-netknight"
+      - "/netflow-tap"
+    schedule:
+      interval: monthly
+    groups:
+      docker:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directories:
+      - "/"
+    schedule:
+      interval: monthly
+    groups:
+      github-actions:
+        patterns: ["*"]

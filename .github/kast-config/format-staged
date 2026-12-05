@@ -1,0 +1,56 @@
+#!/bin/bash
+# Copied from kast-config v0.12.1 (sh/format-staged).
+# Update with scripts/sync-kast-config.sh; do not edit here.
+# format-staged: Prettier on the staged code files, re-staged, so a commit is
+# formatted without anyone running it. The pre-commit hook runs it before the
+# checks. Each file is formatted by the npm package it is in: the nearest
+# directory up with a package.json naming prettier and an installed
+# node_modules/.bin/prettier, with that package's config and .prettierignore.
+# A package without Prettier installed is skipped. A file that also has
+# unstaged changes is left alone (re-staging it would commit those too). A
+# file Prettier can't parse fails the commit.
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+unstaged="$(git diff --name-only)"
+
+package_of() {
+  local dir
+  dir="$(dirname "$1")"
+  while :; do
+    if [ -f "$dir/package.json" ] && grep -q '"prettier"' "$dir/package.json" && [ -x "$dir/node_modules/.bin/prettier" ]; then
+      echo "$dir"
+      return
+    fi
+    [ "$dir" = "." ] && return
+    dir="$(dirname "$dir")"
+  done
+}
+
+list="$(mktemp)"
+trap 'rm -f "$list"' EXIT
+
+{ git diff --cached --name-only --diff-filter=ACMR | grep -E '\.(js|jsx|mjs|cjs|ts|tsx|json|css)$' || true; } |
+  while IFS= read -r file; do
+    if printf '%s\n' "$unstaged" | grep -qxF -- "$file"; then
+      echo "format-staged: $file also has unstaged changes, so it isn't formatted" >&2
+      continue
+    fi
+    package="$(package_of "$file")"
+    if [ -n "$package" ]; then printf '%s\t%s\n' "$package" "$file"; fi
+  done >"$list"
+
+packages=()
+while IFS= read -r package; do packages+=("$package"); done < <(cut -f1 "$list" | sort -u)
+
+for package in "${packages[@]+"${packages[@]}"}"; do
+  files=()
+  relative=()
+  while IFS=$'\t' read -r p file; do
+    [ "$p" = "$package" ] || continue
+    files+=("$file")
+    relative+=("${file#"$package"/}")
+  done <"$list"
+  (cd "$package" && node_modules/.bin/prettier --write --ignore-unknown --log-level warn -- "${relative[@]}")
+  git add -- "${files[@]}"
+done

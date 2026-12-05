@@ -24,3 +24,8 @@ ui-net-test-toy/ssl/*.csr
 ui-net-test-toy/ssl/ca/
 .env.local
 .env.production
+
+# Python tooling (./check.sh makes a .venv in each service)
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

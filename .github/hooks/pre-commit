@@ -1,0 +1,16 @@
+#!/bin/bash
+# Copied from kast-config v0.12.1 (hooks/pre-commit).
+# Update with scripts/sync-kast-config.sh; do not edit here.
+# Formats the staged code with Prettier (format-staged), then runs ./check.sh
+# for the areas with staged changes, so a change to one part never waits on
+# the others' toolchains. Which paths make up an area is declared once, in
+# check.sh (see check-lib.sh). Enabled by ./install-hooks.sh (git config
+# core.hooksPath .github/hooks).
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+format=.github/kast-config/format-staged
+# kast-config itself runs this hook from hooks/, beside sh/.
+[ -x "$format" ] || format=sh/format-staged
+"$format"
+exec ./check.sh --staged
