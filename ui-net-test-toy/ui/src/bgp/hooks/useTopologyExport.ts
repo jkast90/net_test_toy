@@ -5,11 +5,10 @@
 
 import { useCallback, useState, RefObject } from "react";
 import { flushSync } from "react-dom";
-import html2canvas from "html2canvas";
 import type { TopologyNode, TopologyLink, TopologyNetwork } from "../types/topology";
 
 export interface UseTopologyExportOptions {
-  canvasRef: RefObject<HTMLDivElement>;
+  canvasRef: RefObject<HTMLDivElement | null>;
   nodes: TopologyNode[];
   links: TopologyLink[];
   networks: TopologyNetwork[];
@@ -44,6 +43,8 @@ export const useTopologyExport = (options: UseTopologyExportOptions) => {
       flushSync(() => {});
       await new Promise((resolve) => setTimeout(resolve, 100));
 
+      // Loaded on first export: the library is large and used by nothing else
+      const { default: html2canvas } = await import("html2canvas");
       const canvas = await html2canvas(canvasRef.current, {
         backgroundColor: "#1a1a1a",
         scale: 2,

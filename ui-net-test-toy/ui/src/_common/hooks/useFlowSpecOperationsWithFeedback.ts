@@ -3,17 +3,17 @@
  * Wraps FlowSpec operations with automatic success/error feedback
  */
 
-import { useCallback } from "react";
 import { useOperationWithFeedback } from "./useOperationWithFeedback";
 import { useBMP } from "./useBMP";
+import type { FlowSpecRule } from "../services/flowspecService";
 import { ClientDaemonPair } from "../services/multiClientBgpApi";
 
-export const useFlowSpecOperationsWithFeedback = (monitoringUrl: string | undefined, targets: ClientDaemonPair[]) => {
-  const { deleteFlowSpecRuleWithService, loadBMPData } = useBMP(monitoringUrl);
+export const useFlowSpecOperationsWithFeedback = (_monitoringUrl: string | undefined, targets: ClientDaemonPair[]) => {
+  const { deleteFlowSpecRuleWithService, loadBMPData } = useBMP();
   const { feedback, clearFeedback, wrapOperation } = useOperationWithFeedback();
 
   const handleDeleteFlowSpecRule = wrapOperation(
-    async (rule: any) => {
+    async (rule: FlowSpecRule) => {
       const result = await deleteFlowSpecRuleWithService(rule, targets);
 
       if (!result.success) {

@@ -4,11 +4,11 @@
  */
 
 import { useState, useCallback, RefObject } from "react";
-import { TopologyNode, Position, InteractionMode } from "../types/topology";
+import { TopologyNode, TopologyNodeData, Position, InteractionMode } from "../types/topology";
 import { getDaemonColor } from "../utils/topologyUtils";
 
 interface UseTopologyDragDropProps {
-  canvasRef: RefObject<HTMLDivElement>;
+  canvasRef: RefObject<HTMLDivElement | null>;
   interactionMode: InteractionMode;
   addNode: (node: TopologyNode) => { success: boolean; error?: string };
   updateNodePosition: (nodeId: string, position: Position) => void;
@@ -31,7 +31,7 @@ export const useTopologyDragDrop = ({
   const [currentDragPosition, setCurrentDragPosition] = useState<Position | null>(null);
 
   // Handle dragging from sidebar to canvas
-  const handleDragStart = useCallback((e: React.DragEvent, type: "daemon" | "host", data: any) => {
+  const handleDragStart = useCallback((e: React.DragEvent, type: "daemon" | "host", data: TopologyNodeData) => {
     e.dataTransfer.effectAllowed = "copy";
     e.dataTransfer.setData("nodeType", type);
     e.dataTransfer.setData("nodeData", JSON.stringify(data));
@@ -49,7 +49,7 @@ export const useTopologyDragDrop = ({
       if (!rect) return;
 
       const nodeType = e.dataTransfer.getData("nodeType") as "daemon" | "host";
-      const nodeData = JSON.parse(e.dataTransfer.getData("nodeData"));
+      const nodeData: TopologyNodeData = JSON.parse(e.dataTransfer.getData("nodeData"));
 
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
@@ -63,7 +63,7 @@ export const useTopologyDragDrop = ({
             : nodeData.name || "Unknown Host",
         position: { x, y },
         data: nodeData,
-        asn: nodeType === "daemon" ? parseInt(nodeData.asn) || 65001 : undefined,
+        asn: nodeType === "daemon" ? parseInt(String(nodeData.asn)) || 65001 : undefined,
         color: nodeType === "daemon" ? getDaemonColor(nodeData.daemon_type) : "#9C27B0",
       };
 

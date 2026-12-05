@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from "react";
-import { useContainerManager } from "../contexts/ConfigContext";
+import { useContainerManager } from "../contexts/configHooks";
 
 export interface NotificationEvent {
   type: string;
@@ -31,6 +31,7 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const shouldConnectRef = useRef(autoConnect);
+  const connectRef = useRef<() => void>(() => {});
 
   const connect = useCallback(() => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -87,7 +88,7 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
         if (shouldConnectRef.current) {
           console.log(`WebSocket disconnected. Reconnecting in ${reconnectInterval}ms...`);
           reconnectTimeoutRef.current = setTimeout(() => {
-            connect();
+            connectRef.current();
           }, reconnectInterval);
         }
       };
@@ -98,11 +99,15 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
       // Retry connection
       if (shouldConnectRef.current) {
         reconnectTimeoutRef.current = setTimeout(() => {
-          connect();
+          connectRef.current();
         }, reconnectInterval);
       }
     }
   }, [containerManager, onNotification, reconnectInterval]);
+
+  useEffect(() => {
+    connectRef.current = connect;
+  }, [connect]);
 
   const disconnect = useCallback(() => {
     shouldConnectRef.current = false;
@@ -121,11 +126,16 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     if (autoConnect) {
-      connect();
+      // Deferred so connection errors never set state synchronously inside the effect
+      queueMicrotask(() => {
+        if (!cancelled) connect();
+      });
     }
 
     return () => {
+      cancelled = true;
       disconnect();
     };
   }, [autoConnect, connect, disconnect]);

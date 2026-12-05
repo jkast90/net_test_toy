@@ -10,7 +10,12 @@ import { connectionService } from "../services/connection/connectionService";
 export function useConnectionPoller() {
   const dispatch = useAppDispatch();
   const clients = useAppSelector(selectAllClients);
-  const pollTimersRef = useRef<Map<string, NodeJS.Timeout>>(new Map());
+  const clientsRef = useRef(clients);
+
+  // Keep the latest clients available to the polling effect without restarting it on status changes
+  useEffect(() => {
+    clientsRef.current = clients;
+  });
 
   // Create a stable key based on client configuration (not status)
   const clientConfigKey = useMemo(() => {
@@ -42,12 +47,10 @@ export function useConnectionPoller() {
       }
     };
 
-    // Clear existing timers
-    pollTimersRef.current.forEach((timer) => clearInterval(timer));
-    pollTimersRef.current.clear();
+    const pollTimers = new Map<string, ReturnType<typeof setInterval>>();
 
     // Set up polling for each enabled client
-    clients.forEach((client) => {
+    clientsRef.current.forEach((client) => {
       if (client.enabled) {
         // Poll immediately on mount/change
         pollClient(client.id, client.baseUrl);
@@ -58,14 +61,14 @@ export function useConnectionPoller() {
           pollClient(client.id, client.baseUrl);
         }, intervalMs);
 
-        pollTimersRef.current.set(client.id, timer);
+        pollTimers.set(client.id, timer);
       }
     });
 
     // Cleanup on unmount
     return () => {
-      pollTimersRef.current.forEach((timer) => clearInterval(timer));
-      pollTimersRef.current.clear();
+      pollTimers.forEach((timer) => clearInterval(timer));
+      pollTimers.clear();
     };
   }, [clientConfigKey, dispatch]);
 }

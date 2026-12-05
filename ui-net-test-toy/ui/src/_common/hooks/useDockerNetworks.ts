@@ -3,7 +3,7 @@
  * Provides Docker network data with automatic polling
  */
 
-import { useEffect, useCallback } from "react";
+import { useEffect, useCallback, useRef } from "react";
 import { useAppDispatch, useAppSelector } from "../store/hooks";
 import { useLabManager } from "./useLabManager";
 import {
@@ -15,7 +15,6 @@ import {
 } from "../store/slices/dockerNetworksSlice";
 import {
   selectNetworksByHost,
-  selectNetworksForHost,
   selectAllNetworks,
   selectTotalNetworkCount,
   selectIsLoadingNetworks,
@@ -144,23 +143,30 @@ export const useDockerNetworks = (options: UseDockerNetworksOptions = {}) => {
     dispatch(clearMutationError());
   }, [dispatch]);
 
-  // Auto-fetch on mount
+  // Latest refresh, so the effects below don't restart whenever the host list is rebuilt
+  const refreshRef = useRef(refresh);
   useEffect(() => {
-    if (fetchOnMount && enabledManagedHosts.length > 0) {
-      refresh();
+    refreshRef.current = refresh;
+  });
+
+  // Auto-fetch on mount (refresh is a no-op until hosts exist)
+  useEffect(() => {
+    if (fetchOnMount) {
+      refreshRef.current();
     }
-  }, [fetchOnMount]); // Only run on mount
+  }, [fetchOnMount]);
 
   // Polling effect
+  const hasHosts = enabledManagedHosts.length > 0;
   useEffect(() => {
-    if (!enablePolling || enabledManagedHosts.length === 0) return;
+    if (!enablePolling || !hasHosts) return;
 
     const interval = setInterval(() => {
-      refresh();
+      refreshRef.current();
     }, pollInterval);
 
     return () => clearInterval(interval);
-  }, [enablePolling, pollInterval, refresh]);
+  }, [enablePolling, pollInterval, hasHosts]);
 
   return {
     // Data

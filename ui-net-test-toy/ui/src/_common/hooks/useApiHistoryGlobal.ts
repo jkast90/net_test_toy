@@ -19,16 +19,24 @@ import {
   exportDebugReport,
 } from "../utils/telemetry";
 
+interface DebugWindow extends Window {
+  netstreamApiHistory?: object;
+  netstreamTelemetry?: object;
+  netstreamDebug?: object;
+}
+
 /**
  * Hook to provide global access to API history and telemetry functions
  * Also sets up developer console commands and keyboard shortcuts
  */
 export function useApiHistoryGlobal() {
   useEffect(() => {
+    const debugWindow: DebugWindow | null = typeof window !== "undefined" ? window : null;
+
     // Set up global developer console commands
-    if (typeof window !== "undefined") {
+    if (debugWindow) {
       // Add to window object for developer console access
-      (window as any).netstreamApiHistory = {
+      debugWindow.netstreamApiHistory = {
         getHistory: getApiCallHistory,
         clearHistory: clearApiCallHistory,
         downloadHistory: downloadApiCallHistory,
@@ -59,7 +67,7 @@ export function useApiHistoryGlobal() {
       };
 
       // Add telemetry commands
-      (window as any).netstreamTelemetry = {
+      debugWindow.netstreamTelemetry = {
         getHistory: getTelemetryHistory,
         clearHistory: clearTelemetryHistory,
         downloadData: downloadTelemetryData,
@@ -90,7 +98,7 @@ export function useApiHistoryGlobal() {
       };
 
       // Add debug commands for new features
-      (window as any).netstreamDebug = {
+      debugWindow.netstreamDebug = {
         // Breadcrumbs
         getBreadcrumbs,
         showBreadcrumbs: (count = 20) => {
@@ -178,10 +186,10 @@ export function useApiHistoryGlobal() {
 
     // Cleanup function
     return () => {
-      if (typeof window !== "undefined") {
-        if ((window as any).netstreamApiHistory) delete (window as any).netstreamApiHistory;
-        if ((window as any).netstreamTelemetry) delete (window as any).netstreamTelemetry;
-        if ((window as any).netstreamDebug) delete (window as any).netstreamDebug;
+      if (debugWindow) {
+        delete debugWindow.netstreamApiHistory;
+        delete debugWindow.netstreamTelemetry;
+        delete debugWindow.netstreamDebug;
       }
     };
   }, []);

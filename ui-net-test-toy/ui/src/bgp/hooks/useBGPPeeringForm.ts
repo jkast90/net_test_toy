@@ -6,15 +6,24 @@ import { useState, useCallback } from "react";
 import { configureNeighborOnTargets, ClientDaemonPair } from "../../_common/services/multiClientBgpApi";
 import { NeighborAttributes } from "../../_common/services/bgpApi";
 import { topologyService } from "../../_common/services/topology/topologyService";
-import { DaemonInfo } from "./useDaemonFetcher";
+import { DaemonInfo, InitialNodeData, toDaemonType } from "./useDaemonFetcher";
+
+/** Pair a discovered daemon with its client, rejecting daemon types the neighbor API cannot configure. */
+const toClientDaemonPair = (info: DaemonInfo): ClientDaemonPair => {
+  const type = toDaemonType(info.daemon.type);
+  if (!type) {
+    throw new Error(`Unsupported daemon type: ${info.daemon.type}`);
+  }
+  return { client: info.client, daemon: { ...info.daemon, type } };
+};
 
 interface UseBGPPeeringFormProps {
   saveToTopologyOnly: boolean;
   topologyHostUrl?: string;
   isExternalNodeA: boolean;
   isExternalNodeB: boolean;
-  initialSource?: any;
-  initialTarget?: any;
+  initialSource?: InitialNodeData;
+  initialTarget?: InitialNodeData;
   onSuccess?: () => void;
 }
 
@@ -152,10 +161,8 @@ export const useBGPPeeringForm = ({
             local_address: localAddressA,
           };
 
-          const targetA: ClientDaemonPair = {
-            client: daemonA.client,
-            daemon: daemonA.daemon,
-          };
+          const targetA = toClientDaemonPair(daemonA);
+          const targetB = toClientDaemonPair(daemonB);
 
           const resultA = await configureNeighborOnTargets([targetA], neighborIpForA, neighborsConfiguredA);
 
@@ -164,11 +171,6 @@ export const useBGPPeeringForm = ({
             local_asn: asnB,
             description: `${daemonA.client.name} - ${daemonA.daemon.type}`,
             local_address: localAddressB,
-          };
-
-          const targetB: ClientDaemonPair = {
-            client: daemonB.client,
-            daemon: daemonB.daemon,
           };
 
           const resultB = await configureNeighborOnTargets([targetB], neighborIpForB, neighborsConfiguredB);

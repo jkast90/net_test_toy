@@ -3,7 +3,6 @@
  * Extracts the availablePanes configuration from Builder.tsx
  */
 
-import React from "react";
 import { type PaneConfig, Button } from "../../_common/components";
 import { BMPPeersPane } from "../components/BMPMonitor";
 import buttonCss from "../../_common/styles/Button.module.css";
@@ -28,17 +27,19 @@ import {
   type TriggeredEvent,
 } from "../components/Builder";
 
+type PaneProps<T extends (props: never) => unknown> = Parameters<T>[0];
+
 export interface UseBuilderPaneConfigsOptions {
   // Data
-  allClients: any[];
-  targets: any[];
-  neighbors: any[];
-  routes: any[];
-  flowspecRules: any[];
-  bmpPeers: any[];
+  allClients: PaneProps<typeof SystemOverviewPane>["allClients"];
+  targets: PaneProps<typeof ActiveRoutesPane>["targets"];
+  neighbors: PaneProps<typeof BGPNeighborsSummaryPane>["neighbors"];
+  routes: PaneProps<typeof ActiveRoutesPane>["routes"];
+  flowspecRules: NonNullable<PaneProps<typeof FlowSpecRulesPane>["flowspecRules"]>;
+  bmpPeers: PaneProps<typeof BMPPeersPane>["peers"];
   bmpLoading: { peers: boolean };
-  netflowStats: any;
-  netflowRecords: any[];
+  netflowStats: PaneProps<typeof NetFlowStatisticsPane>["netflowStats"];
+  netflowRecords: PaneProps<typeof RecentFlowsPane>["records"];
   triggeredEvents: TriggeredEvent[];
   cancelingMitigation: string | null;
   isLoadingRoutes: boolean;

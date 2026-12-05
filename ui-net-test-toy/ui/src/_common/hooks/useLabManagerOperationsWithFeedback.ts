@@ -5,6 +5,8 @@
 
 import { useCallback } from "react";
 import { useLabManagerOperations } from "./useLabManager";
+
+type LabManagerOperations = ReturnType<typeof useLabManagerOperations>;
 import { useOperationWithFeedback } from "./useOperationWithFeedback";
 
 export const useLabManagerOperationsWithFeedback = () => {
@@ -12,7 +14,7 @@ export const useLabManagerOperationsWithFeedback = () => {
   const { feedback, clearFeedback, wrapOperation } = useOperationWithFeedback();
 
   const handleCreateDaemon = useCallback(
-    (config: any, options?: { onSuccess?: () => void }) => {
+    (config: Parameters<LabManagerOperations["createDaemon"]>[0], options?: { onSuccess?: () => void }) => {
       return wrapOperation(
         async () => {
           await operations.createDaemon(config);
@@ -44,7 +46,7 @@ export const useLabManagerOperationsWithFeedback = () => {
   );
 
   const handleCreateHost = useCallback(
-    (config: any, options?: { onSuccess?: () => void }) => {
+    (config: Parameters<LabManagerOperations["createHost"]>[0], options?: { onSuccess?: () => void }) => {
       return wrapOperation(
         async () => {
           await operations.createHost(config);
@@ -95,12 +97,7 @@ export const useLabManagerOperationsWithFeedback = () => {
     async (containerId: string, command: string) => {
       // Note: execCommand is special - it needs to return the result
       // So we don't wrap it with feedback, but we can still throw errors
-      try {
-        const result = await operations.execCommand(containerId, command);
-        return result;
-      } catch (error) {
-        throw error;
-      }
+      return operations.execCommand(containerId, command);
     },
     [operations],
   );

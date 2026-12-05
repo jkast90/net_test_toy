@@ -7,6 +7,13 @@ import { useState, useCallback } from "react";
 import { TopologyNode, TopologyLink, TopologyNetwork, InteractionMode } from "../types/topology";
 import { isDuplicateNode } from "../utils/topologyUtils";
 
+interface StoredTopology {
+  nodes: TopologyNode[];
+  links: TopologyLink[];
+  networks: TopologyNetwork[];
+  timestamp: string;
+}
+
 export const useTopologyCanvas = () => {
   // Canvas state
   const [nodes, setNodes] = useState<TopologyNode[]>([]);
@@ -90,7 +97,7 @@ export const useTopologyCanvas = () => {
   // Save/Load operations
   const saveTopologyToStorage = useCallback(
     (name: string) => {
-      const topology = {
+      const topology: StoredTopology = {
         nodes,
         links,
         networks,
@@ -104,7 +111,7 @@ export const useTopologyCanvas = () => {
   const loadTopologyFromStorage = useCallback((name: string) => {
     const saved = localStorage.getItem(`topology-${name}`);
     if (saved) {
-      const topology = JSON.parse(saved);
+      const topology: Partial<StoredTopology> = JSON.parse(saved);
       setNodes(topology.nodes || []);
       setLinks(topology.links || []);
       setNetworks(topology.networks || []);

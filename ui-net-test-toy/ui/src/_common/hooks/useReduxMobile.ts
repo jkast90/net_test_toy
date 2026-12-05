@@ -89,8 +89,8 @@ export function useReduxMobile(): MobileHookReturn {
   }, [dispatch]);
 
   // Apply fixed width styles to body
+  const { forceFixedWidth, fixedWidthValue, naturalIsMobile } = mobileState;
   useEffect(() => {
-    const { forceFixedWidth, fixedWidthValue, naturalIsMobile } = mobileState;
     const shouldUseMobile = forceFixedWidth || naturalIsMobile;
 
     if (forceFixedWidth) {
@@ -115,7 +115,7 @@ export function useReduxMobile(): MobileHookReturn {
     } else {
       document.body.classList.remove("mobile-view");
     }
-  }, [mobileState.forceFixedWidth, mobileState.fixedWidthValue, mobileState.naturalIsMobile]);
+  }, [forceFixedWidth, fixedWidthValue, naturalIsMobile]);
 
   const updateForceFixedWidth = useCallback(
     (force: boolean) => {
@@ -135,7 +135,7 @@ export function useReduxMobile(): MobileHookReturn {
 
   return {
     // Current state
-    isMobile: mobileState.forceFixedWidth || mobileState.naturalIsMobile,
+    isMobile: forceFixedWidth || naturalIsMobile,
     isTablet: mobileState.isTablet,
     isDesktop: mobileState.isDesktop,
     screenWidth: mobileState.screenWidth,
@@ -143,12 +143,12 @@ export function useReduxMobile(): MobileHookReturn {
     orientation: mobileState.orientation,
 
     // Fixed width specific
-    forceFixedWidth: mobileState.forceFixedWidth,
-    fixedWidthValue: mobileState.fixedWidthValue,
-    naturalIsMobile: mobileState.naturalIsMobile,
+    forceFixedWidth,
+    fixedWidthValue,
+    naturalIsMobile,
 
     // Legacy compatibility
-    forceMobileView: mobileState.forceFixedWidth,
+    forceMobileView: forceFixedWidth,
 
     // Actions
     setForceFixedWidth: updateForceFixedWidth,

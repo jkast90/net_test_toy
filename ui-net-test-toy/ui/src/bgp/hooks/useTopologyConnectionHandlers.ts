@@ -5,17 +5,27 @@
 
 import { useCallback, useState } from "react";
 import { topologyService } from "../../_common/services/topology/topologyService";
-import type { TopologyNode, TopologyLink } from "../types/topology";
+import type { TopologyDetails } from "../../_common/services/topology/types";
+import type {
+  TopologyNode,
+  TopologyLink,
+  TopologyNodeData,
+  DaemonWithInterfaces,
+  GRETunnelEndpoint,
+  InteractionMode,
+} from "../types/topology";
+import type { NetworkInterface } from "../../_common/services/topology/types";
 
-interface QuickTestNodeData {
-  name: string;
-  type: string;
-  interfaces?: any[];
+/** Endpoint of a quick network test; empty until nodes are picked (or the pane is opened directly). */
+export interface QuickTestNodeData {
+  name?: string;
+  type?: string;
+  interfaces?: NetworkInterface[];
   asn?: number;
   router_id?: string;
 }
 
-interface QuickTestNodes {
+export interface QuickTestNodes {
   source: QuickTestNodeData;
   target: QuickTestNodeData;
 }
@@ -24,25 +34,25 @@ export interface UseTopologyConnectionHandlersOptions {
   containerManagerUrl: string;
   selectedTopologyName: string | null;
   // Canvas hooks
-  interactionMode: string;
+  interactionMode: InteractionMode;
   firstSelectedForLink: string | null;
   setFirstSelectedForLink: (nodeId: string | null) => void;
-  changeMode: (mode: string) => void;
+  changeMode: (mode: InteractionMode) => void;
   findNode: (nodeId: string) => TopologyNode | undefined;
   addLink: (link: TopologyLink) => void;
   nodes: TopologyNode[];
   // Dialog hooks
   openNetworkSelectionDialog: (source: string, target: string) => void;
   closeNetworkSelectionDialog: () => void;
-  openBGPForm: (sourceData: any, targetData: any) => void;
+  openBGPForm: (sourceData: TopologyNodeData, targetData: TopologyNodeData) => void;
   closeBGPForm: () => void;
-  bgpFormData: { source: any; target: any } | null;
-  openGRETunnelForm: (sourceData: any, targetData: any) => void;
+  bgpFormData: { source: TopologyNodeData; target: TopologyNodeData } | null;
+  openGRETunnelForm: (sourceData: GRETunnelEndpoint, targetData: GRETunnelEndpoint) => void;
   pendingLink: { source: string; target: string } | null;
   // Operations data
-  topologyDetails: any;
-  daemonsWithInterfaces: any[];
-  loadTopologyDetails: (name: string) => Promise<any>;
+  topologyDetails: TopologyDetails | null;
+  daemonsWithInterfaces: DaemonWithInterfaces[];
+  loadTopologyDetails: (name: string) => Promise<unknown>;
 }
 
 export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHandlersOptions) => {
@@ -78,8 +88,8 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
   // Helper to get node interfaces
   const getNodeInterfaces = useCallback(
     (node: TopologyNode) => {
-      const daemon = daemonsWithInterfaces?.find((d: any) => d.name === node.data.name);
-      const host = topologyDetails?.hosts?.find((h: any) => h.name === node.data.name);
+      const daemon = daemonsWithInterfaces?.find((d) => d.name === node.data.name);
+      const host = topologyDetails?.hosts?.find((h) => h.name === node.data.name);
       return daemon?.interfaces || host?.interfaces || [];
     },
     [daemonsWithInterfaces, topologyDetails],
@@ -87,7 +97,7 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
 
   // Helper to enrich node data with interfaces
   const enrichNodeData = useCallback(
-    (node: TopologyNode) => {
+    (node: TopologyNode): TopologyNodeData => {
       if (node.type === "external_node") {
         return {
           name: node.data.name,
@@ -104,62 +114,6 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
       };
     },
     [getNodeInterfaces],
-  );
-
-  // Handle node click for connection creation
-  const handleNodeClickForConnection = useCallback(
-    (nodeId: string) => {
-      if (
-        interactionMode !== "add-link" &&
-        interactionMode !== "add-bgp-neighbor" &&
-        interactionMode !== "add-gre-tunnel" &&
-        interactionMode !== "add-tap" &&
-        interactionMode !== "quick-test"
-      ) {
-        return;
-      }
-
-      if (!firstSelectedForLink) {
-        // Handle tap creation - single click to select container
-        if (interactionMode === "add-tap") {
-          const node = findNode(nodeId);
-          if (node && (node.type === "daemon" || node.type === "host")) {
-            setPreselectedContainer(node.data.name);
-            setShowTapDialog(true);
-            changeMode("select");
-          } else {
-            alert("Please select a daemon or host container to add a tap");
-            changeMode("select");
-          }
-          return;
-        }
-
-        // For BGP neighbor mode, validate that the first node is not a host
-        if (interactionMode === "add-bgp-neighbor") {
-          const node = findNode(nodeId);
-          if (node && node.type === "host") {
-            alert("Hosts cannot be used as BGP peers. Please select a daemon (GoBGP, FRR, ExaBGP) or external node.");
-            return;
-          }
-        }
-        setFirstSelectedForLink(nodeId);
-      } else {
-        // Second node selected
-        if (interactionMode === "add-link") {
-          openNetworkSelectionDialog(firstSelectedForLink, nodeId);
-        } else if (interactionMode === "quick-test") {
-          handleQuickTestSelection(nodeId);
-        } else if (interactionMode === "add-bgp-neighbor") {
-          handleBGPNeighborSelection(nodeId);
-        } else if (interactionMode === "add-gre-tunnel") {
-          handleGRETunnelSelection(nodeId);
-        }
-
-        setFirstSelectedForLink(null);
-        changeMode("select");
-      }
-    },
-    [interactionMode, firstSelectedForLink, findNode, changeMode, setFirstSelectedForLink, openNetworkSelectionDialog],
   );
 
   // Handle quick test node selection
@@ -217,22 +171,89 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
       const sourceNode = findNode(firstSelectedForLink);
       const targetNode = findNode(targetNodeId);
 
-      if (sourceNode && targetNode) {
+      // GRE tunnels run between containers; network nodes cannot be tunnel endpoints
+      if (sourceNode && targetNode && sourceNode.type !== "network" && targetNode.type !== "network") {
         openGRETunnelForm(
           {
             name: sourceNode.data.name,
-            type: sourceNode.type as "daemon" | "host" | "external_node",
+            type: sourceNode.type,
             interfaces: getNodeInterfaces(sourceNode),
           },
           {
             name: targetNode.data.name,
-            type: targetNode.type as "daemon" | "host" | "external_node",
+            type: targetNode.type,
             interfaces: getNodeInterfaces(targetNode),
           },
         );
       }
     },
     [firstSelectedForLink, findNode, getNodeInterfaces, openGRETunnelForm],
+  );
+
+  // Handle node click for connection creation
+  const handleNodeClickForConnection = useCallback(
+    (nodeId: string) => {
+      if (
+        interactionMode !== "add-link" &&
+        interactionMode !== "add-bgp-neighbor" &&
+        interactionMode !== "add-gre-tunnel" &&
+        interactionMode !== "add-tap" &&
+        interactionMode !== "quick-test"
+      ) {
+        return;
+      }
+
+      if (!firstSelectedForLink) {
+        // Handle tap creation - single click to select container
+        if (interactionMode === "add-tap") {
+          const node = findNode(nodeId);
+          if (node && (node.type === "daemon" || node.type === "host")) {
+            setPreselectedContainer(node.data.name);
+            setShowTapDialog(true);
+            changeMode("select");
+          } else {
+            alert("Please select a daemon or host container to add a tap");
+            changeMode("select");
+          }
+          return;
+        }
+
+        // For BGP neighbor mode, validate that the first node is not a host
+        if (interactionMode === "add-bgp-neighbor") {
+          const node = findNode(nodeId);
+          if (node && node.type === "host") {
+            alert("Hosts cannot be used as BGP peers. Please select a daemon (GoBGP, FRR, ExaBGP) or external node.");
+            return;
+          }
+        }
+        setFirstSelectedForLink(nodeId);
+      } else {
+        // Second node selected
+        if (interactionMode === "add-link") {
+          openNetworkSelectionDialog(firstSelectedForLink, nodeId);
+        } else if (interactionMode === "quick-test") {
+          handleQuickTestSelection(nodeId);
+        } else if (interactionMode === "add-bgp-neighbor") {
+          handleBGPNeighborSelection(nodeId);
+        } else if (interactionMode === "add-gre-tunnel") {
+          handleGRETunnelSelection(nodeId);
+        }
+
+        setFirstSelectedForLink(null);
+        changeMode("select");
+      }
+    },
+    [
+      interactionMode,
+      firstSelectedForLink,
+      findNode,
+      changeMode,
+      setFirstSelectedForLink,
+      openNetworkSelectionDialog,
+      handleQuickTestSelection,
+      handleBGPNeighborSelection,
+      handleGRETunnelSelection,
+    ],
   );
 
   // Handle network selection for links
@@ -246,7 +267,7 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
       if (!sourceNode || !targetNode) return;
 
       try {
-        const networkDetails = topologyDetails?.networks?.find((n: any) => n.name === networkName);
+        const networkDetails = topologyDetails?.networks?.find((n) => n.name === networkName);
         if (!networkDetails) {
           throw new Error(`Network ${networkName} not found`);
         }
@@ -343,7 +364,7 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
 
   // Open quick test directly (without node selection)
   const openQuickTestDirect = useCallback(() => {
-    setQuickTestNodes({ source: {} as QuickTestNodeData, target: {} as QuickTestNodeData });
+    setQuickTestNodes({ source: {}, target: {} });
   }, []);
 
   // Handle successful BGP session creation

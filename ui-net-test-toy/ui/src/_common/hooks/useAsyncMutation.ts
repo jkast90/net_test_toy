@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 
 /**
  * Options for useAsyncMutation
@@ -134,10 +134,12 @@ export function useAsyncMutation<TArgs = void, TResult = unknown>(
   const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Update refs when callbacks change
-  mutationFnRef.current = mutationFn;
-  onSuccessRef.current = onSuccess;
-  onErrorRef.current = onError;
-  onSettledRef.current = onSettled;
+  useEffect(() => {
+    mutationFnRef.current = mutationFn;
+    onSuccessRef.current = onSuccess;
+    onErrorRef.current = onError;
+    onSettledRef.current = onSettled;
+  });
 
   const reset = useCallback(() => {
     setIsLoading(false);
@@ -237,104 +239,5 @@ export function useAsyncMutation<TArgs = void, TResult = unknown>(
     data,
     reset,
     setIsLoading,
-  };
-}
-
-/**
- * Variant that doesn't require arguments
- *
- * @example
- * ```typescript
- * const logout = useSimpleAsyncMutation(
- *   () => api.logout(),
- *   { onSuccess: () => navigate('/login') }
- * );
- *
- * <button onClick={() => logout.mutate()}>Logout</button>
- * ```
- */
-export function useSimpleAsyncMutation<TResult = unknown>(
-  mutationFn: () => Promise<TResult>,
-  options: Omit<UseAsyncMutationOptions<void, TResult>, "onSuccess" | "onError"> & {
-    onSuccess?: (result: TResult) => void | Promise<void>;
-    onError?: (error: Error) => void;
-  } = {},
-): Omit<UseAsyncMutationResult<void, TResult>, "mutate" | "mutateAsync"> & {
-  mutate: () => Promise<TResult | null>;
-  mutateAsync: () => Promise<TResult | null>;
-} {
-  const { onSuccess, onError, ...restOptions } = options;
-
-  const mutation = useAsyncMutation<void, TResult>(mutationFn, {
-    ...restOptions,
-    onSuccess: onSuccess ? (result) => onSuccess(result) : undefined,
-    onError: onError ? (error) => onError(error) : undefined,
-  });
-
-  return {
-    ...mutation,
-    mutate: () => mutation.mutate(undefined as void),
-    mutateAsync: () => mutation.mutateAsync(undefined as void),
-  };
-}
-
-/**
- * Hook for multiple mutations with shared loading state
- *
- * Useful when you have create/update/delete operations that should
- * share a single loading indicator
- *
- * @example
- * ```typescript
- * const operations = useMultiMutation({
- *   create: (data) => api.create(data),
- *   update: (data) => api.update(data),
- *   delete: (id) => api.delete(id)
- * }, {
- *   onSuccess: () => refetch()
- * });
- *
- * operations.create.mutate(newData);
- * operations.update.mutate(updatedData);
- * operations.delete.mutate(itemId);
- *
- * // Shared loading state
- * if (operations.isAnyLoading) { ... }
- * ```
- */
-export function useMultiMutation<TMutations extends Record<string, (args: any) => Promise<any>>>(
-  mutations: TMutations,
-  sharedOptions: Partial<UseAsyncMutationOptions<any, any>> = {},
-): {
-  [K in keyof TMutations]: UseAsyncMutationResult<Parameters<TMutations[K]>[0], Awaited<ReturnType<TMutations[K]>>>;
-} & {
-  isAnyLoading: boolean;
-  hasAnyError: boolean;
-  reset: () => void;
-} {
-  const mutationHooks = {} as any;
-  let isAnyLoading = false;
-  let hasAnyError = false;
-
-  // Create mutation hook for each operation
-  Object.entries(mutations).forEach(([key, mutationFn]) => {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    mutationHooks[key] = useAsyncMutation(mutationFn as any, sharedOptions);
-
-    if (mutationHooks[key].isLoading) isAnyLoading = true;
-    if (mutationHooks[key].isError) hasAnyError = true;
-  });
-
-  const resetAll = useCallback(() => {
-    Object.values(mutationHooks).forEach((hook: any) => {
-      hook.reset();
-    });
-  }, [mutationHooks]);
-
-  return {
-    ...mutationHooks,
-    isAnyLoading,
-    hasAnyError,
-    reset: resetAll,
   };
 }

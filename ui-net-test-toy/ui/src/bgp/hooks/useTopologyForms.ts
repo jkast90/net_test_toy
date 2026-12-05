@@ -5,8 +5,10 @@
 
 import { useCallback, useState } from "react";
 import type { Trigger } from "../../_common/types/netflow";
+import type { Topology } from "../../_common/services/topology/types";
+import type { TopologyNodeData, FlatTrigger } from "../types/topology";
 
-interface DaemonForm {
+export interface DaemonForm {
   daemon_type: string;
   name: string;
   asn: string;
@@ -16,7 +18,7 @@ interface DaemonForm {
   color: string;
 }
 
-interface HostForm {
+export interface HostForm {
   name: string;
   gateway_daemon: string;
   gateway_ip: string;
@@ -27,7 +29,7 @@ interface HostForm {
   color: string;
 }
 
-interface TopologyEditForm {
+export interface TopologyEditForm {
   description: string;
   managementNetwork: string;
 }
@@ -54,7 +56,7 @@ const DEFAULT_HOST_FORM: HostForm = {
 };
 
 export interface UseTopologyFormsOptions {
-  topologies: any[];
+  topologies: Topology[];
   selectedTopologyName: string | null;
 }
 
@@ -89,7 +91,7 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
   // Get management network from current topology
   const getManagementNetwork = useCallback(() => {
     const currentTopology = topologies.find((t) => t.name === selectedTopologyName);
-    return (currentTopology as any)?.management_network || "netstream_lab_builder_network";
+    return currentTopology?.management_network || "netstream_lab_builder_network";
   }, [topologies, selectedTopologyName]);
 
   // Daemon dialog handlers
@@ -107,7 +109,7 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
     setEditingDaemonName(null);
   }, []);
 
-  const openEditDaemonDialog = useCallback((daemon: any) => {
+  const openEditDaemonDialog = useCallback((daemon: TopologyNodeData) => {
     setEditingDaemonName(daemon.name);
     setNewDaemon({
       daemon_type: daemon.daemon_type || "gobgp",
@@ -121,7 +123,7 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
     setShowCreateDaemon(true);
   }, []);
 
-  const updateDaemonForm = useCallback((field: string, value: any) => {
+  const updateDaemonForm = useCallback((field: keyof DaemonForm, value: string) => {
     setNewDaemon((prev) => ({ ...prev, [field]: value }));
   }, []);
 
@@ -140,7 +142,7 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
     setEditingHostName(null);
   }, []);
 
-  const openEditHostDialog = useCallback((host: any) => {
+  const openEditHostDialog = useCallback((host: TopologyNodeData) => {
     setEditingHostName(host.name);
     setNewHostForm({
       name: host.name || "",
@@ -155,7 +157,7 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
     setShowCreateHost(true);
   }, []);
 
-  const updateHostForm = useCallback((form: any) => {
+  const updateHostForm = useCallback((form: HostForm) => {
     setNewHostForm(form);
   }, []);
 
@@ -163,8 +165,8 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
   const openEditTopologyDialog = useCallback(() => {
     const currentTopology = topologies.find((t) => t.name === selectedTopologyName);
     setEditTopologyForm({
-      description: (currentTopology as any)?.description || "",
-      managementNetwork: (currentTopology as any)?.management_network || "",
+      description: currentTopology?.description || "",
+      managementNetwork: currentTopology?.management_network || "",
     });
     setShowEditTopology(true);
   }, [topologies, selectedTopologyName]);
@@ -173,7 +175,7 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
     setShowEditTopology(false);
   }, []);
 
-  const updateEditTopologyForm = useCallback((field: string, value: any) => {
+  const updateEditTopologyForm = useCallback((field: keyof TopologyEditForm, value: string) => {
     setEditTopologyForm((prev) => ({ ...prev, [field]: value }));
   }, []);
 
@@ -188,7 +190,7 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
     setShowTriggerDialog(true);
   }, []);
 
-  const openEditTriggerDialog = useCallback((trigger: any) => {
+  const openEditTriggerDialog = useCallback((trigger: FlatTrigger) => {
     // Convert flat trigger format from API to nested Trigger format
     setEditingTriggerId(trigger.id);
     setTriggerFormState({

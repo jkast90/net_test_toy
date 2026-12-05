@@ -35,7 +35,7 @@ export const tapService = {
   async createTap(
     containerManagerUrl: string,
     request: TapCreateRequest,
-  ): Promise<{ success: boolean; data?: any; error?: string }> {
+  ): Promise<{ success: boolean; data?: TapInfo; error?: string }> {
     try {
       const response = await fetch(`${containerManagerUrl}/taps/create`, {
         method: "POST",

@@ -4,9 +4,9 @@
  * Uses the unified nodes model (nodes, bgp_sessions, gre_links)
  */
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { getDaemonColor } from "../utils/topologyUtils";
-import type { TopologyNode, TopologyLink } from "../types/topology";
+import type { TopologyNode, TopologyLink, DaemonWithInterfaces } from "../types/topology";
 import type { TopologyDetails as TopologyDetailsType } from "../../_common/services/topology/types";
 
 // Re-export the type from the service layer for consistency
@@ -14,14 +14,24 @@ export type TopologyDetails = TopologyDetailsType;
 
 export const useTopologyData = (
   topologyDetails: TopologyDetails | null,
-  daemonsWithInterfaces: any[], // Legacy - kept for interface enrichment compatibility
+  daemonsWithInterfaces: DaemonWithInterfaces[], // Legacy - kept for interface enrichment compatibility
   onNodesChange: (nodes: TopologyNode[]) => void,
   onLinksChange: (links: TopologyLink[]) => void,
   currentNodes?: TopologyNode[], // Optional: current nodes to preserve local state (e.g., positions during drag)
   currentLinks?: TopologyLink[], // Optional: current links to preserve local state (e.g., arc values during drag)
 ) => {
+  // Latest canvas state, read when the topology changes without re-running the effect on every drag
+  const currentNodesRef = useRef(currentNodes);
+  const currentLinksRef = useRef(currentLinks);
+  useEffect(() => {
+    currentNodesRef.current = currentNodes;
+    currentLinksRef.current = currentLinks;
+  });
+
   useEffect(() => {
     if (!topologyDetails) return;
+    const currentNodes = currentNodesRef.current;
+    const currentLinks = currentLinksRef.current;
 
     const newNodes: TopologyNode[] = [];
     const newLinks: TopologyLink[] = [];
@@ -102,7 +112,7 @@ export const useTopologyData = (
     });
 
     // Add network nodes
-    topologyDetails.networks?.forEach((network: any, index: number) => {
+    topologyDetails.networks?.forEach((network, index: number) => {
       const nodeId = `network-${network.name}`;
       nodeMap.set(network.name, nodeId);
 
@@ -244,7 +254,7 @@ export const useTopologyData = (
         if (!networkNodeId) return;
 
         // Find the network details to get gateway and subnet
-        const networkDetails = topologyDetails.networks?.find((n: any) => n.name === iface.network);
+        const networkDetails = topologyDetails.networks?.find((n) => n.name === iface.network);
         const gateway = iface.gateway || networkDetails?.gateway || "";
         const subnet = networkDetails?.subnet || "";
         const gatewayCidr = subnet ? `${gateway}/${subnet.split("/")[1] || subnet}` : gateway;
@@ -264,7 +274,7 @@ export const useTopologyData = (
 
     onNodesChange(newNodes);
     onLinksChange(newLinks);
-    // Note: We intentionally exclude currentLinks from deps to avoid infinite loops
-    // The currentLinks is only used to preserve arc values during topology refreshes
+    // currentNodes/currentLinks are read through refs to avoid infinite loops: they are only used to
+    // preserve positions and arc values during topology refreshes
   }, [topologyDetails, daemonsWithInterfaces, onNodesChange, onLinksChange]);
 };

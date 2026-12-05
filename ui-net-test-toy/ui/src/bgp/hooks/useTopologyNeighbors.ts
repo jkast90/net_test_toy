@@ -5,10 +5,13 @@
 
 import { useEffect, useCallback } from "react";
 import { useNeighborOperations, useNeighbors } from "../../_common/hooks/useNeighbors";
+import type { ClientDaemonPair } from "../../_common/services/multiClientBgpApi";
+import type { AppConfig } from "../../_common/services/configService";
+import { toDaemonType } from "./useDaemonFetcher";
 
 export interface UseTopologyNeighborsOptions {
   containerManagerUrl: string;
-  daemons: any[] | undefined;
+  daemons: Pick<AppConfig["daemons"][number], "name" | "type" | "status">[] | undefined;
 }
 
 export const useTopologyNeighbors = (options: UseTopologyNeighborsOptions) => {
@@ -17,33 +20,39 @@ export const useTopologyNeighbors = (options: UseTopologyNeighborsOptions) => {
   const { neighbors, loading, error } = useNeighbors();
 
   // Build targets from running daemons
-  const buildTargets = useCallback(() => {
+  const buildTargets = useCallback((): ClientDaemonPair[] => {
     if (!daemons || daemons.length === 0 || !containerManagerUrl) {
       return [];
     }
 
-    const runningDaemons = daemons.filter((d: any) => d.status === "running");
+    const runningDaemons = daemons.filter((d) => d.status === "running");
 
-    return runningDaemons.map((d: any) => {
+    return runningDaemons.flatMap((d): ClientDaemonPair[] => {
+      // Daemons of a type the neighbor API does not know are skipped
+      const type = toDaemonType(d.type || "gobgp");
+      if (!type) return [];
+
       // Use container manager proxy: /proxy/{daemon_name}/...
       const proxyUrl = `${containerManagerUrl}/proxy/${d.name}`;
 
-      return {
-        client: {
-          id: d.name,
-          name: d.name,
-          baseUrl: proxyUrl,
-          daemons: [],
-          pollInterval: 5,
-          enabled: true,
-          status: "connected" as const,
-          isLocal: true,
+      return [
+        {
+          client: {
+            id: d.name,
+            name: d.name,
+            baseUrl: proxyUrl,
+            daemons: [],
+            pollInterval: 5,
+            enabled: true,
+            status: "connected" as const,
+            isLocal: true,
+          },
+          daemon: {
+            type,
+            enabled: true,
+          },
         },
-        daemon: {
-          type: d.type || "gobgp",
-          enabled: true,
-        },
-      };
+      ];
     });
   }, [daemons, containerManagerUrl]);
 

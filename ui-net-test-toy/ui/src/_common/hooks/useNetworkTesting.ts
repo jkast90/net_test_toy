@@ -195,7 +195,7 @@ export const useNetworkTesting = () => {
         },
       );
     },
-    [dispatch, selectedSourceHost, selectedTargetHost],
+    [dispatch, currentHostUrl, selectedSourceHost, selectedTargetHost],
   );
 
   // Stop current test
@@ -293,7 +293,7 @@ export const useNetworkTesting = () => {
 
   // Build test parameters helper
   const buildTestParameters = useCallback(
-    (options: Record<string, any>): TestParameters => {
+    (options: Record<string, unknown>): TestParameters => {
       return networkTestingService.buildTestParameters(selectedTool, selectedSourceIP, selectedTargetIP, options);
     },
     [selectedTool, selectedSourceIP, selectedTargetIP],

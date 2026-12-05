@@ -5,14 +5,18 @@
 
 import { useCallback, useState, useEffect } from "react";
 import { useTopologyManager } from "../../_common/hooks/useTopologyManager";
-import { useLabManager } from "../../_common/hooks/useLabManager";
 import { useLabManagerOperationsWithFeedback } from "../../_common/hooks";
-import { useConfig, useMonitoring } from "../../_common/contexts/ConfigContext";
+import { useConfig, useMonitoring } from "../../_common/contexts/configHooks";
 import { fetchWrapper } from "../../_common/utils/fetchWrapper";
 import { topologyService } from "../../_common/services/topology/topologyService";
-import { containerManagerService } from "../../_common/services/containerManager/containerManagerService";
 import type { Trigger } from "../../_common/types/netflow";
-import type { TopologyNode, TopologyLink } from "../types/topology";
+import type { TopologyNode, TopologyLink, DaemonWithInterfaces } from "../types/topology";
+import type { DaemonForm, HostForm } from "./useTopologyForms";
+
+/** Response of the container manager's per-daemon networks endpoint. */
+interface DaemonNetworksResponse {
+  networks?: Array<{ name: string; ipv4_address?: string; gateway?: string }>;
+}
 
 export interface UseTopologyBuilderOperationsOptions {
   containerManagerUrl: string;
@@ -29,7 +33,6 @@ export const useTopologyBuilderOperations = (options: UseTopologyBuilderOperatio
   // Hooks
   const { config: appConfig, refetch: refetchConfig } = useConfig();
   const monitoring = useMonitoring();
-  const { labDaemons, labHosts } = useLabManager();
   const { feedback: labFeedback, clearFeedback: clearLabFeedback } = useLabManagerOperationsWithFeedback();
 
   const {
@@ -54,7 +57,7 @@ export const useTopologyBuilderOperations = (options: UseTopologyBuilderOperatio
   // Note: Triggers are now saved directly to topology database via /topologies/{name}/triggers
 
   // Fetch daemons with interfaces from topology
-  const [daemonsWithInterfaces, setDaemonsWithInterfaces] = useState<any[]>([]);
+  const [daemonsWithInterfaces, setDaemonsWithInterfaces] = useState<DaemonWithInterfaces[]>([]);
 
   useEffect(() => {
     if (!containerManagerUrl || !selectedTopologyName || !topologyDetails) return;
@@ -64,15 +67,15 @@ export const useTopologyBuilderOperations = (options: UseTopologyBuilderOperatio
         const daemons = topologyDetails.daemons || [];
 
         const daemonsWithNetworks = await Promise.all(
-          daemons.map(async (daemon: any) => {
+          daemons.map(async (daemon): Promise<DaemonWithInterfaces> => {
             try {
-              const data = await fetchWrapper(
+              const data = await fetchWrapper<DaemonNetworksResponse>(
                 `${containerManagerUrl}/topologies/${selectedTopologyName}/daemons/${daemon.name}/networks`,
                 { suppressLogs },
               );
               const networks = data.networks || [];
 
-              const interfaces = networks.map((network: any) => ({
+              const interfaces = networks.map((network) => ({
                 network: network.name,
                 ipv4: network.ipv4_address || "",
                 gateway: network.gateway || "",
@@ -303,7 +306,7 @@ export const useTopologyBuilderOperations = (options: UseTopologyBuilderOperatio
 
   // Daemon save
   const handleSaveDaemon = useCallback(
-    async (daemonData: any, editingDaemonName: string | null) => {
+    async (daemonData: DaemonForm, editingDaemonName: string | null) => {
       if (!selectedTopologyName) throw new Error("No topology selected");
 
       const method = editingDaemonName ? "PUT" : "POST";
@@ -325,7 +328,7 @@ export const useTopologyBuilderOperations = (options: UseTopologyBuilderOperatio
 
   // Host save
   const handleSaveHost = useCallback(
-    async (hostData: any, editingHostName: string | null) => {
+    async (hostData: HostForm, editingHostName: string | null) => {
       if (!selectedTopologyName) throw new Error("No topology selected");
 
       if (editingHostName) {

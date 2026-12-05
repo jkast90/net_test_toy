@@ -78,7 +78,7 @@ export const useClipboard = (options?: UseClipboardOptions): UseClipboardReturn 
       try {
         const jsonString = JSON.stringify(obj, null, indent);
         return await copy(jsonString);
-      } catch (err) {
+      } catch {
         const errorMessage = "Failed to serialize object to JSON";
         setError(errorMessage);
         onError?.(new Error(errorMessage));

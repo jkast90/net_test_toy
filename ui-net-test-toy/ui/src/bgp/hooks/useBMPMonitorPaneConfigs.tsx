@@ -3,7 +3,6 @@
  * Extracts the availablePanes configuration from BMPMonitor.tsx
  */
 
-import React from "react";
 import { type PaneConfig } from "../../_common/components";
 import {
   BMPPeersPane,
@@ -15,14 +14,16 @@ import {
 import { ActiveFlowSpecMitigationsPane } from "../components/Builder";
 import type { TriggeredEvent } from "../components/Builder/builderTypes";
 
+type PaneProps<T extends (props: never) => unknown> = Parameters<T>[0];
+
 export interface UseBMPMonitorPaneConfigsOptions {
   // Data
-  targets: any[];
+  targets: readonly unknown[];
   monitoringUrl: string | undefined;
-  peers: any[];
-  routes: any;
-  flowSpecRules: any[] | undefined;
-  statsSummary: any;
+  peers: PaneProps<typeof BMPPeersPane>["peers"];
+  routes: PaneProps<typeof BMPRoutesPane>["routes"];
+  flowSpecRules: PaneProps<typeof BMPFlowSpecRulesPane>["flowSpecRules"];
+  statsSummary: PaneProps<typeof BMPStatisticsPane>["stats"];
   triggeredEvents: TriggeredEvent[];
   loading: {
     peers: boolean;
@@ -38,7 +39,7 @@ export interface UseBMPMonitorPaneConfigsOptions {
 
   // Callbacks
   onConfigure: () => void;
-  onDeleteFlowSpecRule: (rule: any) => void;
+  onDeleteFlowSpecRule: PaneProps<typeof BMPFlowSpecRulesPane>["onDeleteRule"];
   onRuleAdded: () => void;
   onCancelMitigation: (event: TriggeredEvent) => void;
 }

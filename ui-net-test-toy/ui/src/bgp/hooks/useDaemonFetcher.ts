@@ -5,7 +5,25 @@
 
 import { useState, useEffect, useMemo, useRef } from "react";
 import { UnifiedClient, DaemonConfig } from "../../_common/store/connectionSlice";
-import { containerManagerService } from "../../_common/services/containerManager";
+import { containerManagerService, type Daemon } from "../../_common/services/containerManager";
+
+const DAEMON_TYPES: DaemonConfig["type"][] = ["gobgp", "frr", "exabgp", "bmp", "netflow"];
+
+/** Narrow a free-form daemon type string to a known DaemonConfig type. */
+export const toDaemonType = (type: string): DaemonConfig["type"] | undefined => DAEMON_TYPES.find((t) => t === type);
+
+/**
+ * A daemon config whose type may be any string: synthetic daemons made from topology nodes carry
+ * the node's own type (for example "external_node"), which is not a real DaemonConfig type.
+ */
+export type DaemonRef = Omit<DaemonConfig, "type"> & { type: string };
+
+/** One entry of the container manager's `/backends` response. */
+interface BackendInfo {
+  available?: boolean;
+  router_id?: string;
+  asn?: number;
+}
 
 export interface NetworkInfo {
   name: string;
@@ -14,14 +32,14 @@ export interface NetworkInfo {
 
 export interface DaemonInfo {
   client: UnifiedClient;
-  daemon: DaemonConfig;
+  daemon: DaemonRef;
   routerId: string;
   asn: number;
   containerName: string;
   networks: NetworkInfo[];
 }
 
-interface InitialNodeData {
+export interface InitialNodeData {
   router_id: string;
   daemon_type: string;
   type?: string;
@@ -80,7 +98,7 @@ export const useDaemonFetcher = ({
       });
 
       // Fetch daemons from container manager
-      let containerDaemons: any[] = [];
+      let containerDaemons: Daemon[] = [];
       if (!currentHostUrl) {
         console.warn("[useDaemonFetcher] No host URL available");
       } else {
@@ -102,7 +120,7 @@ export const useDaemonFetcher = ({
 
           // Loop through each backend and get its router_id and ASN
           for (const [backendType, backendInfo] of Object.entries(data.backends)) {
-            const info = backendInfo as any;
+            const info: BackendInfo = backendInfo;
 
             // Only include available backends that are enabled in the client config
             const daemonConfig = client.daemons.find((d) => d.type === backendType);
@@ -155,10 +173,20 @@ export const useDaemonFetcher = ({
     const sourceType = initialSource.daemon_type || initialSource.type || "unknown";
     const targetType = initialTarget.daemon_type || initialTarget.type || "unknown";
 
+    const syntheticClient: UnifiedClient = {
+      id: "topology",
+      name: "Topology",
+      baseUrl: topologyHostUrl || "",
+      daemons: [],
+      pollInterval: 5,
+      enabled: true,
+      status: "connected",
+    };
+
     const syntheticDaemons: DaemonInfo[] = [
       {
-        client: { id: "topology", name: "Topology", baseUrl: topologyHostUrl || "" } as any,
-        daemon: { type: sourceType, enabled: true } as any,
+        client: syntheticClient,
+        daemon: { type: sourceType, enabled: true },
         routerId: initialSource.router_id,
         asn: initialSource.asn || 65000,
         containerName: initialSource.name || "",
@@ -169,8 +197,8 @@ export const useDaemonFetcher = ({
           })) || [],
       },
       {
-        client: { id: "topology", name: "Topology", baseUrl: topologyHostUrl || "" } as any,
-        daemon: { type: targetType, enabled: true } as any,
+        client: syntheticClient,
+        daemon: { type: targetType, enabled: true },
         routerId: initialTarget.router_id,
         asn: initialTarget.asn || 65000,
         containerName: initialTarget.name || "",

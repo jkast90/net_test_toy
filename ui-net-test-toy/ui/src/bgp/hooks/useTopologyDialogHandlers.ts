@@ -6,6 +6,7 @@
 import { useCallback } from "react";
 import { topologyService } from "../../_common/services/topology/topologyService";
 import type { Trigger } from "../../_common/types/netflow";
+import type { DaemonForm, HostForm } from "./useTopologyForms";
 
 interface NetworkFormData {
   name: string;
@@ -17,13 +18,13 @@ interface UseTopologyDialogHandlersOptions {
   containerManagerUrl: string;
   selectedTopologyName: string | null;
 
-  // Operations - use generic Promise<any> to handle Redux thunk return types
-  loadTopologyDetails: (name: string, suppressLogs?: boolean) => Promise<any>;
-  loadTopologies: (suppressLogs?: boolean) => Promise<any>;
-  handleAddNetwork: (network: NetworkFormData) => Promise<any>;
-  handleSaveDaemon: (daemon: any, editingName: string | null) => Promise<any>;
-  handleSaveHost: (host: any, editingName: string | null) => Promise<any>;
-  handleSubmitTrigger: (trigger: Trigger, editingTriggerId?: string | number | null) => Promise<any>;
+  // Operations - results are unused, so Promise<unknown> accepts Redux thunk return types
+  loadTopologyDetails: (name: string, suppressLogs?: boolean) => Promise<unknown>;
+  loadTopologies: (suppressLogs?: boolean) => Promise<unknown>;
+  handleAddNetwork: (network: NetworkFormData) => Promise<unknown>;
+  handleSaveDaemon: (daemon: DaemonForm, editingName: string | null) => Promise<unknown>;
+  handleSaveHost: (host: HostForm, editingName: string | null) => Promise<unknown>;
+  handleSubmitTrigger: (trigger: Trigger, editingTriggerId?: string | number | null) => Promise<unknown>;
   refetchConfig: () => void;
 
   // Dialog close functions
@@ -46,15 +47,15 @@ interface UseTopologyDialogHandlersOptions {
   newBackendTopologyDescription: string;
   newBackendTopologyMgmtNetwork: string;
   editTopologyForm: { description: string };
-  newDaemon: any;
+  newDaemon: DaemonForm;
   editingDaemonName: string | null;
-  newHostForm: any;
+  newHostForm: HostForm;
   editingHostName: string | null;
-  triggerFormState: any;
+  triggerFormState: Partial<Trigger>;
   editingTriggerId: string | number | null;
 
   // Create topology operation
-  createTopology: (name: string, description?: string, mgmtNetwork?: string) => Promise<any>;
+  createTopology: (name: string, description?: string, mgmtNetwork?: string) => Promise<unknown>;
 }
 
 export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOptions) => {
