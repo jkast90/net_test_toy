@@ -5,7 +5,7 @@
 
 import React, { useState, useMemo, useEffect } from "react";
 import { useAppSelector } from "../../../_common/store/hooks";
-import { makeSelectTopTalkers } from "../../../_common/store/netflowSelectors";
+import { makeSelectTopTalkers, topTalkersEqual } from "../../../_common/store/netflowSelectors";
 import { formatBytes } from "../../../_common/utils/networkUtils";
 import { CanvasOverlayPane } from "./CanvasOverlayPane";
 import { RootState } from "../../../_common/store/store";
@@ -31,7 +31,7 @@ export const TopTalkersOverlay: React.FC<TopTalkersOverlayProps> = ({ isOpen, on
   // Create selector based on count
   const selectTopTalkers = useMemo(() => makeSelectTopTalkers(count), [count]);
   // Pass currentTime to force recalculation when aging
-  const topTalkers = useAppSelector((state) => selectTopTalkers(state, currentTime));
+  const topTalkers = useAppSelector((state) => selectTopTalkers(state, currentTime), topTalkersEqual);
   const wsConnected = useAppSelector((state: RootState) => state.netflow.wsConnected);
 
   // Periodic refresh to age out stale talkers (every 5 seconds)

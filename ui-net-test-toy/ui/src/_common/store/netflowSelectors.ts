@@ -4,6 +4,7 @@
  */
 
 import { createSelector } from "@reduxjs/toolkit";
+import { shallowEqual } from "react-redux";
 import { RootState } from "./store";
 import type { NetFlowProtocolStats, NetFlowRecord, NetFlowStats } from "../services/netflow/types";
 
@@ -108,6 +109,12 @@ export const makeSelectTopTalkers = (limit: number = 10) => {
       .slice(0, limit);
   };
 };
+
+// The selector builds a new array on every call (it ages records out against the clock, so it cannot be a plain
+// createSelector), which react-redux's dev check reports as an unstable selector and which would re-render on every
+// store update. Components pass this as useAppSelector's equality function so an unchanged list keeps its reference.
+export const topTalkersEqual = <T extends object>(a: T[], b: T[]): boolean =>
+  a.length === b.length && a.every((item, i) => shallowEqual(item, b[i]));
 
 // Default selector with limit of 10
 export const selectTopTalkers = makeSelectTopTalkers(10);

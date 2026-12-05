@@ -6,7 +6,7 @@
 
 import { useEffect, useRef, useCallback, useMemo } from "react";
 import { useAppSelector } from "../store/hooks";
-import { makeSelectTopTalkers } from "../store/netflowSelectors";
+import { makeSelectTopTalkers, topTalkersEqual } from "../store/netflowSelectors";
 import type { NotificationEvent } from "./useNotifications";
 import type { Trigger } from "../types/netflow";
 
@@ -40,7 +40,7 @@ export function useTriggerEvaluation(options: TriggerEvaluationOptions) {
 
   // Get Top Talkers data (same calculation as TopTalkersPane)
   const selectTopTalkers = useMemo(() => makeSelectTopTalkers(100), []);
-  const topTalkers = useAppSelector(selectTopTalkers) as TopTalker[];
+  const topTalkers = useAppSelector(selectTopTalkers, topTalkersEqual) as TopTalker[];
 
   // Track last trigger time per trigger+IP combo for cooldown
   const lastTriggerTimes = useRef<Map<string, number>>(new Map());

@@ -6,6 +6,7 @@ import {
   selectNetFlowStats,
   makeSelectTopTalkers,
   makeSelectTopConversations,
+  topTalkersEqual,
   makeSelectSortedFlows,
   selectProtocolDistribution,
 } from "../../_common/store/netflowSelectors";
@@ -59,7 +60,7 @@ const NetFlowMonitorRefactored: React.FC = () => {
   const selectSortedFlowsWithLimit = useMemo(() => makeSelectSortedFlows(flowsLimit), [flowsLimit]);
 
   // Use memoized selectors for computed data
-  const topTalkers = useAppSelector(selectTopTalkersWithLimit);
+  const topTalkers = useAppSelector(selectTopTalkersWithLimit, topTalkersEqual);
   const topConversations = useAppSelector(selectTopConversationsWithLimit);
   const flows = useAppSelector(selectSortedFlowsWithLimit);
   const protocolDistribution = useAppSelector(selectProtocolDistribution);
