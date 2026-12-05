@@ -230,17 +230,33 @@ are after the reboot command.
 the daemons restoring their peers (with ASN and address), "Restored the configuration of re-created node" for all three
 nodes, and "Restored IPsec VPN link between frr1 and frr2" at 18:43:29. GoBGP's and FRR's BMP targets came back (F-6),
 the BGP sessions over `rbnet` came back without `reset-networking` (F-5), the tunnel was re-applied with no route in
-table 220 (F-1), and softflowd restarted with the short timeouts on re-created nodes (F-8). Three things worth knowing:
+table 220 (F-1), and softflowd restarted with the short timeouts on re-created nodes (F-8). Three things were left open, and are fixed below (2026-12-05, after the reboot test):
 
 * **The BGP session over the tunnel came 102 s after the SA.** The restore applies the neighbor before the tunnel has an
-  SA, so FRR's connect retry (120 s) decides the time. Nothing needed a hand, so it is left as is; a
-  `clear bgp ... soft` for sessions whose address is a tunnel address after the IPsec restore would remove the wait.
-* **The tap's flows take up to five minutes**: the tap runs pmacct with an ICMP idle timeout of 300 s and a TCP timeout
-  of 3600 s, so a ping shows 5 minutes after it ends and the BGP sessions' TCP flows not at all until they end. The
-  nodes' own softflowd (F-8) shows the same links within about a minute. Observed, not changed.
-* **Stale rows from earlier labs survive**: activating `rbt` configured a peer 10.78.1.11 (AS 65201) on a new `gobgp1`
-  (it stayed Active), and `/bmp/peers` still lists the 10.78.1.x peers of the earlier topologies. Peer rows of a
-  deleted daemon are not removed with it; not investigated.
+  SA, so FRR's connect retry (120 s) decided the time.
+  **Fixed** in 8cbf187: once a link's SA is installed, `IPsecManager.apply_link` resets the BGP neighbor on the other
+  end's tunnel address in each node (`clear bgp <addr>` in FRR, `gobgp neighbor <addr> reset`; a session already
+  Established is left alone). Live (topology `ntta`: frr1, frr2, gobgp1, an IPsec link frr1-frr2 and a BGP session over
+  172.31.60.1/.2): `docker rm -f frr2`; the reconcile re-created it, the manager logged the SA and "Reset BGP neighbor
+  172.31.60.2 on 'frr1'" at 19:40:06, and the tunnel session was Established about 4 s later (19:40:10), not 2 minutes.
+* **The tap's flows took up to five minutes**: pmacct ran with an ICMP timeout of 300 s and a TCP timeout of 3600 s.
+  **Fixed** in 0b8d234: the tap writes `nfprobe_timeouts: tcp=60:tcp.rst=10:tcp.fin=10:udp=30:icmp=30:general=30:maxlife=60:expint=10`
+  (pmacct 1.7.8; overridable with `NFPROBE_TIMEOUTS`), from `netflow-tap/pmacctd-conf.sh`. The tap image has to be rebuilt
+  (`docker compose build _netflow-tap`). Live: 20 pings frr1 to frr2 ended at 19:41:10, the tap's two flows (20 packets
+  each way, exporter 192.168.70.161) were in `/netflow/flows` at 19:41:44 (+34 s). A BGP session's TCP flow, reported
+  every minute or so (the tap exports on the next packet after `maxlife`, the keepalives): 19:40:30, 19:42:00.
+* **Stale rows from earlier labs survived**: activating `rbt` configured a peer 10.78.1.11 (AS 65201) on a new
+  `gobgp1`, and `/bmp/peers` listed the 10.78.1.x peers of earlier topologies.
+  **Cause and fix** in a084c2d. Two causes. (1) `bgp_peers` has no foreign key (external nodes own peer rows too), so
+  deleting a daemon or a topology (`ON DELETE CASCADE` of daemons and nodes) left the rows, and the daemons restore their
+  peers from the manager by name. Deleting a daemon, an external node or a topology now deletes its peer rows, and
+  start-up removes the rows of nodes that no longer exist (the live database had 10 such rows: "Removed 10 BGP peer
+  rows"). (2) The monitoring API kept every BMP peer for good (a Peer Down only marked it "down"). `/bmp/peers` now drops a
+  peer, with its routes and statistics, on Peer Down, and drops the peers only a BMP connection reported when that
+  connection closes or sends Termination. Live: topology `ntta` (frr1, frr2, gobgp1; peers on 10.77.1.x, sessions and
+  an IPsec link) stopped and deleted: `/bgp/peers/{frr1,frr2,gobgp1}` empty and `/bmp/peers` empty. Topology `nttb`
+  with the same names (10.78.1.x, one session gobgp1-frr1): gobgp1 has only 10.78.1.11 (AS 65102), frr1 only
+  10.78.1.13, frr2 none, `show bgp summary` and `gobgp neighbor` agree, and `/bmp/peers` lists only 10.78.1.11 and .13.
 
 Cleaned up through the API: the IPsec link, the four sessions (each removed its neighbors from the daemons), the tap,
 `stop` (removes the nodes), the network and the topology; `GET /topologies` and `/daemons` are empty. The stale lab
