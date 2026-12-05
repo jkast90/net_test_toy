@@ -72,3 +72,37 @@ def test_bmp_configuration_is_remembered_and_restored(db: Any, monkeypatch: pyte
     manager.configure_bmp("frr1", "10.1.1.1", 11020)  # an explicit address is kept as given
     assert manager.restore_bmp("frr1") == {"address": "10.1.1.1", "port": 11020}
     assert calls[-1] == ("frr1", "/bmp", {"address": "10.1.1.1", "port": 11020})
+
+
+class Node:
+    """A running lab node: exec_run answers the softflowd probe and nothing else."""
+
+    status = "running"
+
+    def __init__(self, netflow_running: bool) -> None:
+        self.netflow_running = netflow_running
+
+    def exec_run(self, cmd: Any, **_kwargs: Any) -> SimpleNamespace:
+        return SimpleNamespace(exit_code=0 if self.netflow_running else 1, output=b"")
+
+
+@pytest.mark.parametrize("running, restarts", [(False, 1), (True, 0)])
+def test_reset_networking_starts_netflow_export_only_when_it_is_not_running(
+    db: Any, monkeypatch: pytest.MonkeyPatch, running: bool, restarts: int
+) -> None:
+    """Export was started when a daemon was created or started, so a re-created node had none until then."""
+    node = Node(running)
+    manager = load("managers.daemon_manager").DaemonManager(SimpleNamespace(containers=None), db)
+    manager.backend = None
+    started: list[str] = []
+    monkeypatch.setattr(manager, "get_container_or_404", lambda _name: node)
+    monkeypatch.setattr(manager, "validate_container_type", lambda *_args: None)
+    monkeypatch.setattr(manager, "require_running", lambda *_args: None)
+    monkeypatch.setattr(manager, "disconnect_extra_networks", lambda *_args: [])
+    monkeypatch.setattr(manager, "restore_gre_tunnels", lambda *_args: [])
+    monkeypatch.setattr(manager, "_configure_netflow", started.append)
+
+    result = manager.reset_networking("frr1")
+
+    assert result["results"]["errors"] == []
+    assert started == ["frr1"] * restarts
