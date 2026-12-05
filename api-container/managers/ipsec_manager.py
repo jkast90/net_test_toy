@@ -2,17 +2,55 @@
 IPsec Manager - Manages StrongSwan IPsec tunnel operations
 """
 
+import hashlib
 import logging
 import re
 import secrets
+import time
 from typing import Any
 
 import docker
 from fastapi import HTTPException
 
-from .base import BaseManager, as_text, stdout_text
+from .base import BaseManager, as_text
 
 logger = logging.getLogger("container-manager")
+
+# strongSwan installs a route for the peer's tunnel address in table 220, which beats the VTI route and sends the
+# traffic in clear over the underlay. The VTI (key 100, mark=100) is what carries the traffic, so charon must not
+# install routes of its own.
+STRONGSWAN_SETTINGS_FILE = "/etc/strongswan.d/ntt-no-routes.conf"
+STRONGSWAN_SETTINGS = "charon {\n    install_routes = no\n}"
+
+# How long `ipsec up` may take. A first IKEv2 exchange between two nodes took about 20 s on the lab host (charon starts,
+# the peer's first retransmit interval is 4 s), so the wait is generous and ends as soon as the SA exists.
+IPSEC_UP_SECONDS = 60
+
+# The files strongSwan's starter reads in the nodes (module constants, so the tests can aim the edits at a tmp dir)
+IPSEC_CONF = "/etc/ipsec.conf"
+IPSEC_SECRETS = "/etc/ipsec.secrets"
+
+
+def vti_name(tunnel_name: str) -> str:
+    """The VTI interface of a tunnel. Linux limits interface names to 15 characters, and cutting the tunnel name to 8
+    made two tunnels on one node ('ipsec-frr1', 'ipsec-frr2') share a VTI, so the name carries a hash of the whole."""
+    return f"vti-{hashlib.sha1(tunnel_name.encode()).hexdigest()[:8]}"
+
+
+def link_tunnel_name(peer: str) -> str:
+    """The tunnel a link creates on one node: named for the node it leads to."""
+    return f"ipsec-{peer}"
+
+
+def link_tunnel_names(local: str, peer: str) -> list[str]:
+    """Every name a link's tunnel on `local` has had, so deleting a link also finds tunnels made by older code (the
+    route used the peer's name cut to 8 characters, the activate step 'ipsec-<local>-<peer>')."""
+    return [link_tunnel_name(peer), f"ipsec-{peer[:8]}", f"ipsec-{local}-{peer}"]
+
+
+def _vti_names_for(tunnel_name: str) -> list[str]:
+    """The current VTI name and the one older code made."""
+    return [vti_name(tunnel_name), f"vti-{tunnel_name[:8]}"]
 
 
 class IPsecManager(BaseManager):
@@ -111,6 +149,184 @@ secrets {{
 """
         return config
 
+    # ------------------------------------------------------------------------------------------------------------
+    # In-node configuration. Each helper is idempotent: running it twice leaves one conn, one secret, one VTI.
+    # ------------------------------------------------------------------------------------------------------------
+
+    @staticmethod
+    def _sh(container: Any, script: str, *args: str) -> tuple[int, str]:
+        """Run a shell script in the node with positional arguments ($1...), so no value is ever quoted into it."""
+        result = container.exec_run(["sh", "-c", script, "sh", *args])
+        return int(result.exit_code or 0), as_text(result.output) if result.output else ""
+
+    def _ensure_charon_settings(self, container: Any) -> bool:
+        """Write the charon settings the lab needs (no routes of its own). True when the file changed."""
+        script = 'test "$(cat "$1" 2>/dev/null)" = "$2" || { printf "%s\\n" "$2" > "$1"; exit 3; }'
+        exit_code, output = self._sh(container, script, STRONGSWAN_SETTINGS_FILE, STRONGSWAN_SETTINGS)
+        if exit_code not in (0, 3):
+            raise Exception(f"Failed to write {STRONGSWAN_SETTINGS_FILE}: {output}")
+        return exit_code == 3
+
+    def _write_conn(self, container: Any, tunnel_name: str, ipsec_conf: str) -> None:
+        """Replace the tunnel's `conn` in ipsec.conf (a repeated create used to append a second copy)."""
+        self._drop_conn(container, tunnel_name)
+        exit_code, output = self._sh(container, f'printf "%s\\n" "$1" >> {IPSEC_CONF}', ipsec_conf)
+        if exit_code != 0:
+            raise Exception(f"Failed to write ipsec.conf: {output or 'Unknown error'}")
+
+    def _drop_conn(self, container: Any, tunnel_name: str) -> None:
+        """Remove `conn <name>` and its indented lines from ipsec.conf (the legacy file has no markers)."""
+        script = (
+            f'touch {IPSEC_CONF} && awk -v n="$1" \'skip && /^[ \\t]/ {{next}} {{skip=0}} '
+            f'$0 == "conn " n {{skip=1; next}} {{print}}\' {IPSEC_CONF} > {IPSEC_CONF}.new '
+            f"&& cat {IPSEC_CONF}.new > {IPSEC_CONF} && rm -f {IPSEC_CONF}.new"
+        )
+        exit_code, output = self._sh(container, script, tunnel_name)
+        if exit_code != 0:
+            raise Exception(f"Failed to edit ipsec.conf: {output}")
+
+    def _drop_secret(self, container: Any, local_ip: str, remote_ip: str) -> None:
+        script = (
+            f'touch {IPSEC_SECRETS} && awk -v l="$1" -v r="$2" '
+            f"'!($1 == l && $2 == r && $3 == \":\") {{print}}' {IPSEC_SECRETS} > {IPSEC_SECRETS}.new "
+            f"&& cat {IPSEC_SECRETS}.new > {IPSEC_SECRETS} && rm -f {IPSEC_SECRETS}.new"
+        )
+        exit_code, output = self._sh(container, script, local_ip, remote_ip)
+        if exit_code != 0:
+            raise Exception(f"Failed to edit ipsec.secrets: {output}")
+
+    def _write_secret(self, container: Any, local_ip: str, remote_ip: str, psk: str) -> None:
+        self._drop_secret(container, local_ip, remote_ip)
+        exit_code, output = self._sh(
+            container,
+            f'printf "%s %s : PSK \\"%s\\"\\n" "$1" "$2" "$3" >> {IPSEC_SECRETS}',
+            local_ip,
+            remote_ip,
+            psk,
+        )
+        if exit_code != 0:
+            raise Exception(f"Failed to write ipsec.secrets: {output}")
+
+    def _setup_vti(
+        self, container: Any, vti: str, local_ip: str, remote_ip: str, tunnel_ip: str, tunnel_network: str
+    ) -> None:
+        """Create (or re-point) the VTI interface for the route-based tunnel."""
+        script = (
+            'ip link show "$1" >/dev/null 2>&1 && ip tunnel del "$1"; '
+            'ip tunnel add "$1" mode vti local "$2" remote "$3" key 100 && ip addr add "$4/$5" dev "$1" '
+            '&& ip link set "$1" up && sysctl -qw net.ipv4.conf.all.forwarding=1 '
+            '&& sysctl -qw "net.ipv4.conf.$1.disable_policy=1" && sysctl -qw "net.ipv4.conf.$1.rp_filter=0"'
+        )
+        exit_code, output = self._sh(container, script, vti, local_ip, remote_ip, tunnel_ip, tunnel_network)
+        if exit_code != 0:
+            raise Exception(f"Failed to set up {vti}: {output}")
+
+    def _existing_vti(self, container: Any, tunnel_name: str) -> str:
+        """The VTI a tunnel has in the node: the current name, or the one older code made."""
+        for candidate in _vti_names_for(tunnel_name):
+            if container.exec_run(["ip", "link", "show", candidate]).exit_code == 0:
+                return candidate
+        return vti_name(tunnel_name)
+
+    def _sa_installed(self, container: Any, remote_ip: str) -> bool:
+        """The kernel holds an ESP state with the peer: the SA is up (swanctl needs vici, which the nodes lack)."""
+        exit_code, output = self._sh(container, "ip xfrm state")
+        return exit_code == 0 and remote_ip in output
+
+    def _bring_up(self, container: Any, tunnel_name: str, remote_ip: str) -> tuple[bool, str]:
+        """`ipsec up`, then wait for the kernel's SA. IKE took about 20 s on the lab host, so `timeout 5` was too
+        short; this waits up to IPSEC_UP_SECONDS and returns as soon as the SA exists."""
+        if self._sa_installed(container, remote_ip):
+            return True, ""
+        deadline = time.monotonic() + IPSEC_UP_SECONDS
+        output = ""
+        while True:
+            remaining = max(1, int(deadline - time.monotonic()))
+            _, output = self._sh(container, 'timeout "$1" ipsec up "$2"', str(remaining), tunnel_name)
+            if self._sa_installed(container, remote_ip):
+                return True, output
+            if time.monotonic() >= deadline:
+                logger.warning(f"[IPsecManager] No SA for '{tunnel_name}' after {IPSEC_UP_SECONDS} s: {output[-300:]}")
+                return False, output
+            time.sleep(2)
+
+    def _remove_from_node(self, container: Any, tunnel_name: str, tunnel: dict[str, Any] | None) -> None:
+        """Take a tunnel out of a running node: the SA and its routed policies, the conn, the secret and the VTI."""
+        container.exec_run(["ipsec", "down", tunnel_name])
+        container.exec_run(["ipsec", "unroute", tunnel_name])
+        self._drop_conn(container, tunnel_name)
+        if tunnel:
+            self._drop_secret(container, tunnel["local_ip"], tunnel["remote_ip"])
+        container.exec_run("ipsec reload")  # charon unloads the conn that is no longer in the file
+        for vti in _vti_names_for(tunnel_name):
+            self._sh(container, 'if ip link show "$1" >/dev/null 2>&1; then ip tunnel del "$1"; fi', vti)
+
+    def apply_link(
+        self,
+        container1: str,
+        container2: str,
+        container1_ip: str,
+        container2_ip: str,
+        tunnel_ip1: str,
+        tunnel_ip2: str,
+        tunnel_network: str,
+        psk: str | None,
+        ike_version: int,
+        ike_cipher: str,
+        esp_cipher: str,
+        topology_name: str,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        """Create both ends of an IPsec link. The first end only configures; the second one initiates and waits, so
+        the peer's conn exists when the IKE exchange starts."""
+        first = self.create_ipsec_tunnel(
+            container_name=container1,
+            tunnel_name=link_tunnel_name(container2),
+            local_ip=container1_ip,
+            remote_ip=container2_ip,
+            tunnel_ip=tunnel_ip1,
+            tunnel_network=tunnel_network,
+            psk=psk,
+            ike_version=ike_version,
+            ike_cipher=ike_cipher,
+            esp_cipher=esp_cipher,
+            topology_name=topology_name,
+            bring_up=False,
+        )
+        second = self.create_ipsec_tunnel(
+            container_name=container2,
+            tunnel_name=link_tunnel_name(container1),
+            local_ip=container2_ip,
+            remote_ip=container1_ip,
+            tunnel_ip=tunnel_ip2,
+            tunnel_network=tunnel_network,
+            psk=psk,
+            ike_version=ike_version,
+            ike_cipher=ike_cipher,
+            esp_cipher=esp_cipher,
+            topology_name=topology_name,
+            bring_up=True,
+        )
+        return first, second
+
+    def remove_link(self, container1: str, container2: str) -> None:
+        """Delete both ends of a link, whichever name an older version gave the tunnel. A missing tunnel or node is
+        not an error: the link is going away either way."""
+        for local, peer in ((container1, container2), (container2, container1)):
+            for tunnel_name in link_tunnel_names(local, peer):
+                if self.db.get_ipsec_tunnel(local, tunnel_name) is None and not self._conn_in_node(local, tunnel_name):
+                    continue
+                self.delete_ipsec_tunnel(local, tunnel_name)
+
+    def _conn_in_node(self, container_name: str, tunnel_name: str) -> bool:
+        try:
+            container = self.client.containers.get(container_name)
+        except docker.errors.NotFound:
+            return False
+        if container.status != "running":
+            return False
+        exit_code, _ = self._sh(container, 'grep -qx "conn $1" /etc/ipsec.conf', tunnel_name)
+        return exit_code == 0
+
     def create_ipsec_tunnel(
         self,
         container_name: str,
@@ -124,9 +340,11 @@ secrets {{
         ike_cipher: str = "aes256-sha256-modp2048",
         esp_cipher: str = "aes256-sha256",
         topology_name: str | None = None,
+        bring_up: bool = True,
     ) -> dict[str, Any]:
         """
-        Create an IPsec tunnel on a container using StrongSwan.
+        Create an IPsec tunnel on a container using StrongSwan. Idempotent: the tunnel's conn, secret and VTI are
+        replaced, never repeated.
 
         Args:
             container_name: Name of the container (daemon or host)
@@ -140,6 +358,8 @@ secrets {{
             ike_cipher: IKE cipher suite
             esp_cipher: ESP cipher suite
             topology_name: Name of the topology
+            bring_up: initiate the IKE exchange now and wait (up to IPSEC_UP_SECONDS) for the SA. A link creates its
+                first end with False, so the peer's conn exists when the second end initiates.
 
         Returns:
             Dict with tunnel details and status
@@ -203,15 +423,8 @@ secrets {{
                     ),
                 )
 
-            # Generate configuration
-            ipsec_secrets = f'{local_ip} {remote_ip} : PSK "{psk}"\n'
+            settings_changed = self._ensure_charon_settings(container)
 
-            # Write secrets file
-            exit_code, output = container.exec_run(f"sh -c 'echo \"{ipsec_secrets}\" >> /etc/ipsec.secrets'")
-            if exit_code != 0:
-                logger.warning(f"Failed to write ipsec.secrets: {as_text(output)}")
-
-            # Generate and write ipsec.conf
             # Calculate remote tunnel IP (assume point-to-point /30 network)
             # In a /30, if we have .1, the peer is .2 and vice versa
             tunnel_ip_parts = tunnel_ip.split(".")
@@ -225,42 +438,26 @@ secrets {{
             ipsec_conf = self._generate_ipsec_conf(
                 tunnel_name, local_ip, remote_ip, tunnel_ip, remote_tunnel_ip, psk, ike_version
             )
-
-            # Append to ipsec.conf
-            exit_code, output = container.exec_run(f"sh -c 'cat >> /etc/ipsec.conf << \"EOF\"\n{ipsec_conf}\nEOF'")
-            if exit_code != 0:
-                error_msg = as_text(output) if output else "Unknown error"
-                raise Exception(f"Failed to write ipsec.conf: {error_msg}")
+            self._write_conn(container, tunnel_name, ipsec_conf)
+            self._write_secret(container, local_ip, remote_ip, psk)
 
             # Create VTI interface for route-based VPN
-            vti_name = f"vti-{tunnel_name[:8]}"
-            commands = [
-                f"ip tunnel add {vti_name} mode vti local {local_ip} remote {remote_ip} key 100",
-                f"ip addr add {tunnel_ip}/{tunnel_network} dev {vti_name}",
-                f"ip link set {vti_name} up",
-                "sysctl -w net.ipv4.conf.all.forwarding=1",
-                f"sysctl -w net.ipv4.conf.{vti_name}.disable_policy=1",
-                f"sysctl -w net.ipv4.conf.{vti_name}.rp_filter=0",
-            ]
+            vti = vti_name(tunnel_name)
+            self._setup_vti(container, vti, local_ip, remote_ip, tunnel_ip, tunnel_network)
 
-            for cmd in commands:
-                exit_code, output = container.exec_run(f"sh -c '{cmd} 2>/dev/null || true'")
-                logger.debug(f"Executed: {cmd}")
-
-            # Reload IPsec configuration
-            exit_code, output = container.exec_run("ipsec reload")
-            if exit_code != 0:
-                # Try restarting if reload fails
+            # charon reads strongswan.conf only when it starts, so a changed setting needs a restart
+            reloaded = not settings_changed and container.exec_run("ipsec reload").exit_code == 0
+            if not reloaded:
                 container.exec_run("ipsec restart")
                 logger.info("IPsec service restarted")
 
             # Install the route policy (non-blocking)
-            exit_code, output = container.exec_run(f"ipsec route {tunnel_name}")
+            container.exec_run(f"ipsec route {tunnel_name}")
 
-            # Try to initiate the connection with a timeout (5 seconds)
-            # This is non-blocking since auto=route will handle on-demand negotiation
-            exit_code, output = container.exec_run(f"timeout 5 ipsec up {tunnel_name} || true", demux=True)
-            ipsec_output = stdout_text(output) if output else ""
+            ipsec_output = ""
+            sa_established = False
+            if bring_up:
+                sa_established, ipsec_output = self._bring_up(container, tunnel_name, remote_ip)
 
             # Auto-detect topology if not provided
             if topology_name is None:
@@ -296,7 +493,7 @@ secrets {{
             result = {
                 "container_name": container_name,
                 "tunnel_name": tunnel_name,
-                "vti_interface": vti_name,
+                "vti_interface": vti,
                 "local_ip": local_ip,
                 "remote_ip": remote_ip,
                 "tunnel_ip": tunnel_ip,
@@ -304,6 +501,7 @@ secrets {{
                 "psk": psk,
                 "ike_version": ike_version,
                 "status": "created",
+                "sa_established": sa_established,
                 "ipsec_output": ipsec_output,
                 "status_info": status_info,
             }
@@ -336,16 +534,7 @@ secrets {{
         try:
             try:
                 container = self.client.containers.get(container_name)
-
-                # Bring down the connection
-                container.exec_run(f"ipsec down {tunnel_name}")
-
-                # Remove VTI interface
-                vti_name = f"vti-{tunnel_name[:8]}"
-                container.exec_run(f"ip tunnel del {vti_name}")
-
-                # Note: We don't remove config from files as it would require parsing
-                # The connection will simply not be used anymore
+                self._remove_from_node(container, tunnel_name, self.db.get_ipsec_tunnel(container_name, tunnel_name))
                 logger.info(f"Deleted IPsec tunnel '{tunnel_name}' from container '{container_name}'")
 
             except docker.errors.NotFound:
@@ -422,8 +611,8 @@ secrets {{
                 bytes_out = int(bytes_match.group(2))
 
             # Get VTI interface state
-            vti_name = f"vti-{tunnel_name[:8]}"
-            exit_code, vti_output = container.exec_run(f"ip addr show {vti_name}")
+            vti = self._existing_vti(container, tunnel_name)
+            exit_code, vti_output = container.exec_run(f"ip addr show {vti}")
             vti_exists = exit_code == 0
             vti_info = as_text(vti_output) if vti_output else ""
 
@@ -629,10 +818,10 @@ secrets {{
                     diagnostics["status"] = "warning"
 
             # 4. Check VTI interface
-            vti_name = f"vti-{tunnel_name[:8]}"
-            exit_code, output = container.exec_run(f"ip link show {vti_name}")
+            vti = self._existing_vti(container, tunnel_name)
+            exit_code, output = container.exec_run(f"ip link show {vti}")
             if exit_code != 0:
-                diagnostics["issues"].append(f"VTI interface '{vti_name}' does not exist")
+                diagnostics["issues"].append(f"VTI interface '{vti}' does not exist")
                 diagnostics["recommendations"].append("Recreate the VTI interface")
                 if diagnostics["status"] == "healthy":
                     diagnostics["status"] = "warning"

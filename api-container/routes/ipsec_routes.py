@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 
+from ..managers.ipsec_manager import link_tunnel_name
+
 if TYPE_CHECKING:
     from ..core.container_manager import ContainerManager
     from ..managers.ipsec_manager import IPsecManager
@@ -80,8 +82,10 @@ def _container_manager() -> "ContainerManager":
 # ============================================================================
 
 
+# These handlers are plain `def` (run in FastAPI's thread pool): creating a tunnel waits on IKE for up to a minute and
+# must not stall the event loop.
 @router.post("/containers/{container_name}/ipsec")
-async def create_ipsec_tunnel(container_name: str, request: IPsecTunnelCreate) -> Any:
+def create_ipsec_tunnel(container_name: str, request: IPsecTunnelCreate) -> Any:
     """
     Create an IPsec tunnel on a specific container using StrongSwan.
 
@@ -116,7 +120,7 @@ async def list_all_ipsec_tunnels() -> Any:
 
 
 @router.delete("/containers/{container_name}/ipsec/{tunnel_name}")
-async def delete_ipsec_tunnel(container_name: str, tunnel_name: str) -> Any:
+def delete_ipsec_tunnel(container_name: str, tunnel_name: str) -> Any:
     """Delete an IPsec tunnel from a container."""
     return _ipsec_manager().delete_ipsec_tunnel(container_name, tunnel_name)
 
@@ -175,7 +179,7 @@ async def diagnose_ipsec_tunnel(container_name: str, tunnel_name: str) -> Any:
 
 
 @router.post("/{topology_name}/ipsec/links")
-async def create_ipsec_link(topology_name: str, request: IPsecLinkCreate) -> dict[str, Any]:
+def create_ipsec_link(topology_name: str, request: IPsecLinkCreate) -> dict[str, Any]:
     """
     Create a bidirectional IPsec link between two containers.
 
@@ -231,14 +235,14 @@ async def create_ipsec_link(topology_name: str, request: IPsecLinkCreate) -> dic
             status_code=400, detail=f"Container '{request.container2}' not connected to network '{request.network}'"
         )
 
-    # Create tunnel on container1
-    tunnel1_name = f"ipsec-{request.container2[:8]}"
-    result1 = _ipsec_manager().create_ipsec_tunnel(
-        container_name=request.container1,
-        tunnel_name=tunnel1_name,
-        local_ip=container1_ip,
-        remote_ip=container2_ip,
-        tunnel_ip=request.tunnel_ip1,
+    # Both ends: the first only configures, the second initiates and waits for the SA
+    result1, result2 = _ipsec_manager().apply_link(
+        container1=request.container1,
+        container2=request.container2,
+        container1_ip=container1_ip,
+        container2_ip=container2_ip,
+        tunnel_ip1=request.tunnel_ip1,
+        tunnel_ip2=request.tunnel_ip2,
         tunnel_network=request.tunnel_network,
         psk=psk,
         ike_version=request.ike_version,
@@ -246,22 +250,8 @@ async def create_ipsec_link(topology_name: str, request: IPsecLinkCreate) -> dic
         esp_cipher=request.esp_cipher,
         topology_name=topology_name,
     )
-
-    # Create tunnel on container2
-    tunnel2_name = f"ipsec-{request.container1[:8]}"
-    result2 = _ipsec_manager().create_ipsec_tunnel(
-        container_name=request.container2,
-        tunnel_name=tunnel2_name,
-        local_ip=container2_ip,
-        remote_ip=container1_ip,
-        tunnel_ip=request.tunnel_ip2,
-        tunnel_network=request.tunnel_network,
-        psk=psk,
-        ike_version=request.ike_version,
-        ike_cipher=request.ike_cipher,
-        esp_cipher=request.esp_cipher,
-        topology_name=topology_name,
-    )
+    tunnel1_name = link_tunnel_name(request.container2)
+    tunnel2_name = link_tunnel_name(request.container1)
 
     # Save as a link in the database
     link_id = _container_manager().db.create_ipsec_link(
@@ -309,7 +299,7 @@ async def get_ipsec_link(topology_name: str, link_id: int) -> Any:
 
 
 @router.delete("/{topology_name}/ipsec/links/{link_id}")
-async def delete_ipsec_link(topology_name: str, link_id: int) -> dict[str, Any]:
+def delete_ipsec_link(topology_name: str, link_id: int) -> dict[str, Any]:
     """
     Delete an IPsec link by ID.
 
@@ -319,19 +309,8 @@ async def delete_ipsec_link(topology_name: str, link_id: int) -> dict[str, Any]:
     if not link:
         raise HTTPException(status_code=404, detail=f"IPsec link {link_id} not found")
 
-    # Delete tunnels from containers
-    tunnel1_name = f"ipsec-{link['container2'][:8]}"
-    tunnel2_name = f"ipsec-{link['container1'][:8]}"
-
-    try:
-        _ipsec_manager().delete_ipsec_tunnel(link["container1"], tunnel1_name)
-    except Exception:
-        pass  # Continue even if first delete fails
-
-    try:
-        _ipsec_manager().delete_ipsec_tunnel(link["container2"], tunnel2_name)
-    except Exception:
-        pass  # Continue even if second delete fails
+    # Delete the tunnels from both containers (the SA, policies, conn and VTI)
+    _ipsec_manager().remove_link(link["container1"], link["container2"])
 
     # Delete the link record
     _container_manager().db.delete_ipsec_link(link_id)
@@ -340,7 +319,7 @@ async def delete_ipsec_link(topology_name: str, link_id: int) -> dict[str, Any]:
 
 
 @router.delete("/{topology_name}/ipsec/links/by-containers")
-async def delete_ipsec_link_by_containers(topology_name: str, request: DeleteLinkByContainers) -> dict[str, Any]:
+def delete_ipsec_link_by_containers(topology_name: str, request: DeleteLinkByContainers) -> dict[str, Any]:
     """Delete an IPsec link by container names."""
     # Find the link
     links = _container_manager().db.list_ipsec_links(topology_name=topology_name, container_name=request.container1)
@@ -357,19 +336,7 @@ async def delete_ipsec_link_by_containers(topology_name: str, request: DeleteLin
             status_code=404, detail=f"IPsec link between {request.container1} and {request.container2} not found"
         )
 
-    # Delete tunnels from containers
-    tunnel1_name = f"ipsec-{link['container2'][:8]}"
-    tunnel2_name = f"ipsec-{link['container1'][:8]}"
-
-    try:
-        _ipsec_manager().delete_ipsec_tunnel(link["container1"], tunnel1_name)
-    except Exception:
-        pass
-
-    try:
-        _ipsec_manager().delete_ipsec_tunnel(link["container2"], tunnel2_name)
-    except Exception:
-        pass
+    _ipsec_manager().remove_link(link["container1"], link["container2"])
 
     _container_manager().db.delete_ipsec_link_by_containers(request.container1, request.container2, topology_name)
 
