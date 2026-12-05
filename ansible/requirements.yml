@@ -1,0 +1,8 @@
+# The collections the playbooks use beyond ansible-core. check.sh and `make
+# lab-host` install them into ansible/collections (playbook-adjacent, so ansible
+# and ansible-lint find them without configuration; ignored by git).
+collections:
+  - name: community.general   # modprobe (kernel modules, loaded now and persisted)
+    version: ">=9.0.0"
+  - name: ansible.posix       # sysctl
+    version: ">=1.5.0"
