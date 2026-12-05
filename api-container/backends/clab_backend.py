@@ -22,6 +22,7 @@ import logging
 import os
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
@@ -92,6 +93,8 @@ class ContainerlabBackend:
         self.poll_seconds = poll_seconds
         self._locks: dict[str, threading.RLock] = {}
         self._locks_guard = threading.Lock()
+        # Called with (topology, node names) after a reconcile re-created or re-linked nodes; set by ContainerManager
+        self.on_recovered: Callable[[str, list[str]], None] | None = None
 
     def info(self) -> dict[str, Any]:
         return {"backend": self.name, "clab_version": self.version}
@@ -809,13 +812,25 @@ class ContainerlabBackend:
     # ------------------------------------------------------------------------------------------------------------
 
     def reconcile_active(self) -> None:
-        """Converge the active topology's lab: restart what died, re-add lost links, reattach Docker networks."""
+        """Converge the active topology's lab: restart what died, re-add lost links, reattach Docker networks.
+
+        A node the reconcile had to re-create (or re-link) comes back without its in-container configuration, and
+        its daemon restores peers from the database without the address it peers over, so `on_recovered` is told
+        which nodes and applies the configuration again (reset_networking, IPsec)."""
         active = self.db.get_active_topology()
         if not active:
             return
         try:
             result = self.apply(active["name"])
-            if not result.skipped:
-                logger.info(f"[ContainerlabBackend] Reconciled '{active['name']}' (drift: {result.drift})")
         except (ClabError, HTTPException) as e:
             logger.warning(f"[ContainerlabBackend] Reconcile of '{active['name']}' failed: {e}")
+            return
+        if result.skipped:
+            return
+        logger.info(f"[ContainerlabBackend] Reconciled '{active['name']}' (drift: {result.drift})")
+        recovered = sorted({problem.partition(":")[0] for problem in result.drift})
+        if recovered and self.on_recovered is not None:
+            try:
+                self.on_recovered(active["name"], recovered)
+            except Exception as e:
+                logger.warning(f"[ContainerlabBackend] Could not restore the configuration of {recovered}: {e}")

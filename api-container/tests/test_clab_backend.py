@@ -218,6 +218,34 @@ def test_exited_lab_containers_are_removed_before_deploy(lab: SimpleNamespace) -
     assert not lab.docker.by_name["gobgp1"].removed
 
 
+def test_reconcile_names_the_nodes_it_recovered_so_their_configuration_is_applied_again(lab: SimpleNamespace) -> None:
+    """After a reboot the FRR to FRR sessions stayed Active: the re-created nodes were never configured again."""
+    lab.backend.apply("lab1")
+    start_lab_containers(lab)
+    seen: list[tuple[str, list[str]]] = []
+    lab.backend.on_recovered = lambda topology, nodes: seen.append((topology, nodes))
+
+    lab.backend.reconcile_active()  # nothing drifted
+    assert seen == []
+
+    lab.docker.by_name["frr1"].status = "exited"
+    lab.docker.by_name["gobgp1"].interfaces = "eth0 lo"  # lost its data link
+    lab.backend.reconcile_active()
+    assert seen[0] == ("lab1", ["frr1", "gobgp1"])
+
+
+def test_a_failing_recovery_hook_does_not_stop_the_reconcile(lab: SimpleNamespace) -> None:
+    lab.backend.apply("lab1")
+    start_lab_containers(lab)
+    lab.docker.by_name["frr1"].status = "exited"
+
+    def broken(_topology: str, _nodes: list[str]) -> None:
+        raise RuntimeError("daemon API not up")
+
+    lab.backend.on_recovered = broken
+    lab.backend.reconcile_active()  # logs, does not raise
+
+
 def test_an_unrequested_recreate_is_refused_unless_forced_or_expected(lab: SimpleNamespace) -> None:
     lab.runner.plan = {"recreated-nodes": ["gobgp1"]}
     with pytest.raises(HTTPException) as caught:

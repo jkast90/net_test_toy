@@ -158,13 +158,27 @@ class BGPBackendManager:
 
         return status
 
-    def save_bgp_peer(self, daemon_name: str, peer_ip: str, peer_asn: int) -> None:
-        """Save BGP peer to container manager database via HTTP"""
+    def save_bgp_peer(
+        self,
+        daemon_name: str,
+        peer_ip: str,
+        peer_asn: int,
+        local_asn: int | None = None,
+        local_ip: str | None = None,
+    ) -> None:
+        """Save BGP peer to container manager database via HTTP. The local ASN and the address the daemon peers
+        from are kept with the peer, so a restore at the next start configures it the same way."""
         try:
             with httpx.Client(timeout=5.0) as client:
                 response = client.post(
                     f"{self.container_api_url}/bgp/peers",
-                    json={"local_daemon": daemon_name, "peer_ip": peer_ip, "peer_asn": peer_asn},
+                    json={
+                        "local_daemon": daemon_name,
+                        "peer_ip": peer_ip,
+                        "peer_asn": peer_asn,
+                        "local_asn": local_asn,
+                        "local_ip": local_ip,
+                    },
                 )
                 if response.status_code not in [200, 201]:
                     logger.warning(f"Failed to save BGP peer to database: {response.text}")
@@ -549,7 +563,13 @@ def configure_neighbor(
     # Save to database
     daemon_name = os.getenv("DAEMON_NAME")
     if daemon_name:
-        backend_manager.save_bgp_peer(daemon_name=daemon_name, peer_ip=ip, peer_asn=attrs.remote_asn)
+        backend_manager.save_bgp_peer(
+            daemon_name=daemon_name,
+            peer_ip=ip,
+            peer_asn=attrs.remote_asn,
+            local_asn=attrs.local_asn,
+            local_ip=attrs.local_address,
+        )
 
     return {"backend": backend or backend_manager.default_backend, "message": f"Neighbor {ip} configured."}
 
@@ -696,11 +716,14 @@ def restore_config(backend: str | None = Query(None, description="Backend to res
     peers = backend_manager.get_daemon_peers(daemon_name)
     for peer in peers:
         try:
+            # The row carries the ASN and the address the peer was configured with; FRR peers over a data network
+            # only come up with that address as update-source (the router id is on the management network).
             mgr.configure_neighbor(
                 ip=peer["peer_ip"],
                 remote_as=peer["peer_asn"],
-                local_as=int(os.getenv("GOBGP_ASN") or os.getenv("FRR_ASN") or 65000),
+                local_as=peer.get("local_asn") or int(os.getenv("GOBGP_ASN") or os.getenv("FRR_ASN") or 65000),
                 description="Restored from DB",
+                local_address=peer.get("local_ip"),
             )
             restored_peers += 1
         except Exception as e:

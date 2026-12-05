@@ -4,11 +4,12 @@ This is a thin facade that delegates to specialized manager classes.
 """
 
 import logging
+import time
 from typing import Any
 
 import docker
 
-from ..backends import create_backend
+from ..backends import ContainerlabBackend, create_backend
 from ..managers import (
     ContainerUtils,
     DaemonManager,
@@ -76,12 +77,47 @@ class ContainerManager:
             ):
                 manager.backend = self.backend
 
+            if isinstance(self.backend, ContainerlabBackend):
+                self.backend.on_recovered = self.restore_recovered_nodes
+
             logger.info("[ContainerManager] Initialized with modular architecture")
             logger.info("[ContainerManager] Docker client initialized")
             logger.info("[ContainerManager] Database initialized")
         except Exception as e:
             logger.error(f"[ContainerManager] Failed to initialize: {e}")
             raise
+
+    # How long after a re-created daemon's API answers its own entrypoint is still restoring peers from the database
+    # (it waits 3 s, then posts /restore); the configuration below goes after that, not under it.
+    RESTORE_SETTLE_SECONDS = 8
+
+    def restore_recovered_nodes(self, topology_name: str, nodes: list[str]) -> None:
+        """Apply the in-container configuration again to nodes the reconcile re-created or re-linked: networking, BGP
+        sessions with their update-source, routes and BMP for daemons and hosts, and the IPsec links they end.
+
+        A re-created node only has what the image's entrypoint gives it; without this, FRR peers over a data network
+        stayed Active until someone ran reset-networking, because the daemons restore peers with the router id as
+        update-source."""
+        if isinstance(self.backend, ContainerlabBackend):
+            backend = self.backend
+            up = [name for name in nodes if self.db.get_daemon(name) and backend.wait_for_api(name, 5000)]
+            if up:
+                time.sleep(self.RESTORE_SETTLE_SECONDS)
+        for name in nodes:
+            try:
+                if self.db.get_daemon(name):
+                    self.daemon_manager.reset_networking(name)
+                elif self.db.get_host(name):
+                    self.host_manager.reset_networking(name)
+                else:
+                    continue
+                logger.info(f"[ContainerManager] Restored the configuration of re-created node '{name}'")
+            except Exception as e:
+                logger.warning(f"[ContainerManager] Could not restore the configuration of '{name}': {e}")
+        results: dict[str, Any] = {"ipsec_links_restored": [], "errors": []}
+        self.topology_manager.restore_ipsec_links(topology_name, results, only_nodes=set(nodes))
+        for error in results["errors"]:
+            logger.warning(f"[ContainerManager] IPsec link not restored: {error}")
 
     # ============================================================================
     # Daemon Container Management - Delegated to DaemonManager

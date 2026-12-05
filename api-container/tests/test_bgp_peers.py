@@ -152,3 +152,23 @@ def test_deleting_a_session_through_the_api_removes_its_peers(client: TestClient
     assert response.status_code == 200, response.text
     assert manager.db.get_daemon_peers("sd1") == [] and manager.db.get_daemon_peers("sd2") == []
     assert manager.db.list_bgp_sessions(topology_name="sessdel") == []
+
+
+def test_recovered_nodes_get_their_configuration_again(db: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """ContainerManager.restore_recovered_nodes: reset_networking for daemons and hosts, IPsec for their links."""
+    manager = load("core.container_manager").ContainerManager.__new__(load("core.container_manager").ContainerManager)
+    manager.db = db
+    manager.backend = SimpleNamespace()
+    reset: list[str] = []
+    manager.daemon_manager = SimpleNamespace(reset_networking=lambda name: reset.append(f"daemon:{name}"))
+    manager.host_manager = SimpleNamespace(reset_networking=lambda name: reset.append(f"host:{name}"))
+    ipsec: list[tuple[str, set[str] | None]] = []
+    manager.topology_manager = SimpleNamespace(
+        restore_ipsec_links=lambda topology, results, only_nodes=None: ipsec.append((topology, only_nodes))
+    )
+    db.create_host("host1", "frr1", "10.0.0.11", "192.168.70.21", "10.99.0.1", "24", topology_name="lab1")
+
+    manager.restore_recovered_nodes("lab1", ["frr1", "host1", "ghost"])
+
+    assert reset == ["daemon:frr1", "host:host1"]
+    assert ipsec == [("lab1", {"frr1", "host1", "ghost"})]
