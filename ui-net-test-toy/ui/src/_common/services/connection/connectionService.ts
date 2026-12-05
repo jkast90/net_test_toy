@@ -4,6 +4,12 @@ import { fetchWrapper } from "../../utils/fetchWrapper";
  * Connection Service
  * Handles connection health checks and status monitoring
  */
+export interface ConnectionCheckResult {
+  id: string;
+  status: "connected" | "error";
+  error?: string;
+}
+
 class ConnectionService {
   /**
    * Check if a client connection is healthy
@@ -29,7 +35,7 @@ class ConnectionService {
 
       // Re-throw with more specific error message
       if (error instanceof Error && error.name === "AbortError") {
-        throw new Error("Connection timeout");
+        throw new Error("Connection timeout", { cause: error });
       }
 
       throw error;
@@ -45,9 +51,9 @@ class ConnectionService {
   async checkMultipleConnections(
     clients: Array<{ id: string; baseUrl: string }>,
     timeoutMs: number = 5000,
-  ): Promise<Array<{ id: string; status: "connected" | "error"; error?: string }>> {
+  ): Promise<ConnectionCheckResult[]> {
     const results = await Promise.allSettled(
-      clients.map(async (client) => {
+      clients.map(async (client): Promise<ConnectionCheckResult> => {
         try {
           await this.checkHealth(client.baseUrl, timeoutMs);
           return { id: client.id, status: "connected" as const };
@@ -59,7 +65,7 @@ class ConnectionService {
     );
 
     return results
-      .filter((result): result is PromiseFulfilledResult<any> => result.status === "fulfilled")
+      .filter((result): result is PromiseFulfilledResult<ConnectionCheckResult> => result.status === "fulfilled")
       .map((result) => result.value);
   }
 }

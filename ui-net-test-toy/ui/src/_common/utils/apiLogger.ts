@@ -11,11 +11,11 @@ export interface ApiCallEntry {
   endpoint: string;
   method: string;
   headers?: Record<string, string>;
-  body?: any;
-  queryParams?: Record<string, any> | null;
+  body?: unknown;
+  queryParams?: Record<string, unknown> | null;
   status?: number;
   statusText?: string;
-  response?: any;
+  response?: unknown;
   duration?: number;
   error?: {
     message: string;

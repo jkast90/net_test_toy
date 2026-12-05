@@ -6,50 +6,50 @@ const isDevelopment = process.env.NODE_ENV === "development";
 export type LogLevel = "debug" | "info" | "warn" | "error" | "auth" | "workspace" | "api";
 
 interface Logger {
-  debug: (message: string, ...args: any[]) => void;
-  info: (message: string, ...args: any[]) => void;
-  warn: (message: string, ...args: any[]) => void;
-  error: (message: string, ...args: any[]) => void;
-  auth: (message: string, ...args: any[]) => void;
-  workspace: (message: string, ...args: any[]) => void;
-  api: (message: string, ...args: any[]) => void;
+  debug: (message: string, ...args: unknown[]) => void;
+  info: (message: string, ...args: unknown[]) => void;
+  warn: (message: string, ...args: unknown[]) => void;
+  error: (message: string, ...args: unknown[]) => void;
+  auth: (message: string, ...args: unknown[]) => void;
+  workspace: (message: string, ...args: unknown[]) => void;
+  api: (message: string, ...args: unknown[]) => void;
 }
 
 export const logger: Logger = {
-  debug: (message: string, ...args: any[]) => {
+  debug: (message: string, ...args: unknown[]) => {
     if (isDevelopment) {
       console.log(`[DEBUG] ${message}`, ...args);
     }
   },
 
-  info: (message: string, ...args: any[]) => {
+  info: (message: string, ...args: unknown[]) => {
     if (isDevelopment) {
       console.info(`[INFO] ${message}`, ...args);
     }
   },
 
-  warn: (message: string, ...args: any[]) => {
+  warn: (message: string, ...args: unknown[]) => {
     console.warn(`[WARN] ${message}`, ...args);
   },
 
-  error: (message: string, ...args: any[]) => {
+  error: (message: string, ...args: unknown[]) => {
     console.error(`[ERROR] ${message}`, ...args);
   },
 
   // Contextual loggers for specific components
-  auth: (message: string, ...args: any[]) => {
+  auth: (message: string, ...args: unknown[]) => {
     if (isDevelopment) {
       console.log(`[AUTH] ${message}`, ...args);
     }
   },
 
-  workspace: (message: string, ...args: any[]) => {
+  workspace: (message: string, ...args: unknown[]) => {
     if (isDevelopment) {
       console.log(`[WORKSPACE] ${message}`, ...args);
     }
   },
 
-  api: (message: string, ...args: any[]) => {
+  api: (message: string, ...args: unknown[]) => {
     if (isDevelopment) {
       console.log(`[API] ${message}`, ...args);
     }

@@ -8,12 +8,13 @@ export interface Topology {
   id?: string;
   name: string;
   description: string | null;
+  management_network?: string | null;
   active: number; // SQLite returns 0 or 1 for boolean fields
   created_at: string;
   updated_at: string;
   nodes?: TopologyNode[];
   edges?: TopologyEdge[];
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface TopologyDetails {
@@ -96,6 +97,7 @@ export interface GRELink {
   tunnel_network?: string;
   gre_key?: number;
   ttl?: number;
+  arc?: number; // Line curvature for visualization, as for BGPSession
   created_at?: string;
 }
 
@@ -119,6 +121,27 @@ export interface TopologyTap {
   collector_port: number;
   netflow_version: number;
   status: string;
+}
+
+// Route advertisement saved to a topology
+export interface RouteAdvertisement {
+  id: number;
+  topology_name?: string;
+  target_daemon: string;
+  prefix: string;
+  cidr: string;
+  next_hop?: string;
+  communities?: string;
+  med?: number;
+  as_path?: string;
+}
+
+// Response of GET /lab/topology
+export interface LabTopologyResponse {
+  networks?: Network[];
+  daemons?: Daemon[];
+  hosts?: Host[];
+  bgp_peers?: BGPPeer[];
 }
 
 // Topology trigger for automated actions
@@ -163,6 +186,8 @@ export interface Network {
   }>;
   container_count?: number;
   created?: string;
+  map_x?: number; // Saved position on the topology map
+  map_y?: number;
 }
 
 export interface Daemon {
@@ -267,7 +292,7 @@ export interface ManagedHost {
 }
 
 // Topology operations
-export interface TopologyMutationResult<T = any> {
+export interface TopologyMutationResult<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;
@@ -299,7 +324,7 @@ export interface TopologyNode {
   status?: "running" | "stopped" | "error";
   label?: string;
   description?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface TopologyLink {
@@ -307,7 +332,7 @@ export interface TopologyLink {
   target: string;
   type: "network" | "bgp-peer" | "tunnel";
   label?: string;
-  data?: any;
+  data?: unknown;
 }
 
 export interface TopologyLayout {
@@ -346,7 +371,7 @@ export interface CreateTopologyRequest {
     loopback_network: string;
     networks: string[];
   }>;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 // Topology statistics
@@ -376,7 +401,7 @@ export interface TopologyDefinition {
   description?: string;
   nodes: TopologyNode[];
   edges: TopologyEdge[];
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface TopologyEdge {
@@ -385,7 +410,7 @@ export interface TopologyEdge {
   target: string;
   type: "network" | "bgp-peer" | "tunnel" | "physical";
   label?: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface TopologyFilter {
@@ -428,12 +453,12 @@ export interface TopologySimulation {
   type?: string;
   status: "running" | "stopped" | "paused";
   started_at: string;
-  metrics?: Record<string, any>;
+  metrics?: Record<string, unknown>;
 }
 
 export interface TopologyVisualization {
   layout: TopologyLayout;
-  options?: Record<string, any>;
+  options?: Record<string, unknown>;
 }
 
 export interface TopologySnapshot {

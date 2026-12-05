@@ -3,12 +3,7 @@
  * Manages BGP neighbor data and operations
  */
 
-import {
-  fetchAggregatedNeighbors,
-  deleteNeighborFromTargets,
-  AggregatedNeighbor,
-  ClientDaemonPair,
-} from "../multiClientBgpApi";
+import { AggregatedNeighbor } from "../multiClientBgpApi";
 
 /**
  * Check if an IP address is a zero address (IPv4 or IPv6)

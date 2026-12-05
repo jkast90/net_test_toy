@@ -5,8 +5,9 @@ export interface TestParameters {
   tool: "ping" | "traceroute" | "iperf" | "hping" | "curl";
   params: {
     source_ip?: string;
-    host: string;
-    [key: string]: any; // Additional tool-specific parameters
+    host?: string;
+    server?: string; // iperf targets 'server' instead of 'host'
+    [key: string]: unknown; // Additional tool-specific parameters
   };
 }
 
@@ -17,7 +18,7 @@ export interface ActiveTest {
   start: string | null;
   status: "running" | "finished";
   viewers: number;
-  params: Record<string, any>;
+  params: Record<string, unknown>;
   source_host?: string;
 }
 
@@ -45,14 +46,14 @@ class NetworkTestingService {
       return `${protocol}//${url.host}${path}`;
     } catch (error) {
       console.error("[NetworkTestingService] Invalid URL:", httpUrl, error);
-      throw new Error(`Invalid host URL: ${httpUrl}`);
+      throw new Error(`Invalid host URL: ${httpUrl}`, { cause: error });
     }
   }
 
   // Fetch tunnels for a specific container
   async fetchTunnels(hostUrl: string, containerName: string): Promise<TunnelInfo[]> {
     try {
-      const data = await fetchWrapper(`${hostUrl}/containers/${containerName}/tunnels`);
+      const data = await fetchWrapper<{ tunnels?: TunnelInfo[] }>(`${hostUrl}/containers/${containerName}/tunnels`);
       return data.tunnels || [];
     } catch (error) {
       console.error(`Error fetching tunnels for ${containerName}:`, error);
@@ -88,7 +89,7 @@ class NetworkTestingService {
       try {
         const msg = JSON.parse(event.data);
         onMessage(msg);
-      } catch (err) {
+      } catch {
         // Handle plain text output
         onMessage({ output: event.data });
       }
@@ -257,10 +258,10 @@ class NetworkTestingService {
     tool: "ping" | "traceroute" | "iperf" | "hping" | "curl",
     sourceIP: string,
     targetIP: string,
-    options: Record<string, any>,
+    options: Record<string, unknown>,
   ): TestParameters {
     // Backend expects params nested under "params" key
-    let toolParams: Record<string, any> = {
+    let toolParams: TestParameters["params"] = {
       source_ip: sourceIP,
       host: targetIP,
     };
@@ -336,7 +337,7 @@ class NetworkTestingService {
     return {
       tool,
       params: toolParams,
-    } as any;
+    };
   }
 }
 

@@ -52,6 +52,27 @@ export const TELEMETRY_EVENTS = {
   ACTION_SEQUENCE: "action_sequence",
 };
 
+export interface MemoryUsage {
+  usedJSHeapSize: number;
+  totalJSHeapSize: number;
+  jsHeapSizeLimit: number;
+}
+
+export interface ConnectionInfo {
+  effectiveType?: string;
+  downlink?: number;
+  rtt?: number;
+}
+
+// Non-standard browser APIs (Chromium): typed here instead of cast to any
+interface PerformanceWithMemory extends Performance {
+  memory?: MemoryUsage;
+}
+
+interface NavigatorWithConnection extends Navigator {
+  connection?: ConnectionInfo;
+}
+
 export interface TelemetryEvent {
   id: number;
   timestamp: number;
@@ -61,7 +82,7 @@ export interface TelemetryEvent {
   action?: string;
   category?: string;
   label?: string;
-  value?: any;
+  value?: number;
   url: string;
   pathname: string;
   search: string;
@@ -76,9 +97,9 @@ export interface TelemetryEvent {
     height: number;
     colorDepth: number;
   };
-  memoryUsage: any;
-  connectionType: any;
-  metadata: Record<string, any>;
+  memoryUsage: MemoryUsage | null;
+  connectionType: ConnectionInfo | null;
+  metadata: Record<string, unknown>;
   sessionDuration: number;
   pageViewCount: number;
 }
@@ -302,7 +323,7 @@ export function getTelemetryStats() {
     const pageLoadEvents = history.filter((e) => e.eventType === TELEMETRY_EVENTS.PAGE_LOAD_TIME && e.value);
     if (pageLoadEvents.length > 0) {
       stats.performanceMetrics.averagePageLoad = Math.round(
-        pageLoadEvents.reduce((sum, e) => sum + e.value, 0) / pageLoadEvents.length,
+        pageLoadEvents.reduce((sum, e) => sum + (e.value ?? 0), 0) / pageLoadEvents.length,
       );
     }
 
@@ -370,23 +391,25 @@ function generateSessionId(): string {
   return `session_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 }
 
-function getMemoryUsage(): any {
-  if ((performance as any).memory) {
+function getMemoryUsage(): MemoryUsage | null {
+  const memory = (performance as PerformanceWithMemory).memory;
+  if (memory) {
     return {
-      usedJSHeapSize: (performance as any).memory.usedJSHeapSize,
-      totalJSHeapSize: (performance as any).memory.totalJSHeapSize,
-      jsHeapSizeLimit: (performance as any).memory.jsHeapSizeLimit,
+      usedJSHeapSize: memory.usedJSHeapSize,
+      totalJSHeapSize: memory.totalJSHeapSize,
+      jsHeapSizeLimit: memory.jsHeapSizeLimit,
     };
   }
   return null;
 }
 
-function getConnectionType(): any {
-  if ((navigator as any).connection) {
+function getConnectionType(): ConnectionInfo | null {
+  const connection = (navigator as NavigatorWithConnection).connection;
+  if (connection) {
     return {
-      effectiveType: (navigator as any).connection.effectiveType,
-      downlink: (navigator as any).connection.downlink,
-      rtt: (navigator as any).connection.rtt,
+      effectiveType: connection.effectiveType,
+      downlink: connection.downlink,
+      rtt: connection.rtt,
     };
   }
   return null;
@@ -503,7 +526,7 @@ export function setupAutoTelemetry(): void {
 export function trackPageLoad(): void {
   window.addEventListener("load", () => {
     setTimeout(() => {
-      const perfData = performance.getEntriesByType("navigation")[0] as any;
+      const perfData = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
       if (perfData) {
         logTelemetryEvent(TELEMETRY_EVENTS.PAGE_LOAD_TIME, {
           category: "performance",
@@ -537,7 +560,7 @@ export interface Breadcrumb {
   type: string;
   category: string;
   message: string;
-  data?: any;
+  data?: unknown;
   level: "info" | "warning" | "error";
 }
 
@@ -547,7 +570,7 @@ export interface Breadcrumb {
 export function addBreadcrumb(
   type: string,
   message: string,
-  data?: any,
+  data?: unknown,
   level: "info" | "warning" | "error" = "info",
 ): void {
   try {
@@ -623,18 +646,22 @@ export interface StateSnapshot {
   timestamp: number;
   sessionId: string;
   trigger: string;
-  state: any;
+  state: unknown;
   breadcrumbs: Breadcrumb[];
   url: string;
   userAgent: string;
 }
 
-let reduxStoreReference: any = null;
+interface ReduxStoreLike {
+  getState: () => unknown;
+}
+
+let reduxStoreReference: ReduxStoreLike | null = null;
 
 /**
  * Register the Redux store for state snapshots
  */
-export function registerReduxStore(store: any): void {
+export function registerReduxStore(store: ReduxStoreLike): void {
   reduxStoreReference = store;
   // console.log("📦 Redux store registered for telemetry");
 }
@@ -642,7 +669,7 @@ export function registerReduxStore(store: any): void {
 /**
  * Captures a snapshot of the current Redux state
  */
-export function captureStateSnapshot(trigger: string, additionalData?: any): StateSnapshot | null {
+export function captureStateSnapshot(trigger: string, additionalData?: Record<string, unknown>): StateSnapshot | null {
   try {
     if (!reduxStoreReference) {
       console.warn("Redux store not registered for state snapshots");
@@ -703,22 +730,23 @@ export function clearStateSnapshots(): void {
 /**
  * Sanitizes state to remove sensitive information
  */
-function sanitizeState(state: any): any {
+function sanitizeState(state: unknown): unknown {
   if (!state) return state;
 
-  const sanitized = JSON.parse(JSON.stringify(state));
+  const sanitized: unknown = JSON.parse(JSON.stringify(state));
 
   // Remove sensitive fields
   const sensitiveKeys = ["password", "token", "secret", "apiKey", "credentials"];
 
-  function recursiveSanitize(obj: any): void {
+  function recursiveSanitize(obj: unknown): void {
     if (typeof obj !== "object" || obj === null) return;
+    const record = obj as Record<string, unknown>;
 
-    for (const key in obj) {
+    for (const key in record) {
       if (sensitiveKeys.some((sk) => key.toLowerCase().includes(sk))) {
-        obj[key] = "[REDACTED]";
-      } else if (typeof obj[key] === "object") {
-        recursiveSanitize(obj[key]);
+        record[key] = "[REDACTED]";
+      } else if (typeof record[key] === "object") {
+        recursiveSanitize(record[key]);
       }
     }
   }
@@ -821,7 +849,7 @@ export interface UserAction {
   sessionId: string;
   type: string;
   target: string;
-  details: any;
+  details: unknown;
   url: string;
   viewport: { width: number; height: number };
 }
@@ -832,7 +860,7 @@ const MAX_USER_ACTIONS = 100;
 /**
  * Records a user action for replay
  */
-export function recordUserAction(type: string, target: string, details?: any): void {
+export function recordUserAction(type: string, target: string, details?: unknown): void {
   try {
     const sessionData = getSessionData();
 

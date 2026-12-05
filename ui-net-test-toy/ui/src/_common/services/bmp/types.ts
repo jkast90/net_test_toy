@@ -49,7 +49,7 @@ export interface BMPMessage {
   type: "peer_up" | "peer_down" | "route_add" | "route_del" | "stats";
   peer_address: string;
   timestamp: string;
-  data: any;
+  data: unknown;
 }
 
 export interface BMPStats {
@@ -95,7 +95,7 @@ export interface BMPFilter {
   end_time?: string;
 }
 
-export interface BMPMutationResult<T = any> {
+export interface BMPMutationResult<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;

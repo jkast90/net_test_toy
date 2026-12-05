@@ -128,7 +128,7 @@ export interface NetFlowAlertCondition {
 
 export interface NetFlowAlertAction {
   type: "email" | "webhook" | "syslog" | "script";
-  config: Record<string, any>;
+  config: Record<string, unknown>;
 }
 
 export interface NetFlowData {
@@ -182,7 +182,7 @@ export interface NetFlowGeoStats {
   flow_count: number;
 }
 
-export interface NetFlowMutationResult<T = any> {
+export interface NetFlowMutationResult<T = unknown> {
   success: boolean;
   data?: T;
   error?: string;

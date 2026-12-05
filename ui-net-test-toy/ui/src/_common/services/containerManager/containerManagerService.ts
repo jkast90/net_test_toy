@@ -4,6 +4,7 @@
  */
 
 import { fetchWrapper } from "../../utils/fetchWrapper";
+import type { NetworkInfo } from "../../types/topology";
 
 export interface Daemon {
   name: string;
@@ -12,14 +13,14 @@ export interface Daemon {
   router_id?: string;
   container_ip?: string;
   loopback_ip?: string;
-  networks?: any[];
+  networks?: NetworkInfo[];
 }
 
 export interface Host {
   name: string;
   container_ip?: string;
   loopback_ip?: string;
-  networks?: any[];
+  networks?: NetworkInfo[];
 }
 
 export interface Network {
@@ -64,6 +65,41 @@ export interface GreTunnelCreateParams {
   tunnel_name?: string;
   gre_key?: number;
   ttl?: number;
+}
+
+export interface BackendInfo {
+  available?: boolean;
+  router_id?: string;
+  asn?: number;
+}
+
+export interface BackendsResponse {
+  backends: Record<string, BackendInfo>;
+}
+
+export interface DaemonCreateParams {
+  name: string;
+  daemon_type: "gobgp" | "frr" | "exabgp";
+  asn?: string;
+  router_id?: string;
+}
+
+export interface HostCreateParams {
+  name: string;
+  gateway_daemon?: string;
+  loopback_network?: string;
+}
+
+export interface ContainerEntry {
+  host_id: string;
+  host_name: string;
+  name: string;
+  type: string;
+}
+
+export interface HostContainers {
+  host: { url: string; id: string; name: string };
+  containers: ContainerEntry[];
 }
 
 class ContainerManagerService {
@@ -134,22 +170,8 @@ class ContainerManagerService {
   /**
    * Get backends from a BGP daemon
    */
-  async getBackends(baseUrl: string): Promise<any> {
-    return fetchWrapper<any>(`${baseUrl}/backends`);
-  }
-
-  /**
-   * Get lab topology from a container manager host
-   */
-  async getTopology(baseUrl: string): Promise<any> {
-    return fetchWrapper<any>(`${baseUrl}/lab/topology`);
-  }
-
-  /**
-   * Get suggested daemon configuration
-   */
-  async getSuggestedDaemonConfig(baseUrl: string): Promise<any> {
-    return fetchWrapper<any>(`${baseUrl}/network/suggested-daemon-config`);
+  async getBackends(baseUrl: string): Promise<BackendsResponse> {
+    return fetchWrapper<BackendsResponse>(`${baseUrl}/backends`);
   }
 
   /**
@@ -162,7 +184,7 @@ class ContainerManagerService {
   /**
    * Create a new daemon
    */
-  async createDaemon(baseUrl: string, params: any): Promise<void> {
+  async createDaemon(baseUrl: string, params: DaemonCreateParams): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/daemons`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -210,7 +232,7 @@ class ContainerManagerService {
   /**
    * Create a new host
    */
-  async createHost(baseUrl: string, params: any): Promise<void> {
+  async createHost(baseUrl: string, params: HostCreateParams): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/hosts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -251,15 +273,10 @@ class ContainerManagerService {
   /**
    * Fetch daemons and hosts from multiple container manager instances
    */
-  async getContainersFromHosts(hosts: Array<{ url: string; id: string; name: string }>) {
+  async getContainersFromHosts(hosts: Array<{ url: string; id: string; name: string }>): Promise<HostContainers[]> {
     const results = await Promise.allSettled(
       hosts.map(async (host) => {
-        const containers: Array<{
-          host_id: string;
-          host_name: string;
-          name: string;
-          type: string;
-        }> = [];
+        const containers: ContainerEntry[] = [];
 
         try {
           // Fetch daemons
@@ -293,8 +310,8 @@ class ContainerManagerService {
     );
 
     return results
-      .filter((result) => result.status === "fulfilled")
-      .map((result) => (result as PromiseFulfilledResult<any>).value);
+      .filter((result): result is PromiseFulfilledResult<HostContainers> => result.status === "fulfilled")
+      .map((result) => result.value);
   }
 
   /**

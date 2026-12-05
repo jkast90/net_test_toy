@@ -43,6 +43,12 @@ export interface HostConfig {
   name: string;
   url: string;
   status: string;
+  // Lab-host addressing details, present when the host carries them
+  api_port?: string;
+  loopback_ip?: string;
+  container_ip?: string;
+  networks?: Array<{ name: string; ips?: string[] } | string>;
+  tunnels?: Array<{ tunnel_ip: string; tunnel_name: string; remote_ip: string }>;
   websockets: {
     tools_start: string;
     tools_active: string;
@@ -70,7 +76,7 @@ class ConfigService {
 
   // Fetch the application configuration
   async fetchConfig(suppressLogs = false): Promise<AppConfig> {
-    return await fetchWrapper(`${this.baseUrl}/config`, { suppressLogs });
+    return await fetchWrapper<AppConfig>(`${this.baseUrl}/config`, { suppressLogs });
   }
 
   // Get container manager URL
@@ -86,13 +92,13 @@ class ConfigService {
   // Probe a URL to check if it's a valid Container Manager
   async probeContainerManager(url: string): Promise<boolean> {
     try {
-      const data = await fetchWrapper(`${url}/`, {
+      const data = await fetchWrapper<{ message?: string } | null>(`${url}/`, {
         method: "GET",
         headers: { Accept: "application/json" },
       });
 
       // Check if the response identifies itself as NetStream Container Management API
-      return data?.message?.includes("NetStream Container Management API");
+      return data?.message?.includes("NetStream Container Management API") ?? false;
     } catch (error) {
       console.debug(`Failed to probe ${url}:`, error);
       return false;
@@ -143,31 +149,6 @@ class ConfigService {
     }
 
     return true;
-  }
-
-  // Get monitoring endpoints with base URL
-  getMonitoringEndpoints(config: MonitoringConfig): {
-    bmp: Record<string, string>;
-    netflow: Record<string, string>;
-  } {
-    const baseUrl = config.url;
-
-    return {
-      bmp: {
-        peers: `${baseUrl}${config.bmp.endpoints.peers}`,
-        routes: `${baseUrl}${config.bmp.endpoints.routes}`,
-        flowspec: `${baseUrl}${config.bmp.endpoints.flowspec}`,
-        health: `${baseUrl}${config.bmp.endpoints.health}`,
-      },
-      netflow: {
-        stats: `${baseUrl}${config.netflow.endpoints.stats}`,
-        flows: `${baseUrl}${config.netflow.endpoints.flows}`,
-        triggers: `${baseUrl}${config.netflow.endpoints.triggers}`,
-        triggered_events: `${baseUrl}${config.netflow.endpoints.triggered_events}`,
-        top_talkers: `${baseUrl}${config.netflow.endpoints.top_talkers}`,
-        conversations: `${baseUrl}${config.netflow.endpoints.conversations}`,
-      },
-    };
   }
 }
 

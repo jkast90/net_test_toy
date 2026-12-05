@@ -75,9 +75,6 @@ window.fetch = async function (...args) {
 
   try {
     const response = await originalFetch.apply(this, args);
-    // Clone the response to avoid consuming it
-    const clonedResponse = response.clone();
-
     // End request after response is received
     apiTracker.endRequest(requestId);
 
