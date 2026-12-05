@@ -191,6 +191,8 @@ class TopologyManager(BaseManager):
             try:
                 peers = self.db.get_daemon_peers(daemon["name"])
                 for peer in peers:
+                    if self.db.resolve_peer_local(daemon["name"], peer["peer_ip"])[1] is not None:
+                        continue  # a BGP session owns this peer: step 5.5 (reset_networking) configured it
                     try:
                         # Deploy peer via daemon's unified API
                         api_url = f"http://{daemon['name']}:5000/neighbor/{peer['peer_ip']}"

@@ -242,8 +242,13 @@ class FRRManager(BGPManagerInterface):
             f"neighbor {ip} remote-as {remote_as}",
             f'neighbor {ip} description "{description}"',
             f"neighbor {ip} update-source {update_source}",
-            f"neighbor {ip} graceful-restart",
         ]
+        # FRR refuses `graceful-restart` on a neighbor that already has it ("not valid at this moment"), which made
+        # configuring an existing neighbor again (activate, reset-networking) fail with HTTP 500: say it once.
+        if not re.search(
+            rf"^\s*neighbor {re.escape(ip)} graceful-restart$", str(self._run("show running-config")), re.M
+        ):
+            config.append(f"neighbor {ip} graceful-restart")
 
         # Add EBGP multihop if enabled
         if ebgp_multihop and remote_as != local_as:

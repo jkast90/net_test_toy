@@ -38,9 +38,7 @@ def test_resolve_peer_local_takes_the_asn_from_the_daemon_and_the_address_from_t
     assert db.resolve_peer_local("ghost", "10.9.9.9") == (None, None)
 
 
-def test_activate_deploys_a_peer_the_daemon_saved_without_an_asn(db: Any, monkeypatch: pytest.MonkeyPatch) -> None:
-    """The daemons POST /bgp/peers with no local_asn; step 6 used to send null and every peer answered 422."""
-    db.create_bgp_peer("frr1", "172.31.50.2", 65002)  # as the daemon saves it
+def configure(db: Any, monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], list[tuple[str, dict[str, Any]]]]:
     posted: list[tuple[str, dict[str, Any]]] = []
 
     def post(url: str, json: dict[str, Any], timeout: int) -> SimpleNamespace:
@@ -59,16 +57,25 @@ def test_activate_deploys_a_peer_the_daemon_saved_without_an_asn(db: Any, monkey
         "routes_advertised": [],
         "ipsec_links_restored": [],
     }
-
     topology.configure_topology("lab1", results)
+    return results, posted
 
+
+def test_activate_leaves_a_session_peer_to_reset_networking(db: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The daemons POST /bgp/peers with no local_asn: step 6 sent null and every peer answered 422. A session's peer is
+    configured by step 5.5 with the right ASN and address, so step 6 no longer posts it a second time."""
+    db.create_bgp_peer("frr1", "172.31.50.2", 65002)  # as the daemon saves it
+    results, posted = configure(db, monkeypatch)
+    assert results["errors"] == [] and posted == []
+
+
+def test_activate_deploys_a_peer_outside_any_session_with_the_daemons_asn(
+    db: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    db.create_bgp_peer("frr1", "10.0.0.9", 65009)  # a peer added by hand: no session, no local_asn
+    results, posted = configure(db, monkeypatch)
     assert results["errors"] == []
-    assert posted == [
-        (
-            "http://frr1:5000/neighbor/172.31.50.2",
-            {"remote_asn": 65002, "local_asn": 65001, "local_address": "172.31.50.1"},
-        )
-    ]
+    assert posted == [("http://frr1:5000/neighbor/10.0.0.9", {"remote_asn": 65009, "local_asn": 65001})]
 
 
 def test_a_peer_saved_by_a_daemon_is_completed_from_its_session(client: TestClient, app_module: Any) -> None:
