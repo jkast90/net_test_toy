@@ -36,8 +36,10 @@ class DockerBackend:
 
     # -- topology level -------------------------------------------------------------------------------------------
 
-    def materialize(self, topology_name: str, results: dict[str, Any]) -> None:
-        """Standup steps 1 to 4: networks, daemons, extra networks and hosts, started and attached."""
+    def materialize(self, topology_name: str, results: dict[str, Any], *, force_recreate: bool = False) -> None:
+        """Standup steps 1 to 4: networks, daemons, extra networks and hosts, started and attached.
+
+        Every node is removed and recreated whatever force_recreate says."""
         # Step 1: Create all networks for this topology
         networks = self.db.list_networks(topology_name=topology_name)
         for network in networks:
@@ -411,15 +413,42 @@ class DockerBackend:
                 logger.error(f"Failed to stop daemon '{daemon['name']}': {e}")
                 results["errors"].append({"type": "daemon", "name": daemon["name"], "error": str(e)})
 
-    # -- per-node hooks: None means "use the manager's Docker code" -----------------------------------------------
+    # -- per-node hooks: None / False means "use the manager's Docker code" ---------------------------------------
 
-    def ensure_node(self, kind: NodeKind, name: str) -> dict[str, Any] | None:
+    owns_wiring = False
+
+    def network_options(self, name: str, driver: str) -> dict[str, str] | None:
         return None
 
-    def remove_node(self, kind: NodeKind, name: str, *, delete_definition: bool) -> dict[str, Any] | None:
+    def create_node(self, kind: NodeKind, spec: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
-    def set_attachment(
-        self, container_name: str, network_name: str, ipv4_address: str | None, *, present: bool
-    ) -> dict[str, Any] | None:
+    def ensure_node(self, kind: NodeKind, name: str) -> bool:
+        return False
+
+    def remove_node(self, kind: NodeKind, name: str, *, delete_definition: bool) -> bool:
+        return False
+
+    def attach(self, container_name: str, network_name: str, ipv4_address: str | None) -> dict[str, Any] | None:
         return None
+
+    def detach(self, container_name: str, network_name: str) -> dict[str, Any] | None:
+        return None
+
+    def sync_wiring(self, node_name: str) -> None:
+        return None
+
+    def data_networks(self, container_name: str) -> list[dict[str, Any]]:
+        return []
+
+    def create_tap(self, tap: dict[str, Any]) -> dict[str, Any] | None:
+        return None
+
+    def delete_tap(self, container_name: str, network_name: str) -> dict[str, Any] | None:
+        return None
+
+    def set_tap_active(self, container_name: str, network_name: str, active: bool) -> dict[str, Any] | None:
+        return None
+
+    def reconcile_active(self) -> None:
+        return None  # Docker restarts containers and re-attaches their networks itself (restart: unless-stopped)

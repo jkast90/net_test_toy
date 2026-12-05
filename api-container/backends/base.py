@@ -24,8 +24,11 @@ class TopologyBackend(Protocol):
         """What GET /info reports about the backend."""
 
     # Topology level: each appends to the results dict the manager returns to the API caller.
-    def materialize(self, topology_name: str, results: dict[str, Any]) -> None:
-        """Create the topology's networks and nodes and wire them (standup steps 1 to 4)."""
+    def materialize(self, topology_name: str, results: dict[str, Any], *, force_recreate: bool = False) -> None:
+        """Create the topology's networks and nodes and wire them (standup steps 1 to 4).
+
+        The Docker backend always recreates every node; the containerlab backend converges the running lab and
+        recreates everything only with force_recreate."""
 
     def ensure_started(self, topology_name: str) -> None:
         """Every node of the topology is running (standup step 5)."""
@@ -36,15 +39,45 @@ class TopologyBackend(Protocol):
     def pause(self, topology_name: str, results: dict[str, Any]) -> None:
         """Stop the topology's nodes. They and their definitions stay."""
 
-    # Per node. Each returns None when the manager should use its built-in Docker code for the operation, or
-    # the API response when the backend did it.
-    def ensure_node(self, kind: NodeKind, name: str) -> dict[str, Any] | None:
-        """Create the container for a defined node, or start it."""
+    # Per node. Hooks return None / False when the manager should use its built-in Docker code for the operation.
+    owns_wiring: bool
+    """True when the backend, not Docker, attaches nodes to data networks (the managers then skip their own
+    connect/disconnect code)."""
 
-    def remove_node(self, kind: NodeKind, name: str, *, delete_definition: bool) -> dict[str, Any] | None:
-        """Remove the node's container; the definition stays unless delete_definition."""
+    def network_options(self, name: str, driver: str) -> dict[str, str] | None:
+        """Extra Docker driver options for a new network (a stable bridge name), or None."""
 
-    def set_attachment(
-        self, container_name: str, network_name: str, ipv4_address: str | None, *, present: bool
-    ) -> dict[str, Any] | None:
-        """Attach a node to, or detach it from, a data network."""
+    def create_node(self, kind: NodeKind, spec: dict[str, Any]) -> dict[str, Any] | None:
+        """Create a node whose definition is not in the database yet. Returns {"id": ...} or None (Docker path)."""
+
+    def ensure_node(self, kind: NodeKind, name: str) -> bool:
+        """Bring a defined node's container up (create or start) and wire it. False: use the Docker path."""
+
+    def remove_node(self, kind: NodeKind, name: str, *, delete_definition: bool) -> bool:
+        """Remove a node's container (and its links). False: use the Docker path."""
+
+    def attach(self, container_name: str, network_name: str, ipv4_address: str | None) -> dict[str, Any] | None:
+        """Attach a node to a data network. None: use the Docker path."""
+
+    def detach(self, container_name: str, network_name: str) -> dict[str, Any] | None:
+        """Detach a node from a data network. None: use the Docker path."""
+
+    def sync_wiring(self, node_name: str) -> None:
+        """Converge the lab to the database before the manager applies the node's in-container configuration."""
+
+    def data_networks(self, container_name: str) -> list[dict[str, Any]]:
+        """The data networks a node is wired to that Docker does not know about: [{name, ips, ifname}]."""
+
+    # Taps
+    def create_tap(self, tap: dict[str, Any]) -> dict[str, Any] | None:
+        """Create (or reactivate) a NetFlow tap. None: use the Docker path."""
+
+    def delete_tap(self, container_name: str, network_name: str) -> dict[str, Any] | None:
+        """Delete a tap. None: use the Docker path."""
+
+    def set_tap_active(self, container_name: str, network_name: str, active: bool) -> dict[str, Any] | None:
+        """Start or stop a tap. None: use the Docker path."""
+
+    # Health
+    def reconcile_active(self) -> None:
+        """Converge the active topology's lab to the database (boot and every 30 seconds). No-op for Docker."""

@@ -77,6 +77,14 @@ class NetworkRepository:
             cursor.execute("SELECT * FROM networks ORDER BY created_at")
         return self._rows_to_list(cursor.fetchall())
 
+    def set_bridge_name(self, name: str, bridge_name: str | None) -> None:
+        """The Linux bridge device of the network (set for networks the containerlab backend wires)."""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "UPDATE networks SET bridge_name = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?", (bridge_name, name)
+        )
+        self.conn.commit()
+
     def update_position(self, name: str, x: float, y: float) -> None:
         cursor = self.conn.cursor()
         cursor.execute(

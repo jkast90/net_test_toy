@@ -244,6 +244,20 @@ class SchemaManager:
                     cursor.execute(f"ALTER TABLE {table} ADD COLUMN desired_state TEXT DEFAULT 'present'")
                     self.conn.commit()
 
+            # Migration 22 (containerlab backend): a stable Linux bridge name per network, and a stored API
+            # port per host (the Docker path reads it back from the container's labels; a rendered topology
+            # file needs it to stay the same between renders).
+            for table, column, ddl in (
+                ("networks", "bridge_name", "TEXT"),
+                ("hosts", "api_port", "INTEGER"),
+            ):
+                cursor.execute(f"PRAGMA table_info({table})")
+                columns = [col[1] for col in cursor.fetchall()]
+                if column not in columns and "name" in columns:
+                    logger.info(f"Running migration: Adding {column} column to {table} table")
+                    cursor.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+                    self.conn.commit()
+
         except Exception as e:
             logger.error(f"Migration failed: {e}")
             # Don't raise - continue with table creation
@@ -281,6 +295,7 @@ class SchemaManager:
                 map_y REAL,
                 external BOOLEAN DEFAULT 0,
                 parent_interface TEXT,
+                bridge_name TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
@@ -383,6 +398,7 @@ class SchemaManager:
                 container_ip TEXT NOT NULL,
                 loopback_ip TEXT NOT NULL,
                 loopback_network TEXT DEFAULT '24',
+                api_port INTEGER,
                 docker_id TEXT,
                 status TEXT DEFAULT 'created',
                 desired_state TEXT DEFAULT 'present',
@@ -608,6 +624,34 @@ class SchemaManager:
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 UNIQUE(topology_name, container_name, network_name),
                 FOREIGN KEY (topology_name) REFERENCES topologies(name) ON DELETE CASCADE
+            )
+        """)
+
+        # Containerlab backend: the interface a node has on each data network. Rows are never reused within a
+        # topology, so a node keeps its interface names across applies. ifname is the name inside the node
+        # (eth1..N), host_ifname the bridge-side veth end (l<id>, unique in the host namespace).
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS endpoint_allocations (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                topology_name TEXT NOT NULL,
+                node_name TEXT NOT NULL,
+                network_name TEXT NOT NULL,
+                ifname TEXT NOT NULL,
+                host_ifname TEXT,
+                via TEXT NOT NULL DEFAULT 'clab',
+                UNIQUE(topology_name, node_name, network_name)
+            )
+        """)
+
+        # Containerlab backend: what was last applied for each topology's lab.
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS clab_lab_state (
+                topology_name TEXT PRIMARY KEY,
+                lab_name TEXT,
+                topo_sha256 TEXT,
+                applied_at TIMESTAMP,
+                last_plan TEXT,
+                last_error TEXT
             )
         """)
 

@@ -141,6 +141,22 @@ class TapManager(BaseManager):
             Dict with tap information and status
         """
         try:
+            # A backend that owns the nodes runs the tap as a sidecar node of the lab
+            if self.backend is not None and any(
+                n["name"] == network_name for n in self.backend.data_networks(container_name)
+            ):
+                hooked = self.backend.create_tap(
+                    {
+                        "container_name": container_name,
+                        "network_name": network_name,
+                        "collector_ip": collector_ip,
+                        "collector_port": collector_port,
+                        "netflow_version": netflow_version,
+                    }
+                )
+                if hooked is not None:
+                    return hooked
+
             # Resolve the interface from container + network
             interface = self._get_interface_for_network(container_name, network_name)
             if not interface:
@@ -235,6 +251,11 @@ class TapManager(BaseManager):
         """
         try:
             tap_name = f"tap-{container_name}-{network_name}"
+
+            if self.backend is not None:
+                hooked = self.backend.delete_tap(container_name, network_name)
+                if hooked is not None:
+                    return hooked
 
             # Get tap container
             try:
@@ -373,6 +394,11 @@ class TapManager(BaseManager):
         """
         try:
             tap_name = f"tap-{container_name}-{network_name}"
+
+            if self.backend is not None:
+                hooked = self.backend.set_tap_active(container_name, network_name, True)
+                if hooked is not None:
+                    return hooked
 
             # Try to get tap config from database (source of truth)
             tap_config = None
@@ -529,6 +555,11 @@ class TapManager(BaseManager):
         """
         try:
             tap_name = f"tap-{container_name}-{network_name}"
+
+            if self.backend is not None:
+                hooked = self.backend.set_tap_active(container_name, network_name, False)
+                if hooked is not None:
+                    return hooked
 
             try:
                 tap_container = self.client.containers.get(tap_name)

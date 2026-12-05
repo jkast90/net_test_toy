@@ -3,6 +3,7 @@ Container Management API
 Provides endpoints for managing BGP daemon and host containers
 """
 
+import asyncio
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -36,11 +37,29 @@ from .websocket_manager import bmp_manager, netflow_flows_manager, netflow_manag
 logger = logging.getLogger("container-api")
 
 
+RECONCILE_SECONDS = 30
+
+
+async def reconcile_forever() -> None:
+    """Converge the lab to the database at boot and every 30 seconds (the backend does nothing for Docker)."""
+    while True:
+        try:
+            await asyncio.to_thread(container_manager.backend.reconcile_active)
+        except Exception as e:
+            logger.warning(f"Lab reconcile failed: {e}")
+        await asyncio.sleep(RECONCILE_SECONDS)
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Run the startup step; there is nothing to do on shutdown."""
+    """Run the startup step; the containerlab backend also reconciles the lab in the background."""
     await connect_to_mgmt_network()
-    yield
+    reconciler = asyncio.create_task(reconcile_forever()) if container_manager.backend.name != "docker" else None
+    try:
+        yield
+    finally:
+        if reconciler is not None:
+            reconciler.cancel()
 
 
 app = FastAPI(title="NetStream Container Management API", lifespan=lifespan)
@@ -59,6 +78,7 @@ container_manager = ContainerManager()
 
 # Initialize tap manager with db reference for topology management_network lookup
 tap_manager = TapManager(container_manager.client, db=container_manager.db)
+tap_manager.backend = container_manager.backend
 
 # Initialize IPsec manager
 ipsec_manager = IPsecManager(container_manager.client, container_manager.db)

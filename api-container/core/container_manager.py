@@ -54,7 +54,6 @@ class ContainerManager:
             )
             # The backend that builds the lab (TOPOLOGY_BACKEND, default docker)
             self.backend = create_backend(self.client, self.db, self.topology_manager.get_next_available_port)
-            self.topology_manager.backend = self.backend
             self.sync_manager = SyncManager(self.client, self.db)
             self.utils = ContainerUtils(
                 self.client,
@@ -64,6 +63,18 @@ class ContainerManager:
                 network_manager=self.network_manager,
                 sync_manager=self.sync_manager,
             )
+
+            for manager in (
+                self.daemon_manager,
+                self.host_manager,
+                self.network_manager,
+                self.tunnel_manager,
+                self.ipsec_manager,
+                self.topology_manager,
+                self.sync_manager,
+                self.utils,
+            ):
+                manager.backend = self.backend
 
             logger.info("[ContainerManager] Initialized with modular architecture")
             logger.info("[ContainerManager] Docker client initialized")
@@ -321,9 +332,9 @@ class ContainerManager:
         """Stop a topology (stop containers but keep in topology)"""
         return self.topology_manager.stop_topology(topology_name)
 
-    def standup_topology(self, topology_name: str) -> dict[str, Any]:
+    def standup_topology(self, topology_name: str, force_recreate: bool = False) -> dict[str, Any]:
         """Standup a topology"""
-        return self.topology_manager.standup_topology(topology_name)
+        return self.topology_manager.standup_topology(topology_name, force_recreate)
 
     def get_topology_details(self, topology_name: str) -> dict[str, Any]:
         """Get topology details"""

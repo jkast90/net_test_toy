@@ -80,6 +80,11 @@ class HostRepository:
         cursor.execute("UPDATE hosts SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?", (status, name))
         self.conn.commit()
 
+    def set_api_port(self, name: str, api_port: int) -> None:
+        cursor = self.conn.cursor()
+        cursor.execute("UPDATE hosts SET api_port = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?", (api_port, name))
+        self.conn.commit()
+
     def set_desired_state(self, name: str, desired_state: str) -> None:
         """'present': a container should exist for this definition; 'absent': kept, but its container is gone."""
         cursor = self.conn.cursor()

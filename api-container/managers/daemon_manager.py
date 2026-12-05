@@ -34,11 +34,7 @@ class DaemonManager(BaseManager):
                             ports[internal] = external[0]["HostPort"]
 
                 # Get connected networks with IP addresses using base helper
-                current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
-                networks = []
-                for network_name, network_info in current_networks.items():
-                    ips = self.get_container_network_ips(container, network_info)
-                    networks.append({"name": network_name, "ips": ips})
+                networks = self.list_container_networks(container)
 
                 daemons.append(
                     {
@@ -88,38 +84,59 @@ class DaemonManager(BaseManager):
             image_map = {"gobgp": "gobgp-unified", "frr": "frr-unified", "exabgp": "exabgp-unified"}
             image = image_map[daemon_type]
 
-            # Build network config for creation - attach network at creation time
-            networks = [{"name": network, "ipv4_address": ip_address}]
-            _, net_config = self.build_network_config(networks)
-
-            # Create container with network already attached
-            container = self.client.containers.create(
-                image=image,
-                name=name,
-                hostname=name,
-                detach=True,
-                environment={
-                    "LOCAL_ASN": str(asn),
-                    "LOCAL_ROUTER_ID": router_id,
-                    "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", ""),
-                },
-                labels={
-                    "netstream.type": "daemon",
-                    "netstream.daemon_type": daemon_type,
-                    "netstream.asn": str(asn),
-                    "netstream.router_id": router_id,
-                    "netstream.ip_address": ip_address,
-                },
-                ports={"5000/tcp": api_port},
-                privileged=True,
-                cap_add=["NET_ADMIN", "SYS_ADMIN", "NET_RAW"],
-                sysctls={"net.ipv4.ip_forward": "1", "net.ipv4.conf.all.forwarding": "1"},
-                restart_policy=unless_stopped(),
-                **net_config,  # Network attached at creation
+            # A backend that owns the nodes creates the container from the definition it writes to the database
+            hooked = (
+                self.backend.create_node(
+                    "daemon",
+                    {
+                        "name": name,
+                        "daemon_type": daemon_type,
+                        "asn": asn,
+                        "router_id": router_id,
+                        "ip_address": ip_address,
+                        "api_port": api_port,
+                        "network": network,
+                    },
+                )
+                if self.backend
+                else None
             )
+            if hooked is not None:
+                container_id = str(hooked["id"])
+            else:
+                # Build network config for creation - attach network at creation time
+                networks = [{"name": network, "ipv4_address": ip_address}]
+                _, net_config = self.build_network_config(networks)
 
-            # Start container
-            container.start()
+                # Create container with network already attached
+                container = self.client.containers.create(
+                    image=image,
+                    name=name,
+                    hostname=name,
+                    detach=True,
+                    environment={
+                        "LOCAL_ASN": str(asn),
+                        "LOCAL_ROUTER_ID": router_id,
+                        "NETFLOW_COLLECTOR": os.getenv("NETFLOW_COLLECTOR", ""),
+                    },
+                    labels={
+                        "netstream.type": "daemon",
+                        "netstream.daemon_type": daemon_type,
+                        "netstream.asn": str(asn),
+                        "netstream.router_id": router_id,
+                        "netstream.ip_address": ip_address,
+                    },
+                    ports={"5000/tcp": api_port},
+                    privileged=True,
+                    cap_add=["NET_ADMIN", "SYS_ADMIN", "NET_RAW"],
+                    sysctls={"net.ipv4.ip_forward": "1", "net.ipv4.conf.all.forwarding": "1"},
+                    restart_policy=unless_stopped(),
+                    **net_config,  # Network attached at creation
+                )
+
+                # Start container
+                container.start()
+                container_id = container.short_id
 
             # Save to database
             self.db.create_daemon(
@@ -129,7 +146,7 @@ class DaemonManager(BaseManager):
                 router_id=router_id,
                 ip_address=ip_address,
                 api_port=api_port,
-                docker_id=container.short_id,
+                docker_id=container_id,
                 docker_image=image,
             )
 
@@ -151,7 +168,7 @@ class DaemonManager(BaseManager):
             logger.info(f"[DaemonManager] Created {daemon_type} daemon '{name}' (AS{asn}, {router_id})")
 
             return {
-                "id": container.short_id,
+                "id": container_id,
                 "name": name,
                 "daemon_type": daemon_type,
                 "asn": asn,
@@ -215,6 +232,25 @@ class DaemonManager(BaseManager):
             if new_ip != current_ip:
                 container.labels["netstream.ip_address"] = new_ip
                 changes.append(f"IP: {current_ip} -> {new_ip}")
+
+            # A backend that owns the nodes: the container is stopped, so remove it and keep the new values in the
+            # database; the next start applies them (the rendered environment and labels carry the new values)
+            if self.backend is not None and self.backend.owns_wiring:
+                self.backend.remove_node("daemon", name, delete_definition=False)
+                self.db.update_daemon(name=name, asn=new_asn, router_id=new_router_id, ip_address=new_ip)
+                if new_ip != current_ip:
+                    for dn in self.db.get_daemon_networks(name):
+                        if dn.get("ipv4_address") == current_ip:
+                            self.db.add_daemon_network(daemon_name=name, network_name=dn["name"], ipv4_address=new_ip)
+                return {
+                    "id": container.short_id,
+                    "name": name,
+                    "asn": new_asn,
+                    "router_id": new_router_id,
+                    "ip_address": new_ip,
+                    "changes": changes,
+                    "status": "updated (stopped - start to apply changes)",
+                }
 
             # Commit label changes (requires recreating container)
             # Since Docker labels can't be updated on existing containers,
@@ -312,7 +348,8 @@ class DaemonManager(BaseManager):
                     logger.warning(f"[DaemonManager] Failed to stop container gracefully: {e}, forcing removal")
 
             # Force remove to handle containers stuck in restarting state
-            container.remove(force=True)
+            if self.backend is None or not self.backend.remove_node("daemon", name, delete_definition=True):
+                container.remove(force=True)
 
             # Remove from database
             self.db.delete_daemon(name)
@@ -340,6 +377,18 @@ class DaemonManager(BaseManager):
                 raise HTTPException(status_code=404, detail=f"Daemon '{name}' not found in database")
 
             db_networks = self.db.get_daemon_networks(name)
+
+            # A backend that owns the nodes brings the container up from the definition and wires it
+            if self.backend is not None and self.backend.ensure_node("daemon", name):
+                try:
+                    self.reset_networking(name)
+                except Exception as e:
+                    logger.warning(f"[DaemonManager] Failed to sync networking for '{name}': {e}")
+                try:
+                    self._configure_netflow(name)
+                except Exception as e:
+                    logger.warning(f"[DaemonManager] Failed to configure NetFlow on '{name}': {e}")
+                return {"message": f"Daemon '{name}' started and synced to topology"}
 
             # Check if container exists
             try:
@@ -438,8 +487,9 @@ class DaemonManager(BaseManager):
             self.validate_container_type(container, "daemon")
 
             # Stop and remove the container, but keep it in the database
-            container.stop(timeout=10)
-            container.remove()
+            if self.backend is None or not self.backend.remove_node("daemon", name, delete_definition=False):
+                container.stop(timeout=10)
+                container.remove()
             logger.info(f"[DaemonManager] Stopped and removed daemon container '{name}' (kept in database)")
 
             return {"message": f"Daemon '{name}' container removed (saved in topology)"}
@@ -456,6 +506,8 @@ class DaemonManager(BaseManager):
         Applies all network connections and secondary IPs from the database.
         """
         try:
+            if self.backend is not None:
+                self.backend.sync_wiring(name)
             container = self.get_container_or_404(name)
             self.validate_container_type(container, "daemon")
             self.require_running(container, name)

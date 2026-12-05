@@ -10,3 +10,6 @@ httpx2==2.18.0
 types-grpcio==1.85.0.20261122
 # fastapi imports opentelemetry._logs, which warns from 1.46 on; the test runs treat warnings as errors.
 opentelemetry-api==1.45.3
+jsonschema==4.26.0
+types-PyYAML==6.0.12.20261122
+types-jsonschema==4.26.0.20261006

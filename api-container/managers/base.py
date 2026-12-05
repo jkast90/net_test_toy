@@ -5,7 +5,7 @@ Base Manager - Provides shared Docker client and database access
 import logging
 import os
 from collections.abc import Iterator
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import docker
 import requests
@@ -13,6 +13,9 @@ from docker.models.containers import Container
 from fastapi import HTTPException
 
 from ..core.database import Database
+
+if TYPE_CHECKING:
+    from ..backends.base import TopologyBackend
 
 logger = logging.getLogger("container-api")
 
@@ -55,11 +58,29 @@ class BaseManager:
         try:
             self.client = client or docker.from_env()
             self.db = db or Database()
+            # Set by the container manager once the backend is chosen; None means the built-in Docker code.
+            self.backend: TopologyBackend | None = None
             self.dynamic_compose_path = "/app/docker-compose.dynamic.yml"
             logger.info(f"[{self.__class__.__name__}] Initialized")
         except Exception as e:
             logger.error(f"[{self.__class__.__name__}] Failed to initialize: {e}")
             raise
+
+    @property
+    def owns_wiring(self) -> bool:
+        """True when the backend, not Docker, attaches nodes to data networks."""
+        return self.backend is not None and self.backend.owns_wiring
+
+    def list_container_networks(self, container: Container) -> list[dict[str, Any]]:
+        """The networks a container is on, with their addresses: Docker's endpoints plus the backend's data networks."""
+        networks: list[dict[str, Any]] = []
+        for network_name, network_info in container.attrs.get("NetworkSettings", {}).get("Networks", {}).items():
+            networks.append({"name": network_name, "ips": self.get_container_network_ips(container, network_info)})
+        if self.backend is not None:
+            networks.extend(
+                {"name": n["name"], "ips": n["ips"]} for n in self.backend.data_networks(str(container.name))
+            )
+        return networks
 
     def get_public_host(self) -> str:
         """
@@ -226,6 +247,11 @@ class BaseManager:
         """
         result = {"network": network_name, "ip": ipv4_address, "action": None, "error": None}
 
+        if self.owns_wiring:
+            # The backend wires data networks and sets their addresses (sync_wiring ran before this)
+            result["action"] = "already_connected"
+            return result
+
         try:
             container.reload()
             current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
@@ -288,7 +314,9 @@ class BaseManager:
         Returns:
             List of dicts with 'network', 'action', and 'error' keys
         """
-        results = []
+        results: list[dict[str, Any]] = []
+        if self.owns_wiring:
+            return results  # the rendered topology is the whole truth: links not in it are removed by the apply
         container.reload()
         current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 

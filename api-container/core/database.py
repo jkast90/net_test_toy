@@ -8,6 +8,7 @@ from typing import Any
 
 from ..repositories.base_repository import BaseRepository
 from ..repositories.bgp_repository import BGPRepository
+from ..repositories.clab_repository import ClabRepository
 from ..repositories.daemon_repository import DaemonRepository
 from ..repositories.gre_repository import GRERepository
 from ..repositories.host_repository import HostRepository
@@ -45,6 +46,7 @@ class Database(BaseRepository):
         self._ipsec_repo = IPsecRepository(self.conn, self.get_active_topology)
         self._tap_repo = TapRepository(self.conn)
         self._node_repo = NodeRepository(self.conn, self.get_active_topology)
+        self.clab = ClabRepository(self.conn)
 
     # ========================================================================
     # Topology Methods (delegated to TopologyRepository)
@@ -97,6 +99,9 @@ class Database(BaseRepository):
 
     def list_networks(self, topology_name: str | None = None) -> list[dict[str, Any]]:
         return self._network_repo.list_all(topology_name)
+
+    def set_network_bridge_name(self, name: str, bridge_name: str | None) -> None:
+        return self._network_repo.set_bridge_name(name, bridge_name)
 
     def update_network_position(self, name: str, x: float, y: float) -> None:
         return self._network_repo.update_position(name, x, y)
@@ -206,6 +211,9 @@ class Database(BaseRepository):
 
     def update_host_status(self, name: str, status: str) -> None:
         return self._host_repo.update_status(name, status)
+
+    def set_host_api_port(self, name: str, api_port: int) -> None:
+        return self._host_repo.set_api_port(name, api_port)
 
     def set_host_desired_state(self, name: str, desired_state: str) -> None:
         return self._host_repo.set_desired_state(name, desired_state)
