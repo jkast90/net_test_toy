@@ -1,24 +1,12 @@
-import { useState, useEffect } from "react";
+import { useSyncExternalStore } from "react";
 import { apiTracker } from "../utils/apiTracker";
 
+const subscribe = (onChange: () => void) => apiTracker.subscribe(() => onChange());
+const getSnapshot = () => apiTracker.getActiveCount();
+
 export function useApiTracker() {
-  const [activeRequests, setActiveRequests] = useState(0);
-  const [isLoading, setIsLoading] = useState(false);
-
-  useEffect(() => {
-    // Subscribe to API tracker updates
-    const unsubscribe = apiTracker.subscribe((count) => {
-      setActiveRequests(count);
-      setIsLoading(count > 0);
-    });
-
-    // Set initial state
-    setActiveRequests(apiTracker.getActiveCount());
-    setIsLoading(apiTracker.hasActiveRequests());
-
-    // Cleanup on unmount
-    return unsubscribe;
-  }, []);
+  const activeRequests = useSyncExternalStore(subscribe, getSnapshot);
+  const isLoading = activeRequests > 0;
 
   return {
     activeRequests,

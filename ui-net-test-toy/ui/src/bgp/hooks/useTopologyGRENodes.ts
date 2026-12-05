@@ -4,6 +4,21 @@
  */
 
 import { useMemo } from "react";
+import type { NetworkInterface, TopologyDetails } from "../../_common/services/topology/types";
+import type { DaemonWithInterfaces } from "../types/topology";
+
+/** Group interface IPs by network name, skipping interfaces without a network or address. */
+const groupIpsByNetwork = (interfaces: NetworkInterface[] | undefined): GRENode["networks"] => {
+  const networkMap = new Map<string, string[]>();
+  interfaces?.forEach((iface) => {
+    if (iface.network && iface.ipv4) {
+      const ips = networkMap.get(iface.network) ?? [];
+      ips.push(iface.ipv4);
+      networkMap.set(iface.network, ips);
+    }
+  });
+  return Array.from(networkMap.entries()).map(([name, ips]) => ({ name, ips }));
+};
 
 export interface GRENode {
   name: string;
@@ -13,8 +28,8 @@ export interface GRENode {
 }
 
 export interface UseTopologyGRENodesOptions {
-  daemonsWithInterfaces: any[] | undefined;
-  topologyDetails: any;
+  daemonsWithInterfaces: DaemonWithInterfaces[] | undefined;
+  topologyDetails: TopologyDetails | null | undefined;
 }
 
 export const useTopologyGRENodes = (options: UseTopologyGRENodesOptions): GRENode[] => {
@@ -25,45 +40,25 @@ export const useTopologyGRENodes = (options: UseTopologyGRENodesOptions): GRENod
 
     // Add daemons
     daemonsWithInterfaces?.forEach((daemon) => {
-      const networkMap = new Map<string, string[]>();
-      daemon.interfaces?.forEach((iface: any) => {
-        if (iface.network && iface.ipv4) {
-          if (!networkMap.has(iface.network)) {
-            networkMap.set(iface.network, []);
-          }
-          networkMap.get(iface.network)!.push(iface.ipv4);
-        }
-      });
-
       nodes.push({
         name: daemon.name,
         type: "daemon",
-        networks: Array.from(networkMap.entries()).map(([name, ips]) => ({ name, ips })),
+        networks: groupIpsByNetwork(daemon.interfaces),
         router_id: daemon.router_id,
       });
     });
 
     // Add hosts
-    topologyDetails?.hosts?.forEach((host: any) => {
-      const networkMap = new Map<string, string[]>();
-      host.interfaces?.forEach((iface: any) => {
-        if (iface.network && iface.ipv4) {
-          if (!networkMap.has(iface.network)) {
-            networkMap.set(iface.network, []);
-          }
-          networkMap.get(iface.network)!.push(iface.ipv4);
-        }
-      });
-
+    topologyDetails?.hosts?.forEach((host) => {
       nodes.push({
         name: host.name,
         type: "host",
-        networks: Array.from(networkMap.entries()).map(([name, ips]) => ({ name, ips })),
+        networks: groupIpsByNetwork(host.interfaces),
       });
     });
 
     // Add external nodes (they don't have networks in this context)
-    (topologyDetails as any)?.external_nodes?.forEach((externalNode: any) => {
+    topologyDetails?.external_nodes?.forEach((externalNode) => {
       nodes.push({
         name: externalNode.name,
         type: "external_node",

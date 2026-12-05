@@ -3,7 +3,7 @@
  * Pure functions for topology visualization and layout
  */
 
-import { TopologyNode, TopologyNetwork, InteractionMode } from "../types/topology";
+import type { TopologyNode, TopologyNodeData, TopologyNetwork, InteractionMode } from "../types/topology";
 
 // ===========================
 // Color Utilities
@@ -25,7 +25,6 @@ export { getDaemonColor, getDefaultColor, COLOR_PALETTE, DEFAULT_COLORS } from "
  */
 export const autoLayoutNodes = (nodes: TopologyNode[], canvasWidth: number, canvasHeight: number): TopologyNode[] => {
   const nodesCopy = [...nodes];
-  const centerX = canvasWidth / 2;
   const centerY = canvasHeight / 2;
 
   // Separate nodes by type
@@ -82,10 +81,10 @@ export const getCommonNetworks = (
 ): string[] => {
   if (!sourceNode || !targetNode) return [];
 
-  const sourceNetworks = (sourceNode.data.networks || []).map((n: any) => (typeof n === "string" ? n : n.name));
-  const targetNetworks = (targetNode.data.networks || []).map((n: any) => (typeof n === "string" ? n : n.name));
+  const sourceNetworks = getNodeNetworks(sourceNode);
+  const targetNetworks = getNodeNetworks(targetNode);
 
-  return sourceNetworks.filter((net: string) => targetNetworks.includes(net));
+  return sourceNetworks.filter((net) => targetNetworks.includes(net));
 };
 
 /**
@@ -94,13 +93,13 @@ export const getCommonNetworks = (
 export const getAllAvailableNetworks = (
   topologyNetworks: TopologyNetwork[],
   canvasNodes: TopologyNode[],
-  topologyDetailsNetworks?: any[],
+  topologyDetailsNetworks?: Array<{ name: string }>,
 ): string[] => {
   const allNetworks = new Set<string>();
 
   // Add networks from topology details
   if (topologyDetailsNetworks) {
-    topologyDetailsNetworks.forEach((net: any) => allNetworks.add(net.name));
+    topologyDetailsNetworks.forEach((net) => allNetworks.add(net.name));
   }
 
   // Add local networks from state
@@ -118,7 +117,7 @@ export const getAllAvailableNetworks = (
 export const getNodeNetworks = (node: TopologyNode | undefined): string[] => {
   if (!node) return [];
 
-  return (node.data.networks || []).map((n: any) => (typeof n === "string" ? n : n.name));
+  return (node.data.networks || []).map((n) => (typeof n === "string" ? n : n.name));
 };
 
 // ===========================
@@ -193,8 +192,8 @@ export const getNodeStyle = (node: TopologyNode, options: NodeStyleOptions): Rea
  */
 export const isDuplicateNode = (
   nodes: TopologyNode[],
-  nodeType: "daemon" | "host" | "network",
-  nodeData: any,
+  nodeType: TopologyNode["type"],
+  nodeData: TopologyNodeData,
 ): boolean => {
   return nodes.some(
     (node) => node.type === nodeType && node.data.id === nodeData.id && node.data.name === nodeData.name,

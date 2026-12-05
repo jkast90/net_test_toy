@@ -18,15 +18,13 @@ import {
 } from "../store/labManagerSlice";
 import type { LabDaemon } from "../services/labManager/labManagerService";
 import { execCommand } from "../services/labManager/labManagerMutations";
-import { useConfig, useDaemons, useHosts, useContainerManager, useContainerManagers } from "../contexts/ConfigContext";
+import { useConfig, useDaemons, useHosts, useContainerManager, useContainerManagers } from "../contexts/configHooks";
 
 // Main hook for consuming Lab Manager data
 // Now uses Container Manager's topology instead of separate managed hosts
 export const useLabManager = () => {
-  const dispatch = useAppDispatch();
-
   // Get data from Container Manager config instead of Redux
-  const { config, loading: isLoading, error, refetch } = useConfig();
+  const { loading: isLoading, error, refetch } = useConfig();
   const labDaemons = useDaemons(); // Daemons from Container Manager
   const labHosts = useHosts(); // Hosts from Container Manager
   const selectedContainerManager = useContainerManager();
@@ -77,7 +75,7 @@ export const useLabManager = () => {
     console.warn("useLabManager.addHost is deprecated. Use useContainerManagers().addContainerManager instead.");
   }, []);
 
-  const updateHost = useCallback((_host: any) => {
+  const updateHost = useCallback((_host: unknown) => {
     console.warn("useLabManager.updateHost is deprecated. Container Managers are immutable.");
   }, []);
 

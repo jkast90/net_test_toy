@@ -12,7 +12,6 @@ import {
 } from "../store/flowspecSlice";
 import {
   selectFlowSpecRulesByClient,
-  selectFlowSpecRulesForClient,
   selectAllFlowSpecRules,
   selectFlowSpecSelectedBackend,
   selectFlowSpecIsLoading,

@@ -14,7 +14,7 @@ export interface DialogConfig {
   onClose?: () => void;
 
   /** Data associated with this dialog (e.g., editing item) */
-  data?: any;
+  data?: unknown;
 }
 
 /**
@@ -25,7 +25,7 @@ export interface DialogState {
   isOpen: boolean;
 
   /** Open the dialog */
-  open: (data?: any) => void;
+  open: (data?: unknown) => void;
 
   /** Close the dialog */
   close: () => void;
@@ -34,10 +34,10 @@ export interface DialogState {
   toggle: () => void;
 
   /** Data associated with this dialog */
-  data: any;
+  data: unknown;
 
   /** Set dialog data without opening */
-  setData: (data: any) => void;
+  setData: (data: unknown) => void;
 }
 
 /**
@@ -48,7 +48,7 @@ export interface UseDialogManagerResult {
   dialogs: Record<string, DialogState>;
 
   /** Open a specific dialog */
-  open: (dialogName: string, data?: any) => void;
+  open: (dialogName: string, data?: unknown) => void;
 
   /** Close a specific dialog */
   close: (dialogName: string) => void;
@@ -97,9 +97,9 @@ export interface UseDialogManagerResult {
  * ```
  */
 export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {}): UseDialogManagerResult {
-  // Internal state: { dialogName: { isOpen: boolean, data: any } }
-  const [dialogStates, setDialogStates] = useState<Record<string, { isOpen: boolean; data: any }>>(() => {
-    const initial: Record<string, { isOpen: boolean; data: any }> = {};
+  // Internal state: { dialogName: { isOpen: boolean, data: unknown } }
+  const [dialogStates, setDialogStates] = useState<Record<string, { isOpen: boolean; data: unknown }>>(() => {
+    const initial: Record<string, { isOpen: boolean; data: unknown }> = {};
 
     Object.entries(dialogConfigs).forEach(([name, config]) => {
       initial[name] = {
@@ -113,7 +113,7 @@ export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {
 
   // Open a dialog
   const open = useCallback(
-    (dialogName: string, data?: any) => {
+    (dialogName: string, data?: unknown) => {
       setDialogStates((prev) => ({
         ...prev,
         [dialogName]: {
@@ -172,7 +172,7 @@ export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {
   );
 
   // Set dialog data without opening
-  const setData = useCallback((dialogName: string, data: any) => {
+  const setData = useCallback((dialogName: string, data: unknown) => {
     setDialogStates((prev) => ({
       ...prev,
       [dialogName]: {
@@ -185,7 +185,7 @@ export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {
   // Close all dialogs
   const closeAll = useCallback(() => {
     setDialogStates((prev) => {
-      const newState: Record<string, { isOpen: boolean; data: any }> = {};
+      const newState: Record<string, { isOpen: boolean; data: unknown }> = {};
 
       Object.entries(prev).forEach(([name, state]) => {
         newState[name] = {
@@ -213,10 +213,10 @@ export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {
       result[name] = {
         isOpen: state.isOpen,
         data: state.data,
-        open: (data?: any) => open(name, data),
+        open: (data?: unknown) => open(name, data),
         close: () => close(name),
         toggle: () => toggle(name),
-        setData: (data: any) => setData(name, data),
+        setData: (data: unknown) => setData(name, data),
       };
     });
 
@@ -226,7 +226,7 @@ export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {
   // Calculate derived state
   const openDialogs = useMemo(() => {
     return Object.entries(dialogStates)
-      .filter(([_, state]) => state.isOpen)
+      .filter(([, state]) => state.isOpen)
       .map(([name]) => name);
   }, [dialogStates]);
 
@@ -240,87 +240,5 @@ export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {
     closeAll,
     isAnyOpen,
     openDialogs,
-  };
-}
-
-/**
- * Simplified variant that only needs dialog names (no config)
- *
- * @example
- * ```typescript
- * const { dialogs } = useSimpleDialogManager([
- *   'createForm',
- *   'editForm',
- *   'deleteConfirm'
- * ]);
- *
- * <button onClick={dialogs.createForm.open}>Create</button>
- * ```
- */
-export function useSimpleDialogManager(dialogNames: string[]): UseDialogManagerResult {
-  const config = useMemo(() => {
-    const result: Record<string, DialogConfig> = {};
-    dialogNames.forEach((name) => {
-      result[name] = {};
-    });
-    return result;
-  }, [dialogNames]);
-
-  return useDialogManager(config);
-}
-
-/**
- * Hook for managing a single dialog with data
- * Useful for edit/view dialogs where you need to pass an item
- *
- * @example
- * ```typescript
- * const editDialog = useDialogWithData<User>();
- *
- * // Open with data
- * editDialog.open(user);
- *
- * // In modal
- * <Modal isOpen={editDialog.isOpen} onClose={editDialog.close}>
- *   {editDialog.data && <EditForm user={editDialog.data} />}
- * </Modal>
- * ```
- */
-export function useDialogWithData<T = any>() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [data, setData] = useState<T | null>(null);
-
-  const open = useCallback((newData?: T) => {
-    if (newData !== undefined) {
-      setData(newData);
-    }
-    setIsOpen(true);
-  }, []);
-
-  const close = useCallback(() => {
-    setIsOpen(false);
-  }, []);
-
-  const toggle = useCallback(() => {
-    setIsOpen((prev) => !prev);
-  }, []);
-
-  const updateData = useCallback((newData: T) => {
-    setData(newData);
-  }, []);
-
-  const reset = useCallback(() => {
-    setIsOpen(false);
-    setData(null);
-  }, []);
-
-  return {
-    isOpen,
-    data,
-    open,
-    close,
-    toggle,
-    setData: updateData,
-    reset,
   };
 }

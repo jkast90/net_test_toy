@@ -4,7 +4,8 @@
  */
 
 import { useEffect } from "react";
-import { useToast } from "./useToast";
+import { useToast, type ShowToastOptions } from "./useToast";
+import type { ToastMessage } from "../components/ui/Toast";
 
 export interface Feedback {
   type: "success" | "error" | "info" | "warning";
@@ -18,8 +19,8 @@ export interface UseFeedbackToastOptions {
 }
 
 export interface FeedbackToastState {
-  toasts: Array<{ id: string; type: string; text: string }>;
-  showToast: (toast: { type: string; text: string; duration?: number }) => void;
+  toasts: ToastMessage[];
+  showToast: (options: ShowToastOptions) => string;
   dismissToast: (id: string) => void;
 }
 

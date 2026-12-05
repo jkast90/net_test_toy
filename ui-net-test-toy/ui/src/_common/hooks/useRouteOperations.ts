@@ -3,7 +3,6 @@
  * Handles route withdrawal with proper state management and user feedback
  */
 
-import { useCallback } from "react";
 import { useAsyncMutation } from "./useAsyncMutation";
 import { useToast } from "./useToast";
 import { withdrawRouteFromTargets, type AggregatedRoute, type ClientDaemonPair } from "../services/multiClientBgpApi";

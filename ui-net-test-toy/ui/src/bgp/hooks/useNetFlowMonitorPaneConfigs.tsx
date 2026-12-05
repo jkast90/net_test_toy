@@ -3,8 +3,9 @@
  * Extracts the availablePanes configuration from NetFlowMonitor.tsx
  */
 
-import React from "react";
 import { type PaneConfig } from "../../_common/components";
+import type { NetFlowRecord } from "../../_common/services/netflow/types";
+import type { Flow } from "../pages/NetFlowMonitor.columns";
 import {
   ProtocolDistributionPane,
   TopTalkersPane,
@@ -18,13 +19,18 @@ import {
   FlowExportersPane,
 } from "../components/Builder";
 
+type PaneProps<T extends (props: never) => unknown> = Parameters<T>[0];
+
+/** A NetFlow record carrying both the raw (source_ip) and aliased (src_addr) field names, as the flows selector yields. */
+export type NetFlowPaneRecord = NetFlowRecord & Pick<Flow, "src_addr" | "dst_addr" | "src_port" | "dst_port">;
+
 export interface UseNetFlowMonitorPaneConfigsOptions {
   // Data
-  netflowStats: any;
-  protocolDistribution: any[];
-  topTalkers: any[];
-  topConversations: any[];
-  flows: any[];
+  netflowStats: PaneProps<typeof NetFlowStatisticsPane>["netflowStats"];
+  protocolDistribution: PaneProps<typeof ProtocolDistributionPane>["distribution"];
+  topTalkers: PaneProps<typeof TopTalkersPane>["topTalkers"];
+  topConversations: PaneProps<typeof TopConversationsPane>["topConversations"];
+  flows: NetFlowPaneRecord[];
 
   // State
   isLoading: boolean;
@@ -49,6 +55,12 @@ export const useNetFlowMonitorPaneConfigs = (options: UseNetFlowMonitorPaneConfi
     onConversationsLimitChange,
     onFlowsLimitChange,
   } = options;
+
+  // The recent-flows table is typed on the exporter-keyed Flow shape
+  const recentFlows: PaneProps<typeof RecentFlowsPane>["flows"] = flows.map((f) => ({
+    exporter: f.client_id ?? "",
+    ...f,
+  }));
 
   return [
     {
@@ -114,7 +126,7 @@ export const useNetFlowMonitorPaneConfigs = (options: UseNetFlowMonitorPaneConfi
       component: (
         <RecentFlowsPane
           key="recent-flows"
-          flows={flows}
+          flows={recentFlows}
           isLoading={isLoading}
           dataFreshness={dataFreshness}
           onLimitChange={onFlowsLimitChange || (() => {})}

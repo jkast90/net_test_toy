@@ -3,7 +3,7 @@
  * Used by topology items (nodes, links, etc.) to show/hide delete buttons with delay
  */
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 
 interface UseHoverDeleteOptions {
   isHovered: boolean;
@@ -40,37 +40,28 @@ interface UseHoverDeleteReturn {
 export function useHoverDelete(options: UseHoverDeleteOptions): UseHoverDeleteReturn {
   const { isHovered, isSelected, enabled = true, delay = 500 } = options;
 
-  const [showButton, setShowButton] = useState(false);
   const [isButtonHovered, setIsButtonHovered] = useState(false);
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // True while the button lingers after the item stopped being active, until the hide delay elapses
+  const [lingering, setLingering] = useState(false);
 
-  // Update showButton based on isHovered, isSelected, and isButtonHovered with delay
+  const isActive = (isHovered || isSelected || isButtonHovered) && enabled;
+
+  // Track activity changes during render: show immediately when active, linger when it ends
+  const [wasActive, setWasActive] = useState(isActive);
+  if (wasActive !== isActive) {
+    setWasActive(isActive);
+    setLingering(!isActive);
+  }
+
+  // Delay hiding the button once it is no longer active
   useEffect(() => {
-    // Clear any existing timeout
-    if (timeoutRef.current) {
-      clearTimeout(timeoutRef.current);
-      timeoutRef.current = null;
-    }
-
-    if ((isHovered || isSelected || isButtonHovered) && enabled) {
-      // Immediately show button when item is hovered/selected or button is hovered
-      setShowButton(true);
-    } else {
-      // Delay hiding the button
-      timeoutRef.current = setTimeout(() => {
-        setShowButton(false);
-      }, delay);
-    }
-
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-    };
-  }, [isHovered, isSelected, isButtonHovered, enabled, delay]);
+    if (!lingering) return;
+    const timeout = setTimeout(() => setLingering(false), delay);
+    return () => clearTimeout(timeout);
+  }, [lingering, delay]);
 
   return {
-    showDeleteButton: showButton,
+    showDeleteButton: isActive || lingering,
     deleteButtonProps: {
       onMouseEnter: () => setIsButtonHovered(true),
       onMouseLeave: () => setIsButtonHovered(false),

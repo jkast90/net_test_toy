@@ -5,6 +5,7 @@
 
 import { useState, useCallback } from "react";
 import { fetchWrapper } from "../../_common/utils/fetchWrapper";
+import type { TopologyNodeData, GRETunnelEndpoint } from "../types/topology";
 
 interface UseTopologyDialogsOptions {
   hostUrl: string;
@@ -26,7 +27,7 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
 
   // BGP Configuration Dialog
   const [showBGPForm, setShowBGPForm] = useState(false);
-  const [bgpFormData, setBGPFormData] = useState<{ source: any; target: any } | null>(null);
+  const [bgpFormData, setBGPFormData] = useState<{ source: TopologyNodeData; target: TopologyNodeData } | null>(null);
 
   // Network Dialog
   const [showNetworkDialog, setShowNetworkDialog] = useState(false);
@@ -67,12 +68,12 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
   // GRE Tunnel Dialog
   const [showGRETunnelDialog, setShowGRETunnelDialog] = useState(false);
   const [greTunnelFormData, setGRETunnelFormData] = useState<{
-    source: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
-    target: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
+    source: GRETunnelEndpoint;
+    target: GRETunnelEndpoint;
   } | null>(null);
 
   // BGP Form actions
-  const openBGPForm = useCallback((sourceData: any, targetData: any) => {
+  const openBGPForm = useCallback((sourceData: TopologyNodeData, targetData: TopologyNodeData) => {
     setBGPFormData({ source: sourceData, target: targetData });
     setShowBGPForm(true);
   }, []);
@@ -127,9 +128,9 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
   const openCreateTopologyDialog = useCallback(async () => {
     // Fetch available networks from the host
     try {
-      const networks = await fetchWrapper(`${hostUrl}/networks`);
+      const networks = await fetchWrapper<Array<{ name: string; subnet?: string | null }>>(`${hostUrl}/networks`);
       setAvailableNetworks(
-        networks.map((n: any) => ({
+        networks.map((n) => ({
           name: n.name,
           subnet: n.subnet || "N/A",
         })),
@@ -193,16 +194,10 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
     setShowGRETunnelDialog(true);
   }, []);
 
-  const openGRETunnelForm = useCallback(
-    (
-      sourceData: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] },
-      targetData: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] },
-    ) => {
-      setGRETunnelFormData({ source: sourceData, target: targetData });
-      setShowGRETunnelDialog(true);
-    },
-    [],
-  );
+  const openGRETunnelForm = useCallback((sourceData: GRETunnelEndpoint, targetData: GRETunnelEndpoint) => {
+    setGRETunnelFormData({ source: sourceData, target: targetData });
+    setShowGRETunnelDialog(true);
+  }, []);
 
   const closeGRETunnelDialog = useCallback(() => {
     setShowGRETunnelDialog(false);

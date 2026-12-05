@@ -29,7 +29,7 @@ export interface UseOperationWithFeedbackResult {
   /**
    * Wrap an async operation with automatic feedback handling
    */
-  wrapOperation: <TArgs extends any[], TResult>(
+  wrapOperation: <TArgs extends unknown[], TResult>(
     operation: (...args: TArgs) => Promise<TResult>,
     options?: {
       successMessage?: string | ((result: TResult) => string);
@@ -51,7 +51,7 @@ export const useOperationWithFeedback = (): UseOperationWithFeedbackResult => {
   }, []);
 
   const wrapOperation = useCallback(
-    <TArgs extends any[], TResult>(
+    <TArgs extends unknown[], TResult>(
       operation: (...args: TArgs) => Promise<TResult>,
       options: {
         successMessage?: string | ((result: TResult) => string);

@@ -5,15 +5,15 @@
 
 import { useCallback } from "react";
 import { topologyService } from "../../_common/services/topology/topologyService";
+import type { BGPSession } from "../../_common/services/topology/types";
 
 export interface UseTopologyPanelActionsOptions {
   containerManagerUrl: string;
-  appConfig: any;
   refetchConfig: () => void;
 }
 
 export const useTopologyPanelActions = (options: UseTopologyPanelActionsOptions) => {
-  const { containerManagerUrl, appConfig, refetchConfig } = options;
+  const { containerManagerUrl, refetchConfig } = options;
 
   // Daemon actions
   const deployDaemon = useCallback(
@@ -112,7 +112,7 @@ export const useTopologyPanelActions = (options: UseTopologyPanelActionsOptions)
 
   // BGP Session actions - triggers reset-networking to apply BGP config
   const deployBGPSession = useCallback(
-    async (session: any) => {
+    async (session: Pick<BGPSession, "daemon1" | "daemon2">) => {
       try {
         // Get the daemons involved in this session
         const daemon1 = session.daemon1;
@@ -128,7 +128,7 @@ export const useTopologyPanelActions = (options: UseTopologyPanelActionsOptions)
           fetch(`${containerManagerUrl}/daemons/${daemon2}/reset-networking`, { method: "POST" }),
         ]);
 
-        const errors = [];
+        const errors: string[] = [];
         for (let i = 0; i < results.length; i++) {
           if (!results[i].ok) {
             const daemon = i === 0 ? daemon1 : daemon2;
