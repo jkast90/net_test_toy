@@ -281,3 +281,29 @@ def test_deleting_a_link_through_the_api_takes_its_tunnels_out_of_the_nodes(
     assert response.status_code == 200, response.text
     assert removed == [("a1", "a2"), ("b1", "b2")]
     assert manager.db.get_ipsec_link(first) is None and manager.db.get_ipsec_link(second) is None
+
+
+def _link(lab: SimpleNamespace, daemons: dict[str, str], sa: bool = True) -> None:
+    for number, (name, kind) in enumerate(daemons.items(), start=1):
+        address = f"192.168.70.{number}"
+        lab.db.create_daemon(name, kind, 65000 + number, address, address, 6000 + number, topology_name="lab1")
+    lab.nodes["frr2"].sa_after_up = sa
+    lab.manager.apply_link(
+        "frr1", "frr2", "10.0.0.1", "10.0.0.2", "172.31.50.1", "172.31.50.2", "30", "psk", 2, "i", "e", "lab1"
+    )
+
+
+def test_a_link_with_its_sa_up_resets_the_bgp_neighbors_on_the_tunnel_addresses(lab: SimpleNamespace) -> None:
+    _link(lab, {"frr1": "frr", "frr2": "gobgp"})
+    assert any(c.endswith("172.31.50.2") and "clear bgp" in c for c in lab.nodes["frr1"].commands)
+    assert any(c.endswith("172.31.50.1") and "gobgp neighbor" in c and "reset" in c for c in lab.nodes["frr2"].commands)
+
+
+def test_a_link_without_an_sa_resets_nothing(lab: SimpleNamespace) -> None:
+    _link(lab, {"frr1": "frr", "frr2": "frr"}, sa=False)
+    assert not any("clear bgp" in c for node in lab.nodes.values() for c in node.commands)
+
+
+def test_hosts_and_unknown_nodes_are_not_reset(lab: SimpleNamespace) -> None:
+    assert lab.manager.reset_tunnel_neighbor("frr3", "172.31.50.9") is False
+    assert lab.nodes["frr3"].commands == []
