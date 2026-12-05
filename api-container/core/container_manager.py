@@ -8,6 +8,7 @@ from typing import Any
 
 import docker
 
+from ..backends import create_backend
 from ..managers import (
     ContainerUtils,
     DaemonManager,
@@ -51,6 +52,9 @@ class ContainerManager:
                 host_manager=self.host_manager,
                 ipsec_manager=self.ipsec_manager,
             )
+            # The backend that builds the lab (TOPOLOGY_BACKEND, default docker)
+            self.backend = create_backend(self.client, self.db, self.topology_manager.get_next_available_port)
+            self.topology_manager.backend = self.backend
             self.sync_manager = SyncManager(self.client, self.db)
             self.utils = ContainerUtils(
                 self.client,
