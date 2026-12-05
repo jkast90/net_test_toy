@@ -3,7 +3,7 @@
  * Manages BGP neighbor state
  */
 
-import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { createSlice, createAsyncThunk } from "@reduxjs/toolkit";
 import { filterValidNeighbors, sortNeighbors } from "../../services/neighbors/neighborService";
 import {
   fetchAggregatedNeighbors,

@@ -195,7 +195,7 @@ const networkTestingSlice = createSlice({
     },
 
     // Clear all state
-    clearAllTestingState: (state) => {
+    clearAllTestingState: () => {
       return initialState;
     },
   },

@@ -7,7 +7,6 @@ import cacheReducer from "./slices/cacheSlice";
 import connectionReducer from "./connectionSlice";
 import bmpReducer from "./slices/bmpSlice";
 import netflowReducer from "./slices/netflowSlice";
-import topologyReducer from "./slices/topologySlice";
 import labManagerReducer from "./labManagerSlice";
 import networkTestingReducer from "./networkTestingSlice";
 import topologyManagerReducer from "./topologyManagerSlice";
@@ -26,7 +25,6 @@ export const store = configureStore({
     connections: connectionReducer,
     bmp: bmpReducer,
     netflow: netflowReducer,
-    topology: topologyReducer,
     labManager: labManagerReducer,
     networkTesting: networkTestingReducer,
     topologyManager: topologyManagerReducer,

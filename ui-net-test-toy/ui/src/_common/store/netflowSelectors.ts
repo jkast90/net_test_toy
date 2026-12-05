@@ -5,6 +5,24 @@
 
 import { createSelector } from "@reduxjs/toolkit";
 import { RootState } from "./store";
+import type { NetFlowProtocolStats, NetFlowRecord, NetFlowStats } from "../services/netflow/types";
+
+// Backends send flow fields under two naming conventions; the typed record uses
+// source_ip/destination_ip, so the alternates are optional extras.
+interface NetFlowRecordAliases {
+  src_addr?: string;
+  dst_addr?: string;
+  src_port?: number;
+  dst_port?: number;
+  bps?: number;
+}
+type AliasedNetFlowRecord = NetFlowRecord & NetFlowRecordAliases;
+
+interface ProtocolStatsAliases {
+  protocols?: Record<string, number>;
+  protocol_distribution?: Record<string, number>;
+}
+type AliasedProtocolStat = NetFlowProtocolStats & { count?: number };
 
 // Base selectors
 export const selectNetFlowState = (state: RootState) => state.netflow;
@@ -34,12 +52,12 @@ export const makeSelectTopTalkers = (limit: number = 10) => {
       { bytes: number; packets: number; flows: number; totalDurationMs: number; totalBps: number }
     >();
 
-    records.forEach((record) => {
+    records.forEach((record: AliasedNetFlowRecord) => {
       // Filter out records older than 30 seconds
       // Note: timestamps from backend are UTC but may lack 'Z' suffix, so append it if needed
       let recordTime = now;
-      if ((record as any).timestamp) {
-        const ts = (record as any).timestamp;
+      if (record.timestamp) {
+        const ts = record.timestamp;
         // Append 'Z' if timestamp doesn't have timezone info (assume UTC)
         const utcTimestamp = ts.endsWith("Z") ? ts : ts + "Z";
         recordTime = new Date(utcTimestamp).getTime();
@@ -49,10 +67,10 @@ export const makeSelectTopTalkers = (limit: number = 10) => {
       }
 
       // Handle both field name conventions (src_addr and source_ip)
-      const srcAddr = (record as any).src_addr || (record as any).source_ip;
-      const dstAddr = (record as any).dst_addr || (record as any).destination_ip;
-      const durationMs = (record as any).duration_ms || 0;
-      const bps = (record as any).bps || 0;
+      const srcAddr = record.src_addr || record.source_ip;
+      const dstAddr = record.dst_addr || record.destination_ip;
+      const durationMs = record.duration_ms || 0;
+      const bps = record.bps || 0;
 
       if (srcAddr) {
         // Source address
@@ -99,10 +117,10 @@ export const makeSelectTopConversations = (limit: number = 10) =>
   createSelector([selectNetFlowRecords], (records) => {
     const convMap = new Map<string, { bytes: number; packets: number; flows: number }>();
 
-    records.forEach((record) => {
+    records.forEach((record: AliasedNetFlowRecord) => {
       // Handle both field name conventions
-      const srcAddr = (record as any).src_addr || (record as any).source_ip;
-      const dstAddr = (record as any).dst_addr || (record as any).destination_ip;
+      const srcAddr = record.src_addr || record.source_ip;
+      const dstAddr = record.dst_addr || record.destination_ip;
 
       if (srcAddr && dstAddr) {
         const pair = `${srcAddr} <-> ${dstAddr}`;
@@ -128,15 +146,15 @@ export const selectProtocolDistribution = createSelector([selectNetFlowStats], (
   if (!stats) return [];
 
   // Handle multiple possible field names: protocols, protocol_distribution, or top_protocols
-  const protocolData =
-    (stats as any)?.protocols || (stats as any)?.protocol_distribution || (stats as any)?.top_protocols;
+  const aliasedStats: NetFlowStats & ProtocolStatsAliases = stats;
+  const protocolData = aliasedStats.protocols || aliasedStats.protocol_distribution || aliasedStats.top_protocols;
 
   if (!protocolData) return [];
 
   // If it's already an array (top_protocols), use it directly
   if (Array.isArray(protocolData)) {
     return protocolData
-      .map((p: any) => ({
+      .map((p: AliasedProtocolStat) => ({
         protocol: p.protocol,
         count: p.flow_count || p.count || 0,
         percentage: p.percentage || 0,
@@ -158,7 +176,7 @@ export const selectProtocolDistribution = createSelector([selectNetFlowStats], (
 export const makeSelectSortedFlows = (limit: number = 100) =>
   createSelector([selectNetFlowRecords], (records) => {
     // Map records to ensure consistent field names
-    const mappedRecords = records.map((record: any) => ({
+    const mappedRecords = records.map((record: AliasedNetFlowRecord) => ({
       ...record,
       src_addr: record.src_addr || record.source_ip,
       dst_addr: record.dst_addr || record.destination_ip,

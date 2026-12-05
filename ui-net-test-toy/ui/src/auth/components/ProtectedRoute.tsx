@@ -1,32 +1,26 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 import { useAuth } from "../hooks/useReduxAuth";
 import { getCognitoDomain, getCognitoClientId, getAuthEnabled, getBypassEmail } from "../../_common/settings";
 import EmailPromptDialog from "../../_common/components/dialogs/EmailPromptDialog";
 
-export default function ProtectedRoute({ children }) {
-  const { isAuthenticated, isLoading, redirectToLogin, setUserEmail } = useAuth();
-  const [authEnabled, setAuthEnabledState] = useState(getAuthEnabled());
-  const [showEmailPrompt, setShowEmailPrompt] = useState(false);
+export default function ProtectedRoute({ children }: { children: ReactNode }) {
+  const { isAuthenticated, isLoading, setUserEmail } = useAuth();
+  // Auth settings are read once on mount.
+  const [authEnabled] = useState(getAuthEnabled);
+  const [bypassEmail] = useState(getBypassEmail);
+  const [emailEntered, setEmailEntered] = useState(false);
+  const showEmailPrompt = !authEnabled && !bypassEmail && !emailEntered;
 
-  // Check auth settings on mount and when they change
   useEffect(() => {
-    const currentAuthEnabled = getAuthEnabled();
-    setAuthEnabledState(currentAuthEnabled);
-
-    if (!currentAuthEnabled) {
-      const bypassEmail = getBypassEmail();
-      if (!bypassEmail) {
-        setShowEmailPrompt(true);
-      } else {
-        // Set the bypass email as the user email
-        setUserEmail(bypassEmail);
-      }
+    if (!authEnabled && bypassEmail) {
+      // Set the bypass email as the user email
+      setUserEmail(bypassEmail);
     }
-  }, [setUserEmail]);
+  }, [authEnabled, bypassEmail, setUserEmail]);
 
-  const handleEmailSet = (email) => {
+  const handleEmailSet = (email: string) => {
     setUserEmail(email);
-    setShowEmailPrompt(false);
+    setEmailEntered(true);
   };
 
   console.log(
@@ -44,7 +38,7 @@ export default function ProtectedRoute({ children }) {
       return <EmailPromptDialog open={true} onEmailSet={handleEmailSet} />;
     }
     // Auth is disabled and we have an email, allow access
-    return children;
+    return <>{children}</>;
   }
 
   if (isLoading) {
@@ -83,5 +77,5 @@ export default function ProtectedRoute({ children }) {
     return <div>Redirecting to login...</div>;
   }
 
-  return children;
+  return <>{children}</>;
 }

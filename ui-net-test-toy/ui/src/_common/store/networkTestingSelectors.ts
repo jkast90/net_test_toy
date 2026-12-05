@@ -1,6 +1,6 @@
 import { createSelector } from "@reduxjs/toolkit";
 import { RootState } from "./store";
-import { ActiveTest, TestResult } from "./networkTestingSlice";
+import type { ActiveTest } from "../services/networkTestingService";
 
 // Base selectors
 export const selectNetworkTestingState = (state: RootState) => state.networkTesting;

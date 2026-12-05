@@ -91,47 +91,48 @@ const initialState: BMPState = {
 // Async thunks
 export const fetchBMPData = createAsyncThunk(
   "bmp/fetchData",
-  async ({ clientUrl, filter }: { clientUrl?: string; filter?: BMPFilter }) => {
-    return await bmpService.getBMPData(clientUrl, filter);
+  // The service has a single Container Manager endpoint; the filter is not applied server-side.
+  async ({ clientUrl }: { clientUrl?: string; filter?: BMPFilter }) => {
+    return await bmpService.getBMPData(clientUrl);
   },
 );
 
-export const fetchBMPPeers = createAsyncThunk("bmp/fetchPeers", async (clientUrl?: string) => {
-  return await bmpService.getBMPPeers(clientUrl);
+export const fetchBMPPeers = createAsyncThunk("bmp/fetchPeers", async (_clientUrl?: string) => {
+  return await bmpService.getBMPPeers();
 });
 
 export const fetchBMPRoutes = createAsyncThunk(
   "bmp/fetchRoutes",
-  async ({ peerAddress, clientUrl }: { peerAddress?: string; clientUrl?: string }) => {
+  async ({ peerAddress }: { peerAddress?: string; clientUrl?: string }) => {
     if (peerAddress) {
       // If specific peer requested, get routes for that peer
-      const routes = await bmpService.getBMPRoutes(peerAddress, clientUrl);
+      const routes = await bmpService.getBMPRoutes(peerAddress);
       return { peerAddress, routes };
     } else {
       // Get all routes as a map
-      const routesMap = await bmpService.getBMPRoutesMap(clientUrl);
+      const routesMap = await bmpService.getBMPRoutesMap();
       return { peerAddress, routes: routesMap };
     }
   },
 );
 
-export const fetchBMPFlowSpecRules = createAsyncThunk("bmp/fetchFlowSpecRules", async (clientUrl?: string) => {
-  return await bmpService.getBMPFlowSpecRules(clientUrl);
+export const fetchBMPFlowSpecRules = createAsyncThunk("bmp/fetchFlowSpecRules", async (_clientUrl?: string) => {
+  return await bmpService.getBMPFlowSpecRules();
 });
 
-export const fetchBMPStats = createAsyncThunk("bmp/fetchStats", async (clientUrl?: string) => {
-  return await bmpService.getBMPStats(clientUrl);
+export const fetchBMPStats = createAsyncThunk("bmp/fetchStats", async (_clientUrl?: string) => {
+  return await bmpService.getBMPStats();
 });
 
 export const fetchBMPMessages = createAsyncThunk(
   "bmp/fetchMessages",
-  async ({ limit = 100, clientUrl }: { limit?: number; clientUrl?: string }) => {
-    return await bmpService.getBMPMessages(limit, clientUrl);
+  async ({ limit = 100 }: { limit?: number; clientUrl?: string }) => {
+    return await bmpService.getBMPMessages(limit);
   },
 );
 
-export const fetchBMPServerConfig = createAsyncThunk("bmp/fetchServerConfig", async (clientUrl?: string) => {
-  return await bmpService.getBMPServerConfig(clientUrl);
+export const fetchBMPServerConfig = createAsyncThunk("bmp/fetchServerConfig", async (_clientUrl?: string) => {
+  return await bmpService.getBMPServerConfig();
 });
 
 export const startBMPServer = createAsyncThunk(
@@ -180,8 +181,18 @@ export const addBMPFlowSpecRule = createAsyncThunk(
 
 export const fetchMultiClientBMPData = createAsyncThunk(
   "bmp/fetchMultiClientData",
-  async ({ clientUrls, filter }: { clientUrls: string[]; filter?: BMPFilter }) => {
-    return await bmpService.getBMPDataFromMultipleClients(clientUrls, filter);
+  async ({ clientUrls }: { clientUrls: string[]; filter?: BMPFilter }) => {
+    const results = await Promise.allSettled(clientUrls.map((clientUrl) => bmpService.getBMPData(clientUrl)));
+    const byClient: Record<string, BMPData | Error> = {};
+    results.forEach((result, i) => {
+      byClient[clientUrls[i]] =
+        result.status === "fulfilled"
+          ? result.value
+          : result.reason instanceof Error
+            ? result.reason
+            : new Error(String(result.reason));
+    });
+    return byClient;
   },
 );
 

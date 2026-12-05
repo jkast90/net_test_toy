@@ -9,6 +9,7 @@ import {
   fetchToken,
   refreshAccessToken,
   validateToken,
+  type AuthTokens,
 } from "../store/authSlice";
 
 export function useAuth() {
@@ -20,7 +21,7 @@ export function useAuth() {
   }, [dispatch]);
 
   const handleRefreshAccessToken = useCallback(
-    (refreshToken) => {
+    (refreshToken: string) => {
       return dispatch(refreshAccessToken(refreshToken));
     },
     [dispatch],
@@ -31,7 +32,7 @@ export function useAuth() {
   }, [dispatch]);
 
   const handleRedirectToLogin = useCallback(
-    (reason) => {
+    (reason?: string) => {
       dispatch(redirectToLogin(reason));
     },
     [dispatch],
@@ -46,14 +47,14 @@ export function useAuth() {
   }, [dispatch]);
 
   const handleSetUserEmail = useCallback(
-    (email) => {
+    (email: string) => {
       dispatch(setUserEmail(email));
     },
     [dispatch],
   );
 
   const handleStoreTokens = useCallback(
-    (tokens) => {
+    (tokens: AuthTokens) => {
       dispatch(storeTokens(tokens));
     },
     [dispatch],
