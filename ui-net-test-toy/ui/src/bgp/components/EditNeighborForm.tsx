@@ -1,8 +1,8 @@
-import React, { useState } from 'react';
-import { ClientDaemonPair, configureNeighborOnTargets } from '../../_common/services/multiClientBgpApi';
-import { Button } from '../../_common/components/ui';
-import buttonCss from '../../_common/styles/Button.module.css';
-import styles from './Forms.module.css';
+import React, { useState } from "react";
+import { ClientDaemonPair, configureNeighborOnTargets } from "../../_common/services/multiClientBgpApi";
+import { Button } from "../../_common/components/ui";
+import buttonCss from "../../_common/styles/Button.module.css";
+import styles from "./Forms.module.css";
 
 interface EditNeighborFormProps {
   target: ClientDaemonPair;
@@ -21,9 +21,9 @@ const EditNeighborForm: React.FC<EditNeighborFormProps> = ({
   remoteAsn,
   localAsn,
   onSuccess,
-  onCancel
+  onCancel,
 }) => {
-  const [description, setDescription] = useState(currentDescription || '');
+  const [description, setDescription] = useState(currentDescription || "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,23 +33,19 @@ const EditNeighborForm: React.FC<EditNeighborFormProps> = ({
     setError(null);
 
     try {
-      const result = await configureNeighborOnTargets(
-        [target],
-        neighborIp,
-        {
-          remote_asn: remoteAsn,
-          local_asn: localAsn,
-          description: description
-        }
-      );
+      const result = await configureNeighborOnTargets([target], neighborIp, {
+        remote_asn: remoteAsn,
+        local_asn: localAsn,
+        description: description,
+      });
 
       if (result.failed > 0) {
-        setError(`Failed to update: ${result.errors.join(', ')}`);
+        setError(`Failed to update: ${result.errors.join(", ")}`);
       } else {
         if (onSuccess) onSuccess();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update neighbor');
+      setError(err instanceof Error ? err.message : "Failed to update neighbor");
     } finally {
       setLoading(false);
     }
@@ -58,7 +54,7 @@ const EditNeighborForm: React.FC<EditNeighborFormProps> = ({
   return (
     <form onSubmit={handleSubmit} className={styles.form}>
       <h3>Edit Neighbor Description</h3>
-      <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>
+      <p style={{ color: "var(--text-muted)", marginBottom: "1rem" }}>
         Neighbor: <strong>{neighborIp}</strong> on {target.client.name} ({target.daemon.type.toUpperCase()})
       </p>
 
@@ -77,19 +73,11 @@ const EditNeighborForm: React.FC<EditNeighborFormProps> = ({
       {error && <div className={styles.error}>{error}</div>}
 
       <div className={buttonCss.buttonGroup}>
-        <Button
-          type="submit"
-          disabled={loading}
-          className={buttonCss.buttonPrimary}
-        >
-          {loading ? 'Updating...' : 'Update'}
+        <Button type="submit" disabled={loading} className={buttonCss.buttonPrimary}>
+          {loading ? "Updating..." : "Update"}
         </Button>
         {onCancel && (
-          <Button
-            type="button"
-            onClick={onCancel}
-            className={buttonCss.buttonSecondary}
-          >
+          <Button type="button" onClick={onCancel} className={buttonCss.buttonSecondary}>
             Cancel
           </Button>
         )}

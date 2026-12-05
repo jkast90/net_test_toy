@@ -1,5 +1,5 @@
 // Config Service - Handles application configuration loading
-import { fetchWrapper } from '../utils/fetchWrapper';
+import { fetchWrapper } from "../utils/fetchWrapper";
 
 export interface MonitoringConfig {
   url: string;
@@ -65,7 +65,7 @@ class ConfigService {
   constructor() {
     // Get the container manager URL from environment
     // No hardcoded default - must be configured via environment variable or setBaseUrl()
-    this.baseUrl = import.meta.env.VITE_CONTAINER_MANAGER_URL || '';
+    this.baseUrl = import.meta.env.VITE_CONTAINER_MANAGER_URL || "";
   }
 
   // Fetch the application configuration
@@ -87,12 +87,12 @@ class ConfigService {
   async probeContainerManager(url: string): Promise<boolean> {
     try {
       const data = await fetchWrapper(`${url}/`, {
-        method: 'GET',
-        headers: { 'Accept': 'application/json' }
+        method: "GET",
+        headers: { Accept: "application/json" },
       });
 
       // Check if the response identifies itself as NetStream Container Management API
-      return data?.message?.includes('NetStream Container Management API');
+      return data?.message?.includes("NetStream Container Management API");
     } catch (error) {
       console.debug(`Failed to probe ${url}:`, error);
       return false;
@@ -101,19 +101,19 @@ class ConfigService {
 
   // Auto-detect container manager on localhost:5010
   async autoDetectContainerManager(): Promise<boolean> {
-    const defaultUrl = 'http://localhost:5010';
+    const defaultUrl = "http://localhost:5010";
 
-    console.log('[ConfigService] Auto-detecting container manager at', defaultUrl);
+    console.log("[ConfigService] Auto-detecting container manager at", defaultUrl);
 
     const isValid = await this.probeContainerManager(defaultUrl);
 
     if (isValid) {
-      console.log('[ConfigService] Found container manager at', defaultUrl);
+      console.log("[ConfigService] Found container manager at", defaultUrl);
       this.setBaseUrl(defaultUrl);
       return true;
     }
 
-    console.log('[ConfigService] No container manager found at', defaultUrl);
+    console.log("[ConfigService] No container manager found at", defaultUrl);
     return false;
   }
 
@@ -121,24 +121,24 @@ class ConfigService {
   validateConfig(config: AppConfig): boolean {
     // Check required fields
     if (!config.container_manager?.url) {
-      console.error('Config validation failed: missing container_manager.url');
+      console.error("Config validation failed: missing container_manager.url");
       return false;
     }
 
     if (!config.monitoring?.url) {
-      console.error('Config validation failed: missing monitoring.url');
+      console.error("Config validation failed: missing monitoring.url");
       return false;
     }
 
     // Validate daemons
     if (config.daemons && !Array.isArray(config.daemons)) {
-      console.error('Config validation failed: daemons must be an array');
+      console.error("Config validation failed: daemons must be an array");
       return false;
     }
 
     // Validate hosts
     if (config.hosts && !Array.isArray(config.hosts)) {
-      console.error('Config validation failed: hosts must be an array');
+      console.error("Config validation failed: hosts must be an array");
       return false;
     }
 
@@ -157,7 +157,7 @@ class ConfigService {
         peers: `${baseUrl}${config.bmp.endpoints.peers}`,
         routes: `${baseUrl}${config.bmp.endpoints.routes}`,
         flowspec: `${baseUrl}${config.bmp.endpoints.flowspec}`,
-        health: `${baseUrl}${config.bmp.endpoints.health}`
+        health: `${baseUrl}${config.bmp.endpoints.health}`,
       },
       netflow: {
         stats: `${baseUrl}${config.netflow.endpoints.stats}`,
@@ -165,8 +165,8 @@ class ConfigService {
         triggers: `${baseUrl}${config.netflow.endpoints.triggers}`,
         triggered_events: `${baseUrl}${config.netflow.endpoints.triggered_events}`,
         top_talkers: `${baseUrl}${config.netflow.endpoints.top_talkers}`,
-        conversations: `${baseUrl}${config.netflow.endpoints.conversations}`
-      }
+        conversations: `${baseUrl}${config.netflow.endpoints.conversations}`,
+      },
     };
   }
 }

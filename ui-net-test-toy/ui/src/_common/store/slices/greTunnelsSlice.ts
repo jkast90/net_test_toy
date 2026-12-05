@@ -3,8 +3,12 @@
  * Manages GRE tunnel data across multiple container manager hosts
  */
 
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { containerManagerService, GreTunnel, GreTunnelCreateParams } from '../../services/containerManager/containerManagerService';
+import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import {
+  containerManagerService,
+  GreTunnel,
+  GreTunnelCreateParams,
+} from "../../services/containerManager/containerManagerService";
 
 export interface GreTunnelsState {
   // Tunnels grouped by host ID
@@ -32,46 +36,49 @@ const initialState: GreTunnelsState = {
   isCreating: false,
   error: null,
   mutationError: null,
-  lastFetch: null
+  lastFetch: null,
 };
 
 // Async thunks
 export const fetchGreTunnels = createAsyncThunk(
-  'greTunnels/fetchAll',
+  "greTunnels/fetchAll",
   async ({
     hosts,
-    selectedHostIds
+    selectedHostIds,
   }: {
     hosts: Array<{ url: string; id: string; enabled: boolean }>;
     selectedHostIds: string[];
   }) => {
     const tunnelsMap = await containerManagerService.getGreTunnelsFromHosts(hosts, selectedHostIds);
     return tunnelsMap;
-  }
+  },
 );
 
 export const createGreTunnel = createAsyncThunk(
-  'greTunnels/create',
-  async ({
-    hostUrl,
-    containerName,
-    params
-  }: {
-    hostUrl: string;
-    containerName: string;
-    params: GreTunnelCreateParams;
-  }, { rejectWithValue }) => {
+  "greTunnels/create",
+  async (
+    {
+      hostUrl,
+      containerName,
+      params,
+    }: {
+      hostUrl: string;
+      containerName: string;
+      params: GreTunnelCreateParams;
+    },
+    { rejectWithValue },
+  ) => {
     try {
       await containerManagerService.createGreTunnel(hostUrl, containerName, params);
       return { success: true };
     } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : 'Failed to create GRE tunnel');
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to create GRE tunnel");
     }
-  }
+  },
 );
 
 const greTunnelsSlice = createSlice({
-  name: 'greTunnels',
+  name: "greTunnels",
   initialState,
   reducers: {
     setSelectedHostIds: (state, action: PayloadAction<string[]>) => {
@@ -91,7 +98,7 @@ const greTunnelsSlice = createSlice({
     },
     clearMutationError: (state) => {
       state.mutationError = null;
-    }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -107,7 +114,7 @@ const greTunnelsSlice = createSlice({
       })
       .addCase(fetchGreTunnels.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to fetch GRE tunnels';
+        state.error = action.error.message || "Failed to fetch GRE tunnels";
       })
 
       // Create tunnel
@@ -120,16 +127,11 @@ const greTunnelsSlice = createSlice({
       })
       .addCase(createGreTunnel.rejected, (state, action) => {
         state.isCreating = false;
-        state.mutationError = action.payload as string || 'Failed to create GRE tunnel';
+        state.mutationError = (action.payload as string) || "Failed to create GRE tunnel";
       });
-  }
+  },
 });
 
-export const {
-  setSelectedHostIds,
-  toggleSelectedHostId,
-  clearError,
-  clearMutationError
-} = greTunnelsSlice.actions;
+export const { setSelectedHostIds, toggleSelectedHostId, clearError, clearMutationError } = greTunnelsSlice.actions;
 
 export default greTunnelsSlice.reducer;

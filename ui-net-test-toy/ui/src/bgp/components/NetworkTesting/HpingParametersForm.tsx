@@ -1,9 +1,9 @@
-import React from 'react';
-import { InputField, SelectField } from '../../../_common/components/ui';
-import styles from '../../pages/NetworkTesting.module.css';
+import React from "react";
+import { InputField, SelectField } from "../../../_common/components/ui";
+import styles from "../../pages/NetworkTesting.module.css";
 
 interface HpingParametersFormProps {
-  protocol: 'tcp' | 'udp' | 'icmp';
+  protocol: "tcp" | "udp" | "icmp";
   count: number;
   flood: boolean;
   verbose: boolean;
@@ -17,7 +17,7 @@ interface HpingParametersFormProps {
   destPort: number;
   firewallId: number;
   preset: string;
-  onProtocolChange: (value: 'tcp' | 'udp' | 'icmp') => void;
+  onProtocolChange: (value: "tcp" | "udp" | "icmp") => void;
   onCountChange: (value: number) => void;
   onFloodChange: (value: boolean) => void;
   onVerboseChange: (value: boolean) => void;
@@ -61,18 +61,27 @@ const HpingParametersForm: React.FC<HpingParametersFormProps> = ({
   onSourcePortChange,
   onDestPortChange,
   onFirewallIdChange,
-  onPresetApply
+  onPresetApply,
 }) => {
   return (
     <>
       <div className={styles.presetSection}>
         <div className={styles.presetTitle}>Attack Presets</div>
         <div className={styles.presetGrid}>
-          {['SYN Flood', 'UDP Flood', 'ICMP Flood', 'Random Source SYN Flood', 'All out Traffic', 'High Traffic', 'Medium Traffic', 'Low Traffic'].map((p) => (
+          {[
+            "SYN Flood",
+            "UDP Flood",
+            "ICMP Flood",
+            "Random Source SYN Flood",
+            "All out Traffic",
+            "High Traffic",
+            "Medium Traffic",
+            "Low Traffic",
+          ].map((p) => (
             <button
               key={p}
               onClick={() => onPresetApply(p)}
-              className={`${styles.presetButton} ${preset === p ? styles.selected : ''}`}
+              className={`${styles.presetButton} ${preset === p ? styles.selected : ""}`}
             >
               {p}
             </button>
@@ -83,11 +92,11 @@ const HpingParametersForm: React.FC<HpingParametersFormProps> = ({
         <SelectField
           label="Protocol"
           value={protocol}
-          onChange={(e) => onProtocolChange(e.target.value as 'tcp' | 'udp' | 'icmp')}
+          onChange={(e) => onProtocolChange(e.target.value as "tcp" | "udp" | "icmp")}
           options={[
-            { value: 'tcp', label: 'TCP' },
-            { value: 'udp', label: 'UDP' },
-            { value: 'icmp', label: 'ICMP' }
+            { value: "tcp", label: "TCP" },
+            { value: "udp", label: "UDP" },
+            { value: "icmp", label: "ICMP" },
           ]}
         />
         <InputField

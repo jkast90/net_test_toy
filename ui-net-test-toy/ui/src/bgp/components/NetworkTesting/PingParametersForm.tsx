@@ -1,6 +1,6 @@
-import React from 'react';
-import { InputField } from '../../../_common/components/ui';
-import styles from '../../pages/NetworkTesting.module.css';
+import React from "react";
+import { InputField } from "../../../_common/components/ui";
+import styles from "../../pages/NetworkTesting.module.css";
 
 interface PingParametersFormProps {
   count: number;
@@ -25,7 +25,7 @@ const PingParametersForm: React.FC<PingParametersFormProps> = ({
   onIntervalChange,
   onSizeChange,
   onFloodChange,
-  onVerboseChange
+  onVerboseChange,
 }) => {
   return (
     <>
@@ -53,7 +53,7 @@ const PingParametersForm: React.FC<PingParametersFormProps> = ({
           min={1}
         />
       </div>
-      <div style={{ display: 'flex', gap: '1.5rem', marginBottom: '1.5rem' }}>
+      <div style={{ display: "flex", gap: "1.5rem", marginBottom: "1.5rem" }}>
         <label className={styles.checkboxLabel}>
           <input type="checkbox" checked={flood} onChange={(e) => onFloodChange(e.target.checked)} />
           Flood

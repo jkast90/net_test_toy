@@ -3,14 +3,7 @@
 
 const isDevelopment = process.env.NODE_ENV === "development";
 
-export type LogLevel =
-  | "debug"
-  | "info"
-  | "warn"
-  | "error"
-  | "auth"
-  | "workspace"
-  | "api";
+export type LogLevel = "debug" | "info" | "warn" | "error" | "auth" | "workspace" | "api";
 
 interface Logger {
   debug: (message: string, ...args: any[]) => void;

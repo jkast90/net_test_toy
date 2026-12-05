@@ -1,114 +1,116 @@
-import { createSelector } from '@reduxjs/toolkit';
-import { RootState } from './store';
+import { createSelector } from "@reduxjs/toolkit";
+import { RootState } from "./store";
 
 // Base selectors
 export const selectTopologyManagerState = (state: RootState) => state.topologyManager;
 
 export const selectTopologies = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.topologies
+  (topologyManager) => topologyManager.topologies,
 );
 
 export const selectActiveTopology = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.activeTopology
+  (topologyManager) => topologyManager.activeTopology,
 );
 
 export const selectSelectedTopology = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.selectedTopology
+  (topologyManager) => topologyManager.selectedTopology,
 );
 
 export const selectTopologyDetails = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.topologyDetails
+  (topologyManager) => topologyManager.topologyDetails,
 );
 
 export const selectCurrentHostUrl = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.currentHostUrl
+  (topologyManager) => topologyManager.currentHostUrl,
 );
 
 // Loading states
 export const selectIsLoadingTopologies = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.isLoading
+  (topologyManager) => topologyManager.isLoading,
 );
 
 export const selectIsLoadingDetails = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.isLoadingDetails
+  (topologyManager) => topologyManager.isLoadingDetails,
 );
 
 export const selectIsActivating = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.isActivating
+  (topologyManager) => topologyManager.isActivating,
 );
 
 // Error states
 export const selectTopologyError = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.error
+  (topologyManager) => topologyManager.error,
 );
 
 export const selectDetailsError = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.detailsError
+  (topologyManager) => topologyManager.detailsError,
 );
 
 // Success message
 export const selectSuccessMessage = createSelector(
   [selectTopologyManagerState],
-  (topologyManager) => topologyManager.successMessage
+  (topologyManager) => topologyManager.successMessage,
 );
 
 // Derived selectors
 export const selectIsTopologyActive = createSelector(
   [selectActiveTopology, (_: RootState, name: string) => name],
-  (activeTopology, name) => activeTopology?.name === name
+  (activeTopology, name) => activeTopology?.name === name,
 );
 
 export const selectTopologyByName = createSelector(
   [selectTopologies, (_: RootState, name: string) => name],
-  (topologies, name) => topologies.find(t => t.name === name)
+  (topologies, name) => topologies.find((t) => t.name === name),
 );
 
 export const selectHasActiveTopology = createSelector(
   [selectActiveTopology],
-  (activeTopology) => activeTopology !== null
+  (activeTopology) => activeTopology !== null,
 );
 
-export const selectTopologyCount = createSelector(
-  [selectTopologies],
-  (topologies) => topologies.length
-);
+export const selectTopologyCount = createSelector([selectTopologies], (topologies) => topologies.length);
 
-export const selectTopologyDetailsSummary = createSelector(
-  [selectTopologyDetails],
-  (details) => {
-    if (!details) return null;
+export const selectTopologyDetailsSummary = createSelector([selectTopologyDetails], (details) => {
+  if (!details) return null;
 
-    return {
-      daemonCount: details.daemons.length,
-      networkCount: details.networks.length,
-      hostCount: details.hosts.length,
-      peerCount: details.bgp_peers.length,
-      routeCount: details.bgp_routes.length,
-      isEmpty: details.daemons.length === 0 &&
-               details.networks.length === 0 &&
-               details.hosts.length === 0 &&
-               details.bgp_peers.length === 0 &&
-               details.bgp_routes.length === 0
-    };
-  }
-);
+  return {
+    daemonCount: details.daemons.length,
+    networkCount: details.networks.length,
+    hostCount: details.hosts.length,
+    peerCount: details.bgp_peers.length,
+    routeCount: details.bgp_routes.length,
+    isEmpty:
+      details.daemons.length === 0 &&
+      details.networks.length === 0 &&
+      details.hosts.length === 0 &&
+      details.bgp_peers.length === 0 &&
+      details.bgp_routes.length === 0,
+  };
+});
 
 export const selectTopologyManagerUIState = createSelector(
-  [selectIsLoadingTopologies, selectIsLoadingDetails, selectIsActivating, selectTopologyError, selectDetailsError, selectSuccessMessage],
+  [
+    selectIsLoadingTopologies,
+    selectIsLoadingDetails,
+    selectIsActivating,
+    selectTopologyError,
+    selectDetailsError,
+    selectSuccessMessage,
+  ],
   (isLoading, isLoadingDetails, isActivating, error, detailsError, successMessage) => ({
     isLoading: isLoading || isLoadingDetails || isActivating,
     hasError: !!(error || detailsError),
     errorMessage: error || detailsError || null,
-    successMessage
-  })
+    successMessage,
+  }),
 );

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef } from "react";
 
 /**
  * Configuration options for usePollingQuery
@@ -104,7 +104,7 @@ export interface UsePollingQueryResult<T> {
  */
 export function usePollingQuery<T>(
   queryFn: () => Promise<T>,
-  options: UsePollingQueryOptions<T> = {}
+  options: UsePollingQueryOptions<T> = {},
 ): UsePollingQueryResult<T> {
   const {
     interval = 5000,
@@ -115,7 +115,7 @@ export function usePollingQuery<T>(
     retryOnError = true,
     staleTime = 0,
     enableBackoff = true,
-    maxBackoffInterval = 300000 // 5 minutes
+    maxBackoffInterval = 300000, // 5 minutes
   } = options;
 
   const [data, setData] = useState<T | null>(null);
@@ -149,7 +149,7 @@ export function usePollingQuery<T>(
   }, []);
 
   // Calculate if data is stale
-  const isStale = lastFetchedAt === null || (Date.now() - lastFetchedAt > staleTime);
+  const isStale = lastFetchedAt === null || Date.now() - lastFetchedAt > staleTime;
 
   const fetchData = useCallback(async () => {
     // Don't fetch if unmounted
@@ -176,7 +176,7 @@ export function usePollingQuery<T>(
         onSuccessRef.current?.(result);
       }
     } catch (err) {
-      const error = err instanceof Error ? err : new Error('Unknown error occurred');
+      const error = err instanceof Error ? err : new Error("Unknown error occurred");
 
       // Only update state if still mounted
       if (isMountedRef.current) {
@@ -186,18 +186,15 @@ export function usePollingQuery<T>(
 
         // Increment consecutive errors and apply backoff
         if (enableBackoff) {
-          setConsecutiveErrors(prev => {
+          setConsecutiveErrors((prev) => {
             const newCount = prev + 1;
 
             // Check if this is a 404 error (more aggressive backoff)
-            const is404 = error.message.includes('404') || error.message.includes('Not Found');
+            const is404 = error.message.includes("404") || error.message.includes("Not Found");
             const backoffMultiplier = is404 ? Math.pow(2, newCount) : Math.pow(1.5, newCount);
 
             // Calculate new interval with exponential backoff
-            const newInterval = Math.min(
-              Math.floor(interval * backoffMultiplier),
-              maxBackoffInterval
-            );
+            const newInterval = Math.min(Math.floor(interval * backoffMultiplier), maxBackoffInterval);
 
             setCurrentInterval(newInterval);
 
@@ -217,7 +214,7 @@ export function usePollingQuery<T>(
         }
       }
 
-      console.error('usePollingQuery error:', error);
+      console.error("usePollingQuery error:", error);
     } finally {
       if (isMountedRef.current) {
         setIsLoading(false);
@@ -262,7 +259,7 @@ export function usePollingQuery<T>(
     error,
     refetch: fetchData,
     isStale,
-    lastFetchedAt
+    lastFetchedAt,
   };
 }
 
@@ -282,7 +279,7 @@ export function usePollingQuery<T>(
 export function usePollingQueryWithDeps<T>(
   deps: React.DependencyList,
   queryFn: () => Promise<T>,
-  options: UsePollingQueryOptions<T> = {}
+  options: UsePollingQueryOptions<T> = {},
 ): UsePollingQueryResult<T> {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const memoizedQueryFn = useCallback(queryFn, deps);

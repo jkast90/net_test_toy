@@ -76,8 +76,8 @@ export interface NetFlowFilter {
 }
 
 export interface NetFlowAggregation {
-  type: 'source' | 'destination' | 'protocol' | 'port' | 'as' | 'interface';
-  interval?: '1m' | '5m' | '15m' | '1h' | '1d';
+  type: "source" | "destination" | "protocol" | "port" | "as" | "interface";
+  interval?: "1m" | "5m" | "15m" | "1h" | "1d";
   top_n?: number;
 }
 
@@ -98,7 +98,7 @@ export interface NetFlowExporter {
   ip_address: string;
   port: number;
   version: 5 | 9 | 10;
-  status: 'active' | 'inactive' | 'unknown';
+  status: "active" | "inactive" | "unknown";
   last_seen: string;
   flow_count: number;
   byte_count: number;
@@ -118,16 +118,16 @@ export interface NetFlowAlert {
 }
 
 export interface NetFlowAlertCondition {
-  type: 'threshold' | 'anomaly' | 'pattern';
-  metric: 'bytes_per_second' | 'packets_per_second' | 'flows_per_second' | 'specific_flow';
-  operator: '>' | '<' | '=' | '>=' | '<=';
+  type: "threshold" | "anomaly" | "pattern";
+  metric: "bytes_per_second" | "packets_per_second" | "flows_per_second" | "specific_flow";
+  operator: ">" | "<" | "=" | ">=" | "<=";
   value: number;
   duration_seconds?: number;
   filter?: NetFlowFilter;
 }
 
 export interface NetFlowAlertAction {
-  type: 'email' | 'webhook' | 'syslog' | 'script';
+  type: "email" | "webhook" | "syslog" | "script";
   config: Record<string, any>;
 }
 

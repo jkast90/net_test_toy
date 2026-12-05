@@ -2,7 +2,7 @@
  * Centralized fetch wrapper for all API calls
  * All fetch calls in the application should use this wrapper for consistent logging
  */
-import { logApiCall } from './apiLogger';
+import { logApiCall } from "./apiLogger";
 
 interface FetchOptions extends RequestInit {
   signal?: AbortSignal;
@@ -16,7 +16,7 @@ interface FetchOptions extends RequestInit {
    * Expected response type
    * @default 'json'
    */
-  responseType?: 'json' | 'blob';
+  responseType?: "json" | "blob";
   /**
    * Request timeout in milliseconds
    * If not specified, defaults to 30 seconds to prevent connection exhaustion
@@ -29,10 +29,7 @@ interface FetchOptions extends RequestInit {
  * Centralized fetch wrapper that all API calls must use
  * Provides consistent error handling and logging
  */
-export async function fetchWrapper<T = any>(
-  url: string,
-  options: FetchOptions = {}
-): Promise<T> {
+export async function fetchWrapper<T = any>(url: string, options: FetchOptions = {}): Promise<T> {
   const startTime = Date.now();
 
   // Set up timeout with AbortController
@@ -42,13 +39,11 @@ export async function fetchWrapper<T = any>(
   const timeoutId = setTimeout(() => controller.abort(), timeout);
 
   // Combine user signal with timeout signal
-  const signal = options.signal
-    ? AbortSignal.any([options.signal, controller.signal])
-    : controller.signal;
+  const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
 
   const config: RequestInit = {
     headers: {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
       ...options.headers,
     },
     ...options,
@@ -56,7 +51,7 @@ export async function fetchWrapper<T = any>(
   };
 
   // Extract endpoint from URL (path after domain)
-  const endpoint = url.replace(/^https?:\/\/[^\/]+/, '');
+  const endpoint = url.replace(/^https?:\/\/[^\/]+/, "");
 
   // console.log(`[fetchWrapper] ${config.method || 'GET'} ${url}`, options.body ? JSON.parse(options.body as string) : undefined);
 
@@ -78,16 +73,16 @@ export async function fetchWrapper<T = any>(
         logApiCall({
           url,
           endpoint,
-          method: config.method || 'GET',
+          method: config.method || "GET",
           headers: config.headers as Record<string, string>,
           body: options.body ? JSON.parse(options.body as string) : undefined,
           status: response.status,
           statusText: response.statusText,
           duration,
           error: {
-            name: 'HTTP Error',
-            message: errMsg
-          }
+            name: "HTTP Error",
+            message: errMsg,
+          },
         });
       }
 
@@ -102,13 +97,13 @@ export async function fetchWrapper<T = any>(
         logApiCall({
           url,
           endpoint,
-          method: config.method || 'GET',
+          method: config.method || "GET",
           headers: config.headers as Record<string, string>,
           body: options.body ? JSON.parse(options.body as string) : undefined,
           status: response.status,
           statusText: response.statusText,
           response: null,
-          duration
+          duration,
         });
       }
 
@@ -116,7 +111,7 @@ export async function fetchWrapper<T = any>(
     }
 
     // Handle blob responses
-    if (options.responseType === 'blob') {
+    if (options.responseType === "blob") {
       const blob = await response.blob();
 
       // Log successful API call (without logging the blob data itself)
@@ -124,13 +119,13 @@ export async function fetchWrapper<T = any>(
         logApiCall({
           url,
           endpoint,
-          method: config.method || 'GET',
+          method: config.method || "GET",
           headers: config.headers as Record<string, string>,
           body: options.body ? JSON.parse(options.body as string) : undefined,
           status: response.status,
           statusText: response.statusText,
-          response: { type: 'blob', size: blob.size },
-          duration
+          response: { type: "blob", size: blob.size },
+          duration,
         });
       }
 
@@ -146,13 +141,13 @@ export async function fetchWrapper<T = any>(
       logApiCall({
         url,
         endpoint,
-        method: config.method || 'GET',
+        method: config.method || "GET",
         headers: config.headers as Record<string, string>,
         body: options.body ? JSON.parse(options.body as string) : undefined,
         status: response.status,
         statusText: response.statusText,
         response: responseData,
-        duration
+        duration,
       });
     }
 
@@ -162,48 +157,51 @@ export async function fetchWrapper<T = any>(
     const duration = Date.now() - startTime;
 
     // Convert abort errors to timeout errors for better error messages
-    if (err instanceof Error && err.name === 'AbortError') {
+    if (err instanceof Error && err.name === "AbortError") {
       const timeoutError = new Error(`Request timed out after ${timeout}ms`);
-      timeoutError.name = 'TimeoutError';
+      timeoutError.name = "TimeoutError";
       if (!options.suppressLogs) {
-        console.error(`[fetchWrapper] Request timed out: ${config.method || 'GET'} ${url}`);
+        console.error(`[fetchWrapper] Request timed out: ${config.method || "GET"} ${url}`);
         logApiCall({
           url,
           endpoint,
-          method: config.method || 'GET',
+          method: config.method || "GET",
           headers: config.headers as Record<string, string>,
           body: options.body ? JSON.parse(options.body as string) : undefined,
           duration,
           error: {
-            name: 'TimeoutError',
-            message: `Request timed out after ${timeout}ms`
-          }
+            name: "TimeoutError",
+            message: `Request timed out after ${timeout}ms`,
+          },
         });
       }
       throw timeoutError;
     }
 
     if (!options.suppressLogs) {
-      console.error(`[fetchWrapper] Request failed: ${config.method || 'GET'} ${url}`, err);
+      console.error(`[fetchWrapper] Request failed: ${config.method || "GET"} ${url}`, err);
     }
 
     // Log failed API call (if not already logged above)
-    if (!options.suppressLogs && !(err instanceof Error && err.message.includes('HTTP'))) {
+    if (!options.suppressLogs && !(err instanceof Error && err.message.includes("HTTP"))) {
       logApiCall({
         url,
         endpoint,
-        method: config.method || 'GET',
+        method: config.method || "GET",
         headers: config.headers as Record<string, string>,
         body: options.body ? JSON.parse(options.body as string) : undefined,
         duration,
-        error: err instanceof Error ? {
-          name: err.name,
-          message: err.message,
-          stack: err.stack
-        } : {
-          name: 'Error',
-          message: String(err)
-        }
+        error:
+          err instanceof Error
+            ? {
+                name: err.name,
+                message: err.message,
+                stack: err.stack,
+              }
+            : {
+                name: "Error",
+                message: String(err),
+              },
       });
     }
 

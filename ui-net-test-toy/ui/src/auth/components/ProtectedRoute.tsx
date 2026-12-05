@@ -1,16 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { useAuth } from "../hooks/useReduxAuth";
-import {
-  getCognitoDomain,
-  getCognitoClientId,
-  getAuthEnabled,
-  getBypassEmail,
-} from "../../_common/settings";
+import { getCognitoDomain, getCognitoClientId, getAuthEnabled, getBypassEmail } from "../../_common/settings";
 import EmailPromptDialog from "../../_common/components/dialogs/EmailPromptDialog";
 
 export default function ProtectedRoute({ children }) {
-  const { isAuthenticated, isLoading, redirectToLogin, setUserEmail } =
-    useAuth();
+  const { isAuthenticated, isLoading, redirectToLogin, setUserEmail } = useAuth();
   const [authEnabled, setAuthEnabledState] = useState(getAuthEnabled());
   const [showEmailPrompt, setShowEmailPrompt] = useState(false);
 
@@ -66,15 +60,10 @@ export default function ProtectedRoute({ children }) {
     const isLogout = currentPath.includes("_logout=true");
 
     if (!isLogout && currentPath !== "/" && !currentPath.startsWith("/auth")) {
-      console.log(
-        "[ProtectedRoute] Saving current route before login redirect:",
-        currentPath,
-      );
+      console.log("[ProtectedRoute] Saving current route before login redirect:", currentPath);
       localStorage.setItem("lastVisitedRoute", currentPath);
     } else {
-      console.log(
-        "[ProtectedRoute] Not saving route (logout flow or home/auth page)",
-      );
+      console.log("[ProtectedRoute] Not saving route (logout flow or home/auth page)");
       localStorage.removeItem("lastVisitedRoute");
     }
 

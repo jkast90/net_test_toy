@@ -11,7 +11,12 @@ describe("networkTesting slice", () => {
     state = reducer(state, finishTest());
     expect(state.currentTest.isRunning).toBe(false);
     expect(state.testHistory).toHaveLength(1);
-    expect(state.testHistory[0]).toMatchObject({ id: "t1", tool: "ping", status: "finished", output: ["64 bytes from 10.0.0.2"] });
+    expect(state.testHistory[0]).toMatchObject({
+      id: "t1",
+      tool: "ping",
+      status: "finished",
+      output: ["64 bytes from 10.0.0.2"],
+    });
   });
 
   it("records a failed test as an error", () => {

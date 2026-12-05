@@ -6,7 +6,7 @@
  * The container manager auto-discovers the monitoring service and routes requests.
  */
 
-import { fetchWrapper } from '../../utils/fetchWrapper';
+import { fetchWrapper } from "../../utils/fetchWrapper";
 import {
   NetFlowData,
   NetFlowRecord,
@@ -18,22 +18,22 @@ import {
   NetFlowAggregation,
   NetFlowAnalysis,
   NetFlowTimeSeriesData,
-  NetFlowMutationResult
-} from './types';
+  NetFlowMutationResult,
+} from "./types";
 
 class NetFlowService {
-  private containerManagerUrl: string = '';
+  private containerManagerUrl: string = "";
 
   // Set the container manager URL
   setContainerManagerUrl(url: string) {
-    this.containerManagerUrl = url.replace(/\/$/, ''); // Remove trailing slash
+    this.containerManagerUrl = url.replace(/\/$/, ""); // Remove trailing slash
   }
 
   // Get proxied endpoint URL through container manager
   // Container manager handles routing to the auto-discovered monitoring service
   private getProxiedUrl(path: string): string {
     if (!this.containerManagerUrl) {
-      throw new Error('Container Manager URL not configured. Please configure container manager first.');
+      throw new Error("Container Manager URL not configured. Please configure container manager first.");
     }
 
     // Build proxy URL: http://localhost:5010/proxy/monitoring/triggered_events
@@ -42,8 +42,8 @@ class NetFlowService {
 
   // Get URL for a given path, optionally using clientUrl
   private getUrl(path: string, clientUrl?: string): string {
-    const baseUrl = clientUrl || this.containerManagerUrl || 'http://localhost:5010';
-    return `${baseUrl.replace(/\/$/, '')}/proxy/monitoring${path}`;
+    const baseUrl = clientUrl || this.containerManagerUrl || "http://localhost:5010";
+    return `${baseUrl.replace(/\/$/, "")}/proxy/monitoring${path}`;
   }
 
   // Query operations
@@ -53,7 +53,7 @@ class NetFlowService {
       const [stats, flowsData, exporters] = await Promise.all([
         this.getNetFlowStats(clientUrl),
         this.getNetFlowRecords(filter, clientUrl),
-        this.getNetFlowExporters(clientUrl).catch(() => [])
+        this.getNetFlowExporters(clientUrl).catch(() => []),
       ]);
 
       return {
@@ -63,11 +63,11 @@ class NetFlowService {
         alerts: [], // Alerts endpoint may not be available
         config: {
           enabled: true,
-          listen_address: '0.0.0.0',
+          listen_address: "0.0.0.0",
           listen_port: 2055,
           netflow_version: 5,
-          storage_retention_days: 7
-        }
+          storage_retention_days: 7,
+        },
       };
     } catch (error) {
       // Return empty data structure on error
@@ -83,17 +83,17 @@ class NetFlowService {
           packets_per_second: 0,
           top_talkers: [],
           top_protocols: [],
-          last_update: new Date().toISOString()
+          last_update: new Date().toISOString(),
         },
         exporters: [],
         alerts: [],
         config: {
           enabled: false,
-          listen_address: '0.0.0.0',
+          listen_address: "0.0.0.0",
           listen_port: 2055,
           netflow_version: 5,
-          storage_retention_days: 7
-        }
+          storage_retention_days: 7,
+        },
       };
     }
   }
@@ -101,20 +101,20 @@ class NetFlowService {
   async getNetFlowRecords(filter?: NetFlowFilter, clientUrl?: string): Promise<NetFlowRecord[]> {
     const params = new URLSearchParams();
     if (filter) {
-      if (filter.limit) params.append('limit', String(filter.limit));
+      if (filter.limit) params.append("limit", String(filter.limit));
       // Map other filter params as needed
     } else {
-      params.append('limit', '50');
+      params.append("limit", "50");
     }
 
-    const url = this.getProxiedUrl('netflow/flows');
+    const url = this.getProxiedUrl("netflow/flows");
     const urlWithParams = params.toString() ? `${url}?${params.toString()}` : url;
     const response = await fetchWrapper<{ flows: NetFlowRecord[] }>(urlWithParams);
     return response.flows || [];
   }
 
   async getNetFlowStats(clientUrl?: string): Promise<NetFlowStats> {
-    const url = this.getProxiedUrl('netflow/stats');
+    const url = this.getProxiedUrl("netflow/stats");
     return fetchWrapper<NetFlowStats>(url);
   }
 
@@ -134,32 +134,32 @@ class NetFlowService {
   }
 
   async getTriggeredEvents(limit: number = 50, clientUrl?: string, suppressLogs: boolean = true): Promise<any[]> {
-    const url = this.getProxiedUrl('netflow/triggered_events');
+    const url = this.getProxiedUrl("netflow/triggered_events");
     const urlWithParams = `${url}?limit=${limit}`;
     const response = await fetchWrapper<{ events: any[] }>(urlWithParams, { suppressLogs });
     return response.events || [];
   }
 
-  async getTopTalkers(limit: number = 10, metric: string = 'bytes', clientUrl?: string): Promise<any[]> {
+  async getTopTalkers(limit: number = 10, metric: string = "bytes", clientUrl?: string): Promise<any[]> {
     try {
-      const url = this.getProxiedUrl('netflow/top_talkers');
+      const url = this.getProxiedUrl("netflow/top_talkers");
       const urlWithParams = `${url}?limit=${limit}&metric=${metric}`;
       const response = await fetchWrapper<{ talkers: any[] }>(urlWithParams);
       return response.talkers || [];
     } catch (error) {
-      console.error('Failed to fetch top talkers:', error);
+      console.error("Failed to fetch top talkers:", error);
       return [];
     }
   }
 
   async getConversations(limit: number = 10, clientUrl?: string): Promise<any[]> {
     try {
-      const url = this.getProxiedUrl('netflow/conversations');
+      const url = this.getProxiedUrl("netflow/conversations");
       const urlWithParams = `${url}?limit=${limit}`;
       const response = await fetchWrapper<{ conversations: any[] }>(urlWithParams);
       return response.conversations || [];
     } catch (error) {
-      console.error('Failed to fetch conversations:', error);
+      console.error("Failed to fetch conversations:", error);
       return [];
     }
   }
@@ -168,27 +168,27 @@ class NetFlowService {
     // Config endpoint may not exist, return defaults
     return {
       enabled: true,
-      listen_address: '0.0.0.0',
+      listen_address: "0.0.0.0",
       listen_port: 2055,
       netflow_version: 5,
-      storage_retention_days: 7
+      storage_retention_days: 7,
     };
   }
 
   async getNetFlowAnalysis(
     aggregation?: NetFlowAggregation,
     filter?: NetFlowFilter,
-    clientUrl?: string
+    clientUrl?: string,
   ): Promise<NetFlowAnalysis> {
     const params = new URLSearchParams();
 
     if (aggregation) {
-      params.append('aggregation_type', aggregation.type);
+      params.append("aggregation_type", aggregation.type);
       if (aggregation.interval) {
-        params.append('interval', aggregation.interval);
+        params.append("interval", aggregation.interval);
       }
       if (aggregation.top_n) {
-        params.append('top_n', String(aggregation.top_n));
+        params.append("top_n", String(aggregation.top_n));
       }
     }
 
@@ -200,18 +200,18 @@ class NetFlowService {
       });
     }
 
-    const url = this.getUrl(`/analysis${params.toString() ? '?' + params.toString() : ''}`, clientUrl);
+    const url = this.getUrl(`/analysis${params.toString() ? "?" + params.toString() : ""}`, clientUrl);
     return fetchWrapper<NetFlowAnalysis>(url);
   }
 
   async getNetFlowTimeSeries(
-    interval: string = '5m',
-    duration: string = '1h',
-    clientUrl?: string
+    interval: string = "5m",
+    duration: string = "1h",
+    clientUrl?: string,
   ): Promise<NetFlowTimeSeriesData[]> {
     const params = new URLSearchParams();
-    params.append('interval', interval);
-    params.append('duration', duration);
+    params.append("interval", interval);
+    params.append("duration", duration);
 
     const url = this.getUrl(`/timeseries?${params.toString()}`, clientUrl);
     return fetchWrapper<NetFlowTimeSeriesData[]>(url);
@@ -220,97 +220,69 @@ class NetFlowService {
   // Mutation operations
   async startNetFlowCollector(
     config: Partial<NetFlowCollectorConfig>,
-    clientUrl?: string
+    clientUrl?: string,
   ): Promise<NetFlowMutationResult> {
-    return fetchWrapper<NetFlowMutationResult>(
-      this.getUrl('/collector/start', clientUrl),
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config)
-      }
-    );
+    return fetchWrapper<NetFlowMutationResult>(this.getUrl("/collector/start", clientUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    });
   }
 
   async stopNetFlowCollector(clientUrl?: string): Promise<NetFlowMutationResult> {
-    return fetchWrapper<NetFlowMutationResult>(
-      this.getUrl('/collector/stop', clientUrl),
-      { method: 'POST' }
-    );
+    return fetchWrapper<NetFlowMutationResult>(this.getUrl("/collector/stop", clientUrl), { method: "POST" });
   }
 
   async updateNetFlowCollectorConfig(
     config: Partial<NetFlowCollectorConfig>,
-    clientUrl?: string
+    clientUrl?: string,
   ): Promise<NetFlowMutationResult> {
-    return fetchWrapper<NetFlowMutationResult>(
-      this.getUrl('/config', clientUrl),
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(config)
-      }
-    );
+    return fetchWrapper<NetFlowMutationResult>(this.getUrl("/config", clientUrl), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
+    });
   }
 
   async clearNetFlowData(clientUrl?: string): Promise<NetFlowMutationResult> {
-    return fetchWrapper<NetFlowMutationResult>(
-      this.getUrl('/data', clientUrl),
-      { method: 'DELETE' }
-    );
+    return fetchWrapper<NetFlowMutationResult>(this.getUrl("/data", clientUrl), { method: "DELETE" });
   }
 
   async createNetFlowAlert(
-    alert: Omit<NetFlowAlert, 'id' | 'created_at' | 'updated_at' | 'last_triggered' | 'trigger_count'>,
-    clientUrl?: string
+    alert: Omit<NetFlowAlert, "id" | "created_at" | "updated_at" | "last_triggered" | "trigger_count">,
+    clientUrl?: string,
   ): Promise<NetFlowMutationResult<NetFlowAlert>> {
-    return fetchWrapper<NetFlowMutationResult<NetFlowAlert>>(
-      this.getUrl('/alerts', clientUrl),
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(alert)
-      }
-    );
+    return fetchWrapper<NetFlowMutationResult<NetFlowAlert>>(this.getUrl("/alerts", clientUrl), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(alert),
+    });
   }
 
   async updateNetFlowAlert(
     alertId: string,
     updates: Partial<NetFlowAlert>,
-    clientUrl?: string
+    clientUrl?: string,
   ): Promise<NetFlowMutationResult<NetFlowAlert>> {
-    return fetchWrapper<NetFlowMutationResult<NetFlowAlert>>(
-      this.getUrl(`/alerts/${alertId}`, clientUrl),
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updates)
-      }
-    );
+    return fetchWrapper<NetFlowMutationResult<NetFlowAlert>>(this.getUrl(`/alerts/${alertId}`, clientUrl), {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
   }
 
   async deleteNetFlowAlert(alertId: string, clientUrl?: string): Promise<NetFlowMutationResult> {
-    return fetchWrapper<NetFlowMutationResult>(
-      this.getUrl(`/alerts/${alertId}`, clientUrl),
-      { method: 'DELETE' }
-    );
+    return fetchWrapper<NetFlowMutationResult>(this.getUrl(`/alerts/${alertId}`, clientUrl), { method: "DELETE" });
   }
 
   async testNetFlowAlert(alertId: string, clientUrl?: string): Promise<NetFlowMutationResult> {
-    return fetchWrapper<NetFlowMutationResult>(
-      this.getUrl(`/alerts/${alertId}/test`, clientUrl),
-      { method: 'POST' }
-    );
+    return fetchWrapper<NetFlowMutationResult>(this.getUrl(`/alerts/${alertId}/test`, clientUrl), { method: "POST" });
   }
 
   // Export operations
-  async exportNetFlowData(
-    format: 'csv' | 'json' | 'pcap',
-    filter?: NetFlowFilter,
-    clientUrl?: string
-  ): Promise<Blob> {
+  async exportNetFlowData(format: "csv" | "json" | "pcap", filter?: NetFlowFilter, clientUrl?: string): Promise<Blob> {
     const params = new URLSearchParams();
-    params.append('format', format);
+    params.append("format", format);
 
     if (filter) {
       Object.entries(filter).forEach(([key, value]) => {
@@ -321,23 +293,23 @@ class NetFlowService {
     }
 
     const url = this.getUrl(`/export?${params.toString()}`, clientUrl);
-    return await fetchWrapper<Blob>(url, { responseType: 'blob' });
+    return await fetchWrapper<Blob>(url, { responseType: "blob" });
   }
 
   // WebSocket support for real-time NetFlow data via Container Manager proxy
   connectWebSocket(
     containerManagerUrl?: string,
     onMessage?: (data: NetFlowRecord) => void,
-    filter?: NetFlowFilter
+    filter?: NetFlowFilter,
   ): WebSocket | null {
     if (!containerManagerUrl) {
-      console.warn('[NetFlowService] No container manager URL provided for WebSocket connection');
+      console.warn("[NetFlowService] No container manager URL provided for WebSocket connection");
       return null;
     }
 
     // Connect to Container Manager's NetFlow FLOWS proxy endpoint (for raw flow data)
     // Note: /ws/netflow is for trigger notifications, /ws/netflow/flows is for actual flow data
-    const wsUrl = containerManagerUrl.replace(/^http/, 'ws') + '/ws/netflow/flows';
+    const wsUrl = containerManagerUrl.replace(/^http/, "ws") + "/ws/netflow/flows";
 
     const params = new URLSearchParams();
     if (filter) {
@@ -350,7 +322,7 @@ class NetFlowService {
 
     const finalWsUrl = params.toString() ? `${wsUrl}?${params.toString()}` : wsUrl;
 
-    console.log('[NetFlowService] Connecting to NetFlow WebSocket via Container Manager:', finalWsUrl);
+    console.log("[NetFlowService] Connecting to NetFlow WebSocket via Container Manager:", finalWsUrl);
 
     try {
       const ws = new WebSocket(finalWsUrl);
@@ -359,28 +331,28 @@ class NetFlowService {
         try {
           const message = JSON.parse(event.data);
           // Handle different message types from the monitoring service
-          if (message.type === 'flow' && message.data) {
+          if (message.type === "flow" && message.data) {
             // Raw flow data
             onMessage?.(message.data);
-          } else if (message.type === 'connected' || message.type === 'pong') {
+          } else if (message.type === "connected" || message.type === "pong") {
             // Connection/keepalive messages - ignore
-            console.debug('[NetFlowService] WebSocket:', message.type);
+            console.debug("[NetFlowService] WebSocket:", message.type);
           } else {
             // Legacy format or unknown - try to use as-is
             onMessage?.(message);
           }
         } catch (error) {
-          console.error('[NetFlowService] Failed to parse WebSocket message:', error);
+          console.error("[NetFlowService] Failed to parse WebSocket message:", error);
         }
       };
 
       ws.onerror = (error) => {
-        console.error('[NetFlowService] WebSocket error:', error);
+        console.error("[NetFlowService] WebSocket error:", error);
       };
 
       return ws;
     } catch (error) {
-      console.error('[NetFlowService] Failed to create WebSocket connection:', error);
+      console.error("[NetFlowService] Failed to create WebSocket connection:", error);
       return null;
     }
   }
@@ -388,7 +360,7 @@ class NetFlowService {
   // Multi-client operations
   async getNetFlowDataFromMultipleClients(
     clientUrls: string[],
-    filter?: NetFlowFilter
+    filter?: NetFlowFilter,
   ): Promise<Record<string, NetFlowData | Error>> {
     const promises = clientUrls.map(async (url) => {
       try {
@@ -403,7 +375,7 @@ class NetFlowService {
     const aggregated: Record<string, NetFlowData | Error> = {};
 
     results.forEach((result) => {
-      if (result.status === 'fulfilled') {
+      if (result.status === "fulfilled") {
         const { url, data, error } = result.value as any;
         aggregated[url] = error || data;
       }
@@ -416,10 +388,10 @@ class NetFlowService {
   async getAggregatedNetFlowAnalysis(
     clientUrls: string[],
     aggregation?: NetFlowAggregation,
-    filter?: NetFlowFilter
+    filter?: NetFlowFilter,
   ): Promise<NetFlowAnalysis> {
     const clientAnalyses = await Promise.all(
-      clientUrls.map(url => this.getNetFlowAnalysis(aggregation, filter, url))
+      clientUrls.map((url) => this.getNetFlowAnalysis(aggregation, filter, url)),
     );
 
     // Merge analyses from multiple clients
@@ -428,13 +400,13 @@ class NetFlowService {
       top_conversations: [],
       protocol_distribution: [],
       port_distribution: [],
-      geographic_distribution: []
+      geographic_distribution: [],
     };
 
     // Combine time series data
     const timeSeriesMap = new Map<string, NetFlowTimeSeriesData>();
-    clientAnalyses.forEach(analysis => {
-      analysis.time_series.forEach(point => {
+    clientAnalyses.forEach((analysis) => {
+      analysis.time_series.forEach((point) => {
         const existing = timeSeriesMap.get(point.timestamp);
         if (existing) {
           existing.bytes += point.bytes;
@@ -445,13 +417,12 @@ class NetFlowService {
         }
       });
     });
-    merged.time_series = Array.from(timeSeriesMap.values())
-      .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    merged.time_series = Array.from(timeSeriesMap.values()).sort((a, b) => a.timestamp.localeCompare(b.timestamp));
 
     // Combine and sort top conversations
-    const conversationMap = new Map<string, typeof merged.top_conversations[0]>();
-    clientAnalyses.forEach(analysis => {
-      analysis.top_conversations.forEach(conv => {
+    const conversationMap = new Map<string, (typeof merged.top_conversations)[0]>();
+    clientAnalyses.forEach((analysis) => {
+      analysis.top_conversations.forEach((conv) => {
         const key = `${conv.source_ip}-${conv.destination_ip}`;
         const existing = conversationMap.get(key);
         if (existing) {
@@ -469,9 +440,9 @@ class NetFlowService {
       .slice(0, aggregation?.top_n || 10);
 
     // Combine protocol distribution
-    const protocolMap = new Map<number, typeof merged.protocol_distribution[0]>();
-    clientAnalyses.forEach(analysis => {
-      analysis.protocol_distribution.forEach(proto => {
+    const protocolMap = new Map<number, (typeof merged.protocol_distribution)[0]>();
+    clientAnalyses.forEach((analysis) => {
+      analysis.protocol_distribution.forEach((proto) => {
         const existing = protocolMap.get(proto.protocol);
         if (existing) {
           existing.bytes += proto.bytes;
@@ -486,7 +457,7 @@ class NetFlowService {
     // Recalculate percentages
     const totalBytes = Array.from(protocolMap.values()).reduce((sum, p) => sum + p.bytes, 0);
     merged.protocol_distribution = Array.from(protocolMap.values())
-      .map(proto => ({ ...proto, percentage: (proto.bytes / totalBytes) * 100 }))
+      .map((proto) => ({ ...proto, percentage: (proto.bytes / totalBytes) * 100 }))
       .sort((a, b) => b.bytes - a.bytes);
 
     return merged;

@@ -36,9 +36,9 @@ export const profilesApi = {
 export const bugReportsApi = {
   // Add stub methods as needed
   create: async (data: any) => {
-    console.log('Bug report:', data);
+    console.log("Bug report:", data);
     return { success: true };
-  }
+  },
 };
 
 export const usersApi = {

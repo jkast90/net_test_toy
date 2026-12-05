@@ -3,20 +3,20 @@
  * Extracts the availablePanes configuration from NetFlowMonitor.tsx
  */
 
-import React from 'react';
-import { type PaneConfig } from '../../_common/components';
+import React from "react";
+import { type PaneConfig } from "../../_common/components";
 import {
   ProtocolDistributionPane,
   TopTalkersPane,
   TopConversationsPane,
-  RecentFlowsPane
-} from '../components/NetFlowMonitor';
+  RecentFlowsPane,
+} from "../components/NetFlowMonitor";
 import {
   NetFlowConfigurationPane,
   NetFlowStatisticsPane,
   TopBandwidthFlowsPane,
-  FlowExportersPane
-} from '../components/Builder';
+  FlowExportersPane,
+} from "../components/Builder";
 
 export interface UseNetFlowMonitorPaneConfigsOptions {
   // Data
@@ -47,64 +47,44 @@ export const useNetFlowMonitorPaneConfigs = (options: UseNetFlowMonitorPaneConfi
     dataFreshness,
     onTalkersLimitChange,
     onConversationsLimitChange,
-    onFlowsLimitChange
+    onFlowsLimitChange,
   } = options;
 
   return [
     {
-      id: 'netflow-config',
-      title: 'NetFlow Configuration',
-      category: 'NetFlow',
-      component: <NetFlowConfigurationPane key="netflow-config" />
+      id: "netflow-config",
+      title: "NetFlow Configuration",
+      category: "NetFlow",
+      component: <NetFlowConfigurationPane key="netflow-config" />,
     },
     {
-      id: 'netflow-statistics',
-      title: 'NetFlow Statistics',
-      category: 'NetFlow',
-      component: (
-        <NetFlowStatisticsPane
-          key="netflow-statistics"
-          netflowStats={netflowStats}
-        />
-      )
+      id: "netflow-statistics",
+      title: "NetFlow Statistics",
+      category: "NetFlow",
+      component: <NetFlowStatisticsPane key="netflow-statistics" netflowStats={netflowStats} />,
     },
     {
-      id: 'protocol-distribution',
-      title: 'Protocol Distribution',
-      category: 'NetFlow',
-      component: (
-        <ProtocolDistributionPane
-          key="protocol-distribution"
-          distribution={protocolDistribution}
-        />
-      )
+      id: "protocol-distribution",
+      title: "Protocol Distribution",
+      category: "NetFlow",
+      component: <ProtocolDistributionPane key="protocol-distribution" distribution={protocolDistribution} />,
     },
     {
-      id: 'flow-exporters',
-      title: 'Flow Exporters',
-      category: 'NetFlow',
-      component: (
-        <FlowExportersPane
-          key="flow-exporters"
-          netflowStats={null}
-        />
-      )
+      id: "flow-exporters",
+      title: "Flow Exporters",
+      category: "NetFlow",
+      component: <FlowExportersPane key="flow-exporters" netflowStats={null} />,
     },
     {
-      id: 'top-bandwidth-flows',
-      title: 'Top Bandwidth Flows',
-      category: 'NetFlow',
-      component: (
-        <TopBandwidthFlowsPane
-          key="top-bandwidth-flows"
-          records={flows}
-        />
-      )
+      id: "top-bandwidth-flows",
+      title: "Top Bandwidth Flows",
+      category: "NetFlow",
+      component: <TopBandwidthFlowsPane key="top-bandwidth-flows" records={flows} />,
     },
     {
-      id: 'top-talkers',
-      title: 'Top Talkers',
-      category: 'NetFlow',
+      id: "top-talkers",
+      title: "Top Talkers",
+      category: "NetFlow",
       component: (
         <TopTalkersPane
           key="top-talkers"
@@ -112,12 +92,12 @@ export const useNetFlowMonitorPaneConfigs = (options: UseNetFlowMonitorPaneConfi
           isLoading={isLoading}
           onLimitChange={onTalkersLimitChange || (() => {})}
         />
-      )
+      ),
     },
     {
-      id: 'top-conversations',
-      title: 'Top Conversations',
-      category: 'NetFlow',
+      id: "top-conversations",
+      title: "Top Conversations",
+      category: "NetFlow",
       component: (
         <TopConversationsPane
           key="top-conversations"
@@ -125,12 +105,12 @@ export const useNetFlowMonitorPaneConfigs = (options: UseNetFlowMonitorPaneConfi
           isLoading={isLoading}
           onLimitChange={onConversationsLimitChange || (() => {})}
         />
-      )
+      ),
     },
     {
-      id: 'recent-flows',
-      title: 'Recent Flows',
-      category: 'NetFlow',
+      id: "recent-flows",
+      title: "Recent Flows",
+      category: "NetFlow",
       component: (
         <RecentFlowsPane
           key="recent-flows"
@@ -139,7 +119,7 @@ export const useNetFlowMonitorPaneConfigs = (options: UseNetFlowMonitorPaneConfi
           dataFreshness={dataFreshness}
           onLimitChange={onFlowsLimitChange || (() => {})}
         />
-      )
-    }
+      ),
+    },
   ];
 };

@@ -2,8 +2,8 @@
  * Reusable ASN input component
  */
 
-import React from 'react';
-import styles from '../Forms.module.css';
+import React from "react";
+import styles from "../Forms.module.css";
 
 interface ASNInputProps {
   id: string;
@@ -13,13 +13,7 @@ interface ASNInputProps {
   required?: boolean;
 }
 
-export const ASNInput: React.FC<ASNInputProps> = ({
-  id,
-  label,
-  value,
-  onChange,
-  required = false
-}) => {
+export const ASNInput: React.FC<ASNInputProps> = ({ id, label, value, onChange, required = false }) => {
   return (
     <div className={styles.formGroup}>
       <label htmlFor={id}>{label}</label>

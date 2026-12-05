@@ -3,8 +3,8 @@
  * Custom hooks for BMP (BGP Monitoring Protocol) operations
  */
 
-import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { useEffect, useRef, useCallback, useMemo, useState } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
   fetchBMPData,
   fetchBMPPeers,
@@ -28,21 +28,14 @@ import {
   setWebSocketConnected,
   setPollInterval,
   clearErrors,
-  resetBMPState
-} from '../store/slices/bmpSlice';
-import { bmpService } from '../services/bmp/bmpService';
-import { flowspecService } from '../services/flowspecService';
-import { RootState } from '../store/store';
-import {
-  BMPPeer,
-  BMPRoute,
-  BMPFlowSpecRule,
-  BMPServerConfig,
-  BMPFilter,
-  BMPMessage
-} from '../services/bmp/types';
-import { selectAllEnabledDaemons } from '../store/connectionSelectors';
-import type { EnabledDaemon } from '../store/connectionSelectors';
+  resetBMPState,
+} from "../store/slices/bmpSlice";
+import { bmpService } from "../services/bmp/bmpService";
+import { flowspecService } from "../services/flowspecService";
+import { RootState } from "../store/store";
+import { BMPPeer, BMPRoute, BMPFlowSpecRule, BMPServerConfig, BMPFilter, BMPMessage } from "../services/bmp/types";
+import { selectAllEnabledDaemons } from "../store/connectionSelectors";
+import type { EnabledDaemon } from "../store/connectionSelectors";
 
 /**
  * Main BMP hook - provides access to BMP state and operations
@@ -61,56 +54,56 @@ export const useBMP = () => {
     (clientUrl?: string, filter?: BMPFilter) => {
       return dispatch(fetchBMPData({ clientUrl, filter }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadPeers = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchBMPPeers(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadRoutes = useCallback(
     (peerAddress?: string, clientUrl?: string) => {
       return dispatch(fetchBMPRoutes({ peerAddress, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadFlowSpecRules = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchBMPFlowSpecRules(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadStats = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchBMPStats(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadMessages = useCallback(
     (limit?: number, clientUrl?: string) => {
       return dispatch(fetchBMPMessages({ limit, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadServerConfig = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchBMPServerConfig(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadMultiClientData = useCallback(
     (clientUrls: string[], filter?: BMPFilter) => {
       return dispatch(fetchMultiClientBMPData({ clientUrls, filter }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   // Mutations
@@ -118,70 +111,70 @@ export const useBMP = () => {
     (config: Partial<BMPServerConfig>, clientUrl?: string) => {
       return dispatch(startBMPServer({ config, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const stopServer = useCallback(
     (clientUrl?: string) => {
       return dispatch(stopBMPServer(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updateConfig = useCallback(
     (config: Partial<BMPServerConfig>, clientUrl?: string) => {
       return dispatch(updateBMPServerConfig({ config, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const clearData = useCallback(
     (clientUrl?: string) => {
       return dispatch(clearBMPData(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const deleteFlowSpecRule = useCallback(
     (ruleId: string, clientUrl?: string) => {
       return dispatch(deleteBMPFlowSpecRule({ ruleId, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const addFlowSpecRule = useCallback(
-    (rule: Omit<BMPFlowSpecRule, 'id' | 'timestamp'>, clientUrl?: string) => {
+    (rule: Omit<BMPFlowSpecRule, "id" | "timestamp">, clientUrl?: string) => {
       return dispatch(addBMPFlowSpecRule({ rule, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   // Enhanced Operations
   const deleteFlowSpecRuleWithService = useCallback(
     async (rule: any, targets: EnabledDaemon[]) => {
       if (!rule.id) {
-        return { success: false, error: 'Cannot delete rule without ID' };
+        return { success: false, error: "Cannot delete rule without ID" };
       }
 
       setIsDeletingRule(rule.id);
 
       try {
         // Find a GoBGP daemon to delete the FlowSpec rule
-        const gobgpDaemon = targets.find(t => t.daemon.type === 'gobgp');
+        const gobgpDaemon = targets.find((t) => t.daemon.type === "gobgp");
         if (!gobgpDaemon) {
           setIsDeletingRule(null);
-          return { success: false, error: 'No GoBGP daemon available to delete FlowSpec rule' };
+          return { success: false, error: "No GoBGP daemon available to delete FlowSpec rule" };
         }
 
         // Use the FlowSpec service to delete the rule
         await flowspecService.deleteRule(
           gobgpDaemon.client.baseUrl,
           {
-            family: 'ipv4',
+            family: "ipv4",
             match: rule.match,
-            actions: rule.actions
+            actions: rule.actions,
           } as any,
-          'gobgp'
+          "gobgp",
         );
 
         // Delete from BMP store
@@ -193,26 +186,30 @@ export const useBMP = () => {
         setIsDeletingRule(null);
         return { success: true };
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+        const errorMessage = err instanceof Error ? err.message : "Unknown error";
         setIsDeletingRule(null);
         return { success: false, error: errorMessage };
       }
     },
-    [dispatch]
+    [dispatch],
   );
 
   const configureBMPOnTargets = useCallback(
-    async (targets: EnabledDaemon[], monitoringUrl?: string, config: { listen_port?: number } = {
-      listen_port: 11019
-    }) => {
+    async (
+      targets: EnabledDaemon[],
+      monitoringUrl?: string,
+      config: { listen_port?: number } = {
+        listen_port: 11019,
+      },
+    ) => {
       setIsConfiguring(true);
       setConfigMessage(null);
 
       if (targets.length === 0) {
         setIsConfiguring(false);
-        setConfigMessage('No daemons selected');
+        setConfigMessage("No daemons selected");
         setTimeout(() => setConfigMessage(null), 5000);
-        return { success: false, error: 'No daemons selected', successCount: 0, failedCount: 0 };
+        return { success: false, error: "No daemons selected", successCount: 0, failedCount: 0 };
       }
 
       // Configure each daemon to send BMP data to the monitoring service
@@ -221,20 +218,20 @@ export const useBMP = () => {
       let failedCount = 0;
       const errors: string[] = [];
 
-      const containerManagerUrl = 'http://localhost:5010';
+      const containerManagerUrl = "http://localhost:5010";
 
       // Fetch config to get actual daemon names (not display names with " (Local)" suffix)
       const configResponse = await fetch(`${containerManagerUrl}/config`);
       if (!configResponse.ok) {
         setIsConfiguring(false);
-        const errorMessage = 'Failed to fetch daemon configuration';
+        const errorMessage = "Failed to fetch daemon configuration";
         setConfigMessage(errorMessage);
         setTimeout(() => setConfigMessage(null), 5000);
         return {
           success: false,
           error: errorMessage,
           successCount: 0,
-          failedCount: targets.length
+          failedCount: targets.length,
         };
       }
 
@@ -245,16 +242,13 @@ export const useBMP = () => {
       // The container API will auto-discover the monitoring service's IP on the shared network
       for (const daemonConfig of daemonConfigs) {
         try {
-          const response = await fetch(
-            `${containerManagerUrl}/daemons/${daemonConfig.name}/configure-bmp`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                bmp_port: config.listen_port || 11019
-              })
-            }
-          );
+          const response = await fetch(`${containerManagerUrl}/daemons/${daemonConfig.name}/configure-bmp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              bmp_port: config.listen_port || 11019,
+            }),
+          });
 
           if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
@@ -264,7 +258,7 @@ export const useBMP = () => {
           successCount++;
         } catch (err) {
           failedCount++;
-          errors.push(`${daemonConfig.name}: ${err instanceof Error ? err.message : 'Unknown error'}`);
+          errors.push(`${daemonConfig.name}: ${err instanceof Error ? err.message : "Unknown error"}`);
         }
       }
 
@@ -272,14 +266,14 @@ export const useBMP = () => {
 
       let resultMessage: string;
       if (failedCount > 0) {
-        resultMessage = `Configured ${successCount}, failed ${failedCount}: ${errors.join(', ')}`;
+        resultMessage = `Configured ${successCount}, failed ${failedCount}: ${errors.join(", ")}`;
         setConfigMessage(resultMessage);
         setTimeout(() => setConfigMessage(null), 5000);
         return {
           success: false,
           error: resultMessage,
           successCount,
-          failedCount
+          failedCount,
         };
       }
 
@@ -291,10 +285,10 @@ export const useBMP = () => {
         success: true,
         message: resultMessage,
         successCount,
-        failedCount: 0
+        failedCount: 0,
       };
     },
-    [dispatch]
+    [dispatch],
   );
 
   // UI Actions
@@ -302,21 +296,21 @@ export const useBMP = () => {
     (peerId: string | null) => {
       dispatch(setSelectedPeer(peerId));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updateFilter = useCallback(
     (filter: BMPFilter) => {
       dispatch(setFilter(filter));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updatePollInterval = useCallback(
     (interval: number) => {
       dispatch(setPollInterval(interval));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const clearAllErrors = useCallback(() => {
@@ -363,18 +357,14 @@ export const useBMP = () => {
     updateFilter,
     updatePollInterval,
     clearAllErrors,
-    reset
+    reset,
   };
 };
 
 /**
  * Hook for BMP polling - automatically fetches BMP data at regular intervals
  */
-export const useBMPPolling = (
-  enabled: boolean = true,
-  clientUrl?: string,
-  customInterval?: number
-) => {
+export const useBMPPolling = (enabled: boolean = true, clientUrl?: string, customInterval?: number) => {
   const dispatch = useAppDispatch();
   const { pollInterval } = useAppSelector((state: RootState) => state.bmp);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -410,10 +400,7 @@ export const useBMPPolling = (
 /**
  * Hook for BMP WebSocket connection
  */
-export const useBMPWebSocket = (
-  enabled: boolean = true,
-  clientUrl?: string
-) => {
+export const useBMPWebSocket = (enabled: boolean = true, clientUrl?: string) => {
   const dispatch = useAppDispatch();
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -423,12 +410,12 @@ export const useBMPWebSocket = (
       dispatch(addBMPMessage(message));
 
       // Update peer state based on message
-      if (message.type === 'peer_up' || message.type === 'peer_down') {
+      if (message.type === "peer_up" || message.type === "peer_down") {
         const peer = message.data as BMPPeer;
         dispatch(updateBMPPeer(peer));
       }
     },
-    [dispatch]
+    [dispatch],
   );
 
   const connect = useCallback(() => {
@@ -485,7 +472,7 @@ export const useBMPWebSocket = (
   return {
     connect,
     disconnect,
-    isConnected: wsRef.current?.readyState === WebSocket.OPEN
+    isConnected: wsRef.current?.readyState === WebSocket.OPEN,
   };
 };
 
@@ -500,7 +487,7 @@ export const useFilteredBMPData = () => {
       return peers;
     }
 
-    return peers.filter(peer => {
+    return peers.filter((peer) => {
       if (filter.peer_address && peer.address !== filter.peer_address) {
         return false;
       }
@@ -527,7 +514,7 @@ export const useFilteredBMPData = () => {
       }
 
       const filterRouteList = (routeList: BMPRoute[]) => {
-        return routeList.filter(route => {
+        return routeList.filter((route) => {
           if (filter.prefix && !route.prefix.startsWith(filter.prefix)) {
             return false;
           }
@@ -536,8 +523,8 @@ export const useFilteredBMPData = () => {
       };
 
       filtered[peerAddress] = {
-        advertised: filter.route_type === 'received' ? [] : filterRouteList(peerRoutes.advertised),
-        received: filter.route_type === 'advertised' ? [] : filterRouteList(peerRoutes.received)
+        advertised: filter.route_type === "received" ? [] : filterRouteList(peerRoutes.advertised),
+        received: filter.route_type === "advertised" ? [] : filterRouteList(peerRoutes.received),
       };
     });
 
@@ -546,7 +533,7 @@ export const useFilteredBMPData = () => {
 
   return {
     filteredPeers,
-    filteredRoutes
+    filteredRoutes,
   };
 };
 
@@ -559,7 +546,7 @@ export const useBMPPeerDetails = (peerId: string | null) => {
 
   const peer = useMemo(() => {
     if (!peerId) return null;
-    return peers.find(p => p.id === peerId) || null;
+    return peers.find((p) => p.id === peerId) || null;
   }, [peers, peerId]);
 
   const peerRoutes = useMemo(() => {
@@ -573,14 +560,14 @@ export const useBMPPeerDetails = (peerId: string | null) => {
         return dispatch(fetchBMPRoutes({ peerAddress: peer.address, clientUrl }));
       }
     },
-    [peer, dispatch]
+    [peer, dispatch],
   );
 
   return {
     peer,
     peerRoutes,
     isSelected: selectedPeer === peerId,
-    loadPeerRoutes
+    loadPeerRoutes,
   };
 };
 
@@ -590,5 +577,5 @@ export default {
   useBMPPolling,
   useBMPWebSocket,
   useFilteredBMPData,
-  useBMPPeerDetails
+  useBMPPeerDetails,
 };

@@ -2,12 +2,17 @@
  * Top Talkers and Conversations Panes
  */
 
-import React, { useState, useEffect } from 'react';
-import { DataTablePane } from '../../../_common/components';
-import { talkerColumns, conversationColumns, type TopTalker, type Conversation } from '../../pages/NetFlowMonitor.columns';
+import React, { useState, useEffect } from "react";
+import { DataTablePane } from "../../../_common/components";
+import {
+  talkerColumns,
+  conversationColumns,
+  type TopTalker,
+  type Conversation,
+} from "../../pages/NetFlowMonitor.columns";
 
-const TALKERS_LIMIT_STORAGE_KEY = 'netflow-top-talkers-limit';
-const CONVERSATIONS_LIMIT_STORAGE_KEY = 'netflow-top-conversations-limit';
+const TALKERS_LIMIT_STORAGE_KEY = "netflow-top-talkers-limit";
+const CONVERSATIONS_LIMIT_STORAGE_KEY = "netflow-top-conversations-limit";
 const DEFAULT_LIMIT = 10;
 
 // Top Talkers Pane
@@ -17,11 +22,7 @@ interface TopTalkersPaneProps {
   onLimitChange?: (limit: number) => void;
 }
 
-export const TopTalkersPane: React.FC<TopTalkersPaneProps> = ({
-  topTalkers,
-  isLoading,
-  onLimitChange
-}) => {
+export const TopTalkersPane: React.FC<TopTalkersPaneProps> = ({ topTalkers, isLoading, onLimitChange }) => {
   const [limit, setLimit] = useState<number>(() => {
     const stored = localStorage.getItem(TALKERS_LIMIT_STORAGE_KEY);
     return stored ? parseInt(stored, 10) : DEFAULT_LIMIT;
@@ -40,8 +41,8 @@ export const TopTalkersPane: React.FC<TopTalkersPaneProps> = ({
   };
 
   const limitControl = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      <label htmlFor="talkers-limit" style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+      <label htmlFor="talkers-limit" style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
         Show:
       </label>
       <input
@@ -52,13 +53,13 @@ export const TopTalkersPane: React.FC<TopTalkersPaneProps> = ({
         value={limit}
         onChange={handleLimitChange}
         style={{
-          width: '60px',
-          padding: '0.25rem 0.5rem',
-          borderRadius: '4px',
-          border: '1px solid var(--border)',
-          backgroundColor: 'var(--background-primary)',
-          color: 'var(--text)',
-          fontSize: '0.85rem'
+          width: "60px",
+          padding: "0.25rem 0.5rem",
+          borderRadius: "4px",
+          border: "1px solid var(--border)",
+          backgroundColor: "var(--background-primary)",
+          color: "var(--text)",
+          fontSize: "0.85rem",
         }}
       />
     </div>
@@ -86,7 +87,7 @@ interface TopConversationsPaneProps {
 export const TopConversationsPane: React.FC<TopConversationsPaneProps> = ({
   topConversations,
   isLoading,
-  onLimitChange
+  onLimitChange,
 }) => {
   const [limit, setLimit] = useState<number>(() => {
     const stored = localStorage.getItem(CONVERSATIONS_LIMIT_STORAGE_KEY);
@@ -106,8 +107,8 @@ export const TopConversationsPane: React.FC<TopConversationsPaneProps> = ({
   };
 
   const limitControl = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      <label htmlFor="conversations-limit" style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+      <label htmlFor="conversations-limit" style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
         Show:
       </label>
       <input
@@ -118,13 +119,13 @@ export const TopConversationsPane: React.FC<TopConversationsPaneProps> = ({
         value={limit}
         onChange={handleLimitChange}
         style={{
-          width: '60px',
-          padding: '0.25rem 0.5rem',
-          borderRadius: '4px',
-          border: '1px solid var(--border)',
-          backgroundColor: 'var(--background-primary)',
-          color: 'var(--text)',
-          fontSize: '0.85rem'
+          width: "60px",
+          padding: "0.25rem 0.5rem",
+          borderRadius: "4px",
+          border: "1px solid var(--border)",
+          backgroundColor: "var(--background-primary)",
+          color: "var(--text)",
+          fontSize: "0.85rem",
         }}
       />
     </div>
@@ -157,8 +158,8 @@ export const useTopTalkersLimit = () => {
       }
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   return limit;
@@ -178,8 +179,8 @@ export const useTopConversationsLimit = () => {
       }
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   return limit;

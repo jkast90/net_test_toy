@@ -3,9 +3,9 @@
  * Handles both real daemon fetching and synthetic daemon creation for topology mode
  */
 
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { UnifiedClient, DaemonConfig } from '../../_common/store/connectionSlice';
-import { containerManagerService } from '../../_common/services/containerManager';
+import { useState, useEffect, useMemo, useRef } from "react";
+import { UnifiedClient, DaemonConfig } from "../../_common/store/connectionSlice";
+import { containerManagerService } from "../../_common/services/containerManager";
 
 export interface NetworkInfo {
   name: string;
@@ -45,7 +45,7 @@ export const useDaemonFetcher = ({
   saveToTopologyOnly,
   topologyHostUrl,
   initialSource,
-  initialTarget
+  initialTarget,
 }: UseDaemonFetcherProps) => {
   const [availableDaemons, setAvailableDaemons] = useState<DaemonInfo[]>([]);
   const [fetchingDaemons, setFetchingDaemons] = useState(false);
@@ -54,10 +54,10 @@ export const useDaemonFetcher = ({
   // Memoize client signature to prevent unnecessary re-fetches
   const clientsSignature = useMemo(() => {
     return clients
-      .filter(c => c.status === 'connected' && c.enabled)
-      .map(c => `${c.id}-${c.baseUrl}`)
+      .filter((c) => c.status === "connected" && c.enabled)
+      .map((c) => `${c.id}-${c.baseUrl}`)
       .sort()
-      .join('|');
+      .join("|");
   }, [clients]);
 
   useEffect(() => {
@@ -67,30 +67,32 @@ export const useDaemonFetcher = ({
 
       // In topology-only mode with pre-selected daemons, skip fetching
       if (saveToTopologyOnly && initialSource && initialTarget) {
-        console.log('[useDaemonFetcher] Topology-only mode - skipping daemon fetch, will use initial data');
+        console.log("[useDaemonFetcher] Topology-only mode - skipping daemon fetch, will use initial data");
         setFetchingDaemons(false);
         return;
       }
 
-      console.log('[useDaemonFetcher] Total clients:', clients.length);
-      clients.forEach(c => {
-        console.log(`[useDaemonFetcher] Client: ${c.name}, status: ${c.status}, enabled: ${c.enabled}, baseUrl: ${c.baseUrl}`);
+      console.log("[useDaemonFetcher] Total clients:", clients.length);
+      clients.forEach((c) => {
+        console.log(
+          `[useDaemonFetcher] Client: ${c.name}, status: ${c.status}, enabled: ${c.enabled}, baseUrl: ${c.baseUrl}`,
+        );
       });
 
       // Fetch daemons from container manager
       let containerDaemons: any[] = [];
       if (!currentHostUrl) {
-        console.warn('[useDaemonFetcher] No host URL available');
+        console.warn("[useDaemonFetcher] No host URL available");
       } else {
         try {
           containerDaemons = await containerManagerService.getDaemons(currentHostUrl);
         } catch (err) {
-          console.error('Failed to fetch daemons from container manager:', err);
+          console.error("Failed to fetch daemons from container manager:", err);
         }
       }
 
       for (const client of clients) {
-        if (client.status !== 'connected' || !client.enabled) {
+        if (client.status !== "connected" || !client.enabled) {
           console.log(`[useDaemonFetcher] Skipping ${client.name}: status=${client.status}, enabled=${client.enabled}`);
           continue;
         }
@@ -103,13 +105,13 @@ export const useDaemonFetcher = ({
             const info = backendInfo as any;
 
             // Only include available backends that are enabled in the client config
-            const daemonConfig = client.daemons.find(d => d.type === backendType);
+            const daemonConfig = client.daemons.find((d) => d.type === backendType);
             if (!daemonConfig || !daemonConfig.enabled) continue;
             if (!info.available) continue;
             if (!info.router_id || !info.asn) continue;
 
             // Find matching container daemon to get network info
-            const containerDaemon = containerDaemons.find(d => d.router_id === info.router_id);
+            const containerDaemon = containerDaemons.find((d) => d.router_id === info.router_id);
             const networks: NetworkInfo[] = containerDaemon?.networks || [];
 
             daemonList.push({
@@ -117,8 +119,8 @@ export const useDaemonFetcher = ({
               daemon: daemonConfig,
               routerId: info.router_id,
               asn: info.asn,
-              containerName: containerDaemon?.name || '',
-              networks
+              containerName: containerDaemon?.name || "",
+              networks,
             });
           }
         } catch (err) {
@@ -126,9 +128,12 @@ export const useDaemonFetcher = ({
         }
       }
 
-      console.log('[useDaemonFetcher] Available daemons found:', daemonList.length);
-      daemonList.forEach(d => {
-        console.log(`[useDaemonFetcher] - ${d.routerId} (AS${d.asn}) from ${d.client.name}/${d.daemon.type}, networks:`, d.networks.length);
+      console.log("[useDaemonFetcher] Available daemons found:", daemonList.length);
+      daemonList.forEach((d) => {
+        console.log(
+          `[useDaemonFetcher] - ${d.routerId} (AS${d.asn}) from ${d.client.name}/${d.daemon.type}, networks:`,
+          d.networks.length,
+        );
       });
 
       setAvailableDaemons(daemonList);
@@ -144,47 +149,61 @@ export const useDaemonFetcher = ({
       return;
     }
 
-    console.log('[useDaemonFetcher] Topology-only mode - creating synthetic daemons from initial data');
+    console.log("[useDaemonFetcher] Topology-only mode - creating synthetic daemons from initial data");
     syntheticDaemonsCreated.current = true;
 
-    const sourceType = initialSource.daemon_type || initialSource.type || 'unknown';
-    const targetType = initialTarget.daemon_type || initialTarget.type || 'unknown';
+    const sourceType = initialSource.daemon_type || initialSource.type || "unknown";
+    const targetType = initialTarget.daemon_type || initialTarget.type || "unknown";
 
     const syntheticDaemons: DaemonInfo[] = [
       {
-        client: { id: 'topology', name: 'Topology', baseUrl: topologyHostUrl || '' } as any,
+        client: { id: "topology", name: "Topology", baseUrl: topologyHostUrl || "" } as any,
         daemon: { type: sourceType, enabled: true } as any,
         routerId: initialSource.router_id,
         asn: initialSource.asn || 65000,
-        containerName: initialSource.name || '',
-        networks: initialSource.interfaces?.map(iface => ({
-          name: iface.network,
-          ips: [iface.ipv4]
-        })) || []
+        containerName: initialSource.name || "",
+        networks:
+          initialSource.interfaces?.map((iface) => ({
+            name: iface.network,
+            ips: [iface.ipv4],
+          })) || [],
       },
       {
-        client: { id: 'topology', name: 'Topology', baseUrl: topologyHostUrl || '' } as any,
+        client: { id: "topology", name: "Topology", baseUrl: topologyHostUrl || "" } as any,
         daemon: { type: targetType, enabled: true } as any,
         routerId: initialTarget.router_id,
         asn: initialTarget.asn || 65000,
-        containerName: initialTarget.name || '',
-        networks: initialTarget.interfaces?.map(iface => ({
-          name: iface.network,
-          ips: [iface.ipv4]
-        })) || []
-      }
+        containerName: initialTarget.name || "",
+        networks:
+          initialTarget.interfaces?.map((iface) => ({
+            name: iface.network,
+            ips: [iface.ipv4],
+          })) || [],
+      },
     ];
 
-    console.log('[useDaemonFetcher] Created synthetic daemon 0:',
-      'routerId:', syntheticDaemons[0].routerId,
-      'type:', syntheticDaemons[0].daemon.type,
-      'asn:', syntheticDaemons[0].asn,
-      'clientId:', syntheticDaemons[0].client.id);
-    console.log('[useDaemonFetcher] Created synthetic daemon 1:',
-      'routerId:', syntheticDaemons[1].routerId,
-      'type:', syntheticDaemons[1].daemon.type,
-      'asn:', syntheticDaemons[1].asn,
-      'clientId:', syntheticDaemons[1].client.id);
+    console.log(
+      "[useDaemonFetcher] Created synthetic daemon 0:",
+      "routerId:",
+      syntheticDaemons[0].routerId,
+      "type:",
+      syntheticDaemons[0].daemon.type,
+      "asn:",
+      syntheticDaemons[0].asn,
+      "clientId:",
+      syntheticDaemons[0].client.id,
+    );
+    console.log(
+      "[useDaemonFetcher] Created synthetic daemon 1:",
+      "routerId:",
+      syntheticDaemons[1].routerId,
+      "type:",
+      syntheticDaemons[1].daemon.type,
+      "asn:",
+      syntheticDaemons[1].asn,
+      "clientId:",
+      syntheticDaemons[1].client.id,
+    );
 
     setAvailableDaemons(syntheticDaemons);
   }, [initialSource, initialTarget, saveToTopologyOnly, topologyHostUrl]);
@@ -193,15 +212,15 @@ export const useDaemonFetcher = ({
     // uniqueKey format: "clientId-daemonType-routerId"
     if (!uniqueKey) return undefined;
 
-    const parts = uniqueKey.split('-');
+    const parts = uniqueKey.split("-");
     if (parts.length < 3) return undefined;
 
     // Last part is router ID, second-to-last is daemon type, rest is client ID
     const routerId = parts[parts.length - 1];
     const daemonType = parts[parts.length - 2];
-    const clientId = parts.slice(0, parts.length - 2).join('-');
+    const clientId = parts.slice(0, parts.length - 2).join("-");
 
-    return availableDaemons.find(d => {
+    return availableDaemons.find((d) => {
       const clientMatch = String(d.client.id).trim() === String(clientId).trim();
       const typeMatch = String(d.daemon.type).trim() === String(daemonType).trim();
       const routerMatch = String(d.routerId).trim() === String(routerId).trim();
@@ -212,6 +231,6 @@ export const useDaemonFetcher = ({
   return {
     availableDaemons,
     fetchingDaemons,
-    getDaemonByUniqueKey
+    getDaemonByUniqueKey,
   };
 };

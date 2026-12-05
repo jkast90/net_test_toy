@@ -1,5 +1,5 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { flowspecService, FlowSpecRule } from '../services/flowspecService';
+import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { flowspecService, FlowSpecRule } from "../services/flowspecService";
 
 export interface FlowSpecState {
   // Rules by client URL
@@ -27,52 +27,52 @@ const initialState: FlowSpecState = {
   isCreating: false,
   error: null,
   successMessage: null,
-  selectedBackend: 'gobgp'
+  selectedBackend: "gobgp",
 };
 
 // Async thunks
 export const fetchFlowSpecRules = createAsyncThunk(
-  'flowspec/fetchRules',
-  async ({ clientUrl, backend = 'gobgp' }: { clientUrl: string; backend?: string }) => {
+  "flowspec/fetchRules",
+  async ({ clientUrl, backend = "gobgp" }: { clientUrl: string; backend?: string }) => {
     const rules = await flowspecService.fetchRules(clientUrl, backend);
     return { clientUrl, rules };
-  }
+  },
 );
 
 export const createFlowSpecRule = createAsyncThunk(
-  'flowspec/createRule',
-  async ({ clientUrl, rule, backend = 'gobgp' }: { clientUrl: string; rule: FlowSpecRule; backend?: string }) => {
+  "flowspec/createRule",
+  async ({ clientUrl, rule, backend = "gobgp" }: { clientUrl: string; rule: FlowSpecRule; backend?: string }) => {
     await flowspecService.createRule(clientUrl, rule, backend);
     // Refetch rules after creation
     const rules = await flowspecService.fetchRules(clientUrl, backend);
     return { clientUrl, rules };
-  }
+  },
 );
 
 export const deleteFlowSpecRule = createAsyncThunk(
-  'flowspec/deleteRule',
-  async ({ clientUrl, rule, backend = 'gobgp' }: { clientUrl: string; rule: FlowSpecRule; backend?: string }) => {
+  "flowspec/deleteRule",
+  async ({ clientUrl, rule, backend = "gobgp" }: { clientUrl: string; rule: FlowSpecRule; backend?: string }) => {
     await flowspecService.deleteRule(
       clientUrl,
       {
-        family: rule.family || 'ipv4',
+        family: rule.family || "ipv4",
         match: rule.match,
-        actions: rule.actions
+        actions: rule.actions,
       },
-      backend
+      backend,
     );
     // Refetch rules after deletion
     const rules = await flowspecService.fetchRules(clientUrl, backend);
     return { clientUrl, rules };
-  }
+  },
 );
 
 export const cancelFlowSpecMitigation = createAsyncThunk(
-  'flowspec/cancelMitigation',
+  "flowspec/cancelMitigation",
   async ({
     clientUrl,
     flow,
-    backend = 'gobgp'
+    backend = "gobgp",
   }: {
     clientUrl: string;
     flow: {
@@ -88,11 +88,11 @@ export const cancelFlowSpecMitigation = createAsyncThunk(
     // Refetch rules after cancellation
     const rules = await flowspecService.fetchRules(clientUrl, backend);
     return { clientUrl, rules };
-  }
+  },
 );
 
 const flowspecSlice = createSlice({
-  name: 'flowspec',
+  name: "flowspec",
   initialState,
   reducers: {
     setSelectedBackend: (state, action: PayloadAction<string>) => {
@@ -107,7 +107,7 @@ const flowspecSlice = createSlice({
       state.successMessage = null;
     },
 
-    resetFlowSpecState: () => initialState
+    resetFlowSpecState: () => initialState,
   },
   extraReducers: (builder) => {
     // Fetch rules
@@ -122,7 +122,7 @@ const flowspecSlice = createSlice({
       })
       .addCase(fetchFlowSpecRules.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to fetch FlowSpec rules';
+        state.error = action.error.message || "Failed to fetch FlowSpec rules";
       });
 
     // Create rule
@@ -134,11 +134,11 @@ const flowspecSlice = createSlice({
       .addCase(createFlowSpecRule.fulfilled, (state, action) => {
         state.isCreating = false;
         state.rulesByClient[action.payload.clientUrl] = action.payload.rules;
-        state.successMessage = 'FlowSpec rule created successfully';
+        state.successMessage = "FlowSpec rule created successfully";
       })
       .addCase(createFlowSpecRule.rejected, (state, action) => {
         state.isCreating = false;
-        state.error = action.error.message || 'Failed to create FlowSpec rule';
+        state.error = action.error.message || "Failed to create FlowSpec rule";
       });
 
     // Delete rule
@@ -150,11 +150,11 @@ const flowspecSlice = createSlice({
       .addCase(deleteFlowSpecRule.fulfilled, (state, action) => {
         state.isDeleting = false;
         state.rulesByClient[action.payload.clientUrl] = action.payload.rules;
-        state.successMessage = 'FlowSpec rule deleted successfully';
+        state.successMessage = "FlowSpec rule deleted successfully";
       })
       .addCase(deleteFlowSpecRule.rejected, (state, action) => {
         state.isDeleting = false;
-        state.error = action.error.message || 'Failed to delete FlowSpec rule';
+        state.error = action.error.message || "Failed to delete FlowSpec rule";
       });
 
     // Cancel mitigation
@@ -166,20 +166,15 @@ const flowspecSlice = createSlice({
       .addCase(cancelFlowSpecMitigation.fulfilled, (state, action) => {
         state.isDeleting = false;
         state.rulesByClient[action.payload.clientUrl] = action.payload.rules;
-        state.successMessage = 'FlowSpec mitigation cancelled successfully';
+        state.successMessage = "FlowSpec mitigation cancelled successfully";
       })
       .addCase(cancelFlowSpecMitigation.rejected, (state, action) => {
         state.isDeleting = false;
-        state.error = action.error.message || 'Failed to cancel FlowSpec mitigation';
+        state.error = action.error.message || "Failed to cancel FlowSpec mitigation";
       });
-  }
+  },
 });
 
-export const {
-  setSelectedBackend,
-  clearError,
-  clearSuccessMessage,
-  resetFlowSpecState
-} = flowspecSlice.actions;
+export const { setSelectedBackend, clearError, clearSuccessMessage, resetFlowSpecState } = flowspecSlice.actions;
 
 export default flowspecSlice.reducer;

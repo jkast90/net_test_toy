@@ -3,10 +3,10 @@
  * Handles exporting topology to various formats (JSON, PNG, SVG)
  */
 
-import { useCallback, useState, RefObject } from 'react';
-import { flushSync } from 'react-dom';
-import html2canvas from 'html2canvas';
-import type { TopologyNode, TopologyLink, TopologyNetwork } from '../types/topology';
+import { useCallback, useState, RefObject } from "react";
+import { flushSync } from "react-dom";
+import html2canvas from "html2canvas";
+import type { TopologyNode, TopologyLink, TopologyNetwork } from "../types/topology";
 
 export interface UseTopologyExportOptions {
   canvasRef: RefObject<HTMLDivElement>;
@@ -25,13 +25,13 @@ export const useTopologyExport = (options: UseTopologyExportOptions) => {
     const data = {
       nodes,
       links,
-      networks
+      networks,
     };
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
+    const a = document.createElement("a");
     a.href = url;
-    a.download = `topology-${topologyName || 'untitled'}.json`;
+    a.download = `topology-${topologyName || "untitled"}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setShowExportDialog(false);
@@ -42,20 +42,20 @@ export const useTopologyExport = (options: UseTopologyExportOptions) => {
 
     try {
       flushSync(() => {});
-      await new Promise(resolve => setTimeout(resolve, 100));
+      await new Promise((resolve) => setTimeout(resolve, 100));
 
       const canvas = await html2canvas(canvasRef.current, {
-        backgroundColor: '#1a1a1a',
+        backgroundColor: "#1a1a1a",
         scale: 2,
-        logging: false
+        logging: false,
       });
 
       canvas.toBlob((blob) => {
         if (blob) {
           const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
+          const a = document.createElement("a");
           a.href = url;
-          a.download = `topology-${topologyName || 'untitled'}.png`;
+          a.download = `topology-${topologyName || "untitled"}.png`;
           a.click();
           URL.revokeObjectURL(url);
         }
@@ -63,13 +63,13 @@ export const useTopologyExport = (options: UseTopologyExportOptions) => {
 
       setShowExportDialog(false);
     } catch (error) {
-      console.error('Failed to export PNG:', error);
-      alert('Failed to export PNG');
+      console.error("Failed to export PNG:", error);
+      alert("Failed to export PNG");
     }
   }, [canvasRef, topologyName]);
 
   const handleExportSVG = useCallback(() => {
-    alert('SVG export coming soon');
+    alert("SVG export coming soon");
     setShowExportDialog(false);
   }, []);
 
@@ -87,6 +87,6 @@ export const useTopologyExport = (options: UseTopologyExportOptions) => {
     closeExportDialog,
     handleExportJSON,
     handleExportPNG,
-    handleExportSVG
+    handleExportSVG,
   };
 };

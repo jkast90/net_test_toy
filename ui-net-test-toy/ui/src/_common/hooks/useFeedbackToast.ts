@@ -3,11 +3,11 @@
  * Automatically shows toast notifications when feedback changes
  */
 
-import { useEffect } from 'react';
-import { useToast } from './useToast';
+import { useEffect } from "react";
+import { useToast } from "./useToast";
 
 export interface Feedback {
-  type: 'success' | 'error' | 'info' | 'warning';
+  type: "success" | "error" | "info" | "warning";
   text: string;
 }
 
@@ -37,7 +37,7 @@ export const useFeedbackToast = (options: UseFeedbackToastOptions): FeedbackToas
       showToast({
         type: feedback.type,
         text: feedback.text,
-        duration
+        duration,
       });
       clearFeedback();
     }
@@ -46,6 +46,6 @@ export const useFeedbackToast = (options: UseFeedbackToastOptions): FeedbackToas
   return {
     toasts,
     showToast,
-    dismissToast
+    dismissToast,
   };
 };

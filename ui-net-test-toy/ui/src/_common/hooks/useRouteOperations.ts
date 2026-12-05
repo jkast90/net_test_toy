@@ -3,10 +3,10 @@
  * Handles route withdrawal with proper state management and user feedback
  */
 
-import { useCallback } from 'react';
-import { useAsyncMutation } from './useAsyncMutation';
-import { useToast } from './useToast';
-import { withdrawRouteFromTargets, type AggregatedRoute, type ClientDaemonPair } from '../services/multiClientBgpApi';
+import { useCallback } from "react";
+import { useAsyncMutation } from "./useAsyncMutation";
+import { useToast } from "./useToast";
+import { withdrawRouteFromTargets, type AggregatedRoute, type ClientDaemonPair } from "../services/multiClientBgpApi";
 
 interface WithdrawRouteParams {
   route: AggregatedRoute;
@@ -27,50 +27,48 @@ export const useRouteOperations = (params?: UseRouteOperationsParams) => {
   const {
     mutate: withdrawRoute,
     isLoading: isWithdrawing,
-    reset: resetWithdraw
+    reset: resetWithdraw,
   } = useAsyncMutation(
     async ({ route, targets }: WithdrawRouteParams) => {
       // Parse prefix
-      const [ip, cidr] = route.prefix.split('/');
+      const [ip, cidr] = route.prefix.split("/");
       if (!ip || !cidr) {
-        throw new Error('Invalid prefix format');
+        throw new Error("Invalid prefix format");
       }
 
       // Find the specific target for this route
-      const target = targets.find(
-        t => t.client.id === route.clientId && t.daemon.type === route.backend
-      );
+      const target = targets.find((t) => t.client.id === route.clientId && t.daemon.type === route.backend);
 
       if (!target) {
-        throw new Error('Could not find target client/daemon for withdrawal');
+        throw new Error("Could not find target client/daemon for withdrawal");
       }
 
       // Withdraw the route
       const result = await withdrawRouteFromTargets([target], ip, cidr);
 
       if (result.failed > 0) {
-        throw new Error(`Failed to withdraw: ${result.errors.join(', ')}`);
+        throw new Error(`Failed to withdraw: ${result.errors.join(", ")}`);
       }
 
       return {
         prefix: route.prefix,
-        message: `Route ${route.prefix} withdrawn successfully`
+        message: `Route ${route.prefix} withdrawn successfully`,
       };
     },
     {
       onSuccess: (data) => {
-        showToast({ type: 'success', text: data.message });
+        showToast({ type: "success", text: data.message });
         params?.onRouteChanged?.();
       },
       onError: (error) => {
-        showToast({ type: 'error', text: `Failed to withdraw route: ${error.message}` });
-      }
-    }
+        showToast({ type: "error", text: `Failed to withdraw route: ${error.message}` });
+      },
+    },
   );
 
   return {
     withdrawRoute,
     isWithdrawing,
-    resetWithdraw
+    resetWithdraw,
   };
 };

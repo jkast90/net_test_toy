@@ -3,10 +3,10 @@
  * Eliminates repetitive try-catch boilerplate in components
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState } from "react";
 
 export interface OperationFeedback {
-  type: 'success' | 'error';
+  type: "success" | "error";
   text: string;
 }
 
@@ -36,7 +36,7 @@ export interface UseOperationWithFeedbackResult {
       errorMessage?: string | ((error: Error) => string);
       onSuccess?: (result: TResult) => void;
       onError?: (error: Error) => void;
-    }
+    },
   ) => (...args: TArgs) => Promise<TResult | undefined>;
 }
 
@@ -50,60 +50,62 @@ export const useOperationWithFeedback = (): UseOperationWithFeedbackResult => {
     setFeedback(null);
   }, []);
 
-  const wrapOperation = useCallback(<TArgs extends any[], TResult>(
-    operation: (...args: TArgs) => Promise<TResult>,
-    options: {
-      successMessage?: string | ((result: TResult) => string);
-      errorMessage?: string | ((error: Error) => string);
-      onSuccess?: (result: TResult) => void;
-      onError?: (error: Error) => void;
-    } = {}
-  ) => {
-    return async (...args: TArgs): Promise<TResult | undefined> => {
-      try {
-        const result = await operation(...args);
+  const wrapOperation = useCallback(
+    <TArgs extends any[], TResult>(
+      operation: (...args: TArgs) => Promise<TResult>,
+      options: {
+        successMessage?: string | ((result: TResult) => string);
+        errorMessage?: string | ((error: Error) => string);
+        onSuccess?: (result: TResult) => void;
+        onError?: (error: Error) => void;
+      } = {},
+    ) => {
+      return async (...args: TArgs): Promise<TResult | undefined> => {
+        try {
+          const result = await operation(...args);
 
-        // Set success message if provided
-        if (options.successMessage) {
-          const message = typeof options.successMessage === 'function'
-            ? options.successMessage(result)
-            : options.successMessage;
-          setFeedback({ type: 'success', text: message });
-        }
+          // Set success message if provided
+          if (options.successMessage) {
+            const message =
+              typeof options.successMessage === "function" ? options.successMessage(result) : options.successMessage;
+            setFeedback({ type: "success", text: message });
+          }
 
-        // Call success callback if provided
-        if (options.onSuccess) {
-          options.onSuccess(result);
-        }
+          // Call success callback if provided
+          if (options.onSuccess) {
+            options.onSuccess(result);
+          }
 
-        return result;
-      } catch (error) {
-        const err = error instanceof Error ? error : new Error('Unknown error');
+          return result;
+        } catch (error) {
+          const err = error instanceof Error ? error : new Error("Unknown error");
 
-        // Set error message
-        const message = options.errorMessage
-          ? (typeof options.errorMessage === 'function'
+          // Set error message
+          const message = options.errorMessage
+            ? typeof options.errorMessage === "function"
               ? options.errorMessage(err)
-              : options.errorMessage)
-          : `Operation failed: ${err.message}`;
+              : options.errorMessage
+            : `Operation failed: ${err.message}`;
 
-        setFeedback({ type: 'error', text: message });
+          setFeedback({ type: "error", text: message });
 
-        // Call error callback if provided
-        if (options.onError) {
-          options.onError(err);
+          // Call error callback if provided
+          if (options.onError) {
+            options.onError(err);
+          }
+
+          // Don't re-throw - let caller decide
+          return undefined;
         }
-
-        // Don't re-throw - let caller decide
-        return undefined;
-      }
-    };
-  }, []);
+      };
+    },
+    [],
+  );
 
   return {
     feedback,
     setFeedback,
     clearFeedback,
-    wrapOperation
+    wrapOperation,
   };
 };

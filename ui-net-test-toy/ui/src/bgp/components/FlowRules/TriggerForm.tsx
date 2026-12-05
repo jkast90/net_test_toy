@@ -1,8 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Button } from '../../../_common/components';
-import buttonCss from '../../../_common/styles/Button.module.css';
-import styles from '../Forms.module.css';
-import type { Trigger, TriggerConditions, TriggerAction } from '../../../_common/types/netflow';
+import React, { useState, useEffect } from "react";
+import { Button } from "../../../_common/components";
+import buttonCss from "../../../_common/styles/Button.module.css";
+import styles from "../Forms.module.css";
+import type { Trigger, TriggerConditions, TriggerAction } from "../../../_common/types/netflow";
 
 interface TriggerFormProps {
   initialData?: Partial<Trigger>;
@@ -12,43 +12,37 @@ interface TriggerFormProps {
   isEditing?: boolean;
 }
 
-const TriggerForm: React.FC<TriggerFormProps> = ({
-  initialData,
-  onChange,
-  onSubmit,
-  onCancel,
-  isEditing = false
-}) => {
+const TriggerForm: React.FC<TriggerFormProps> = ({ initialData, onChange, onSubmit, onCancel, isEditing = false }) => {
   // Local form state
-  const [name, setName] = useState(initialData?.name || '');
+  const [name, setName] = useState(initialData?.name || "");
   const [enabled, setEnabled] = useState(initialData?.enabled ?? true);
-  const [minKbps, setMinKbps] = useState(initialData?.conditions?.min_kbps?.toString() || '');
-  const [minMbps, setMinMbps] = useState(initialData?.conditions?.min_mbps?.toString() || '');
-  const [minPps, setMinPps] = useState(initialData?.conditions?.min_pps?.toString() || '');
-  const [minBytes, setMinBytes] = useState(initialData?.conditions?.min_bytes?.toString() || '');
-  const [srcAddr, setSrcAddr] = useState(initialData?.conditions?.src_addr || '');
-  const [dstAddr, setDstAddr] = useState(initialData?.conditions?.dst_addr || '');
-  const [srcOrDstAddr, setSrcOrDstAddr] = useState(initialData?.conditions?.src_or_dst_addr || '');
-  const [protocol, setProtocol] = useState(initialData?.conditions?.protocol?.toString() || '');
-  const [actionType, setActionType] = useState<'log' | 'alert' | 'flowspec'>(initialData?.action?.type || 'log');
-  const [actionMessage, setActionMessage] = useState(initialData?.action?.message || '');
-  const [rateLimitKbps, setRateLimitKbps] = useState(initialData?.action?.rate_limit_kbps?.toString() || '');
+  const [minKbps, setMinKbps] = useState(initialData?.conditions?.min_kbps?.toString() || "");
+  const [minMbps, setMinMbps] = useState(initialData?.conditions?.min_mbps?.toString() || "");
+  const [minPps, setMinPps] = useState(initialData?.conditions?.min_pps?.toString() || "");
+  const [minBytes, setMinBytes] = useState(initialData?.conditions?.min_bytes?.toString() || "");
+  const [srcAddr, setSrcAddr] = useState(initialData?.conditions?.src_addr || "");
+  const [dstAddr, setDstAddr] = useState(initialData?.conditions?.dst_addr || "");
+  const [srcOrDstAddr, setSrcOrDstAddr] = useState(initialData?.conditions?.src_or_dst_addr || "");
+  const [protocol, setProtocol] = useState(initialData?.conditions?.protocol?.toString() || "");
+  const [actionType, setActionType] = useState<"log" | "alert" | "flowspec">(initialData?.action?.type || "log");
+  const [actionMessage, setActionMessage] = useState(initialData?.action?.message || "");
+  const [rateLimitKbps, setRateLimitKbps] = useState(initialData?.action?.rate_limit_kbps?.toString() || "");
 
   // Reset form state when initialData changes (for edit mode)
   useEffect(() => {
-    setName(initialData?.name || '');
+    setName(initialData?.name || "");
     setEnabled(initialData?.enabled ?? true);
-    setMinKbps(initialData?.conditions?.min_kbps?.toString() || '');
-    setMinMbps(initialData?.conditions?.min_mbps?.toString() || '');
-    setMinPps(initialData?.conditions?.min_pps?.toString() || '');
-    setMinBytes(initialData?.conditions?.min_bytes?.toString() || '');
-    setSrcAddr(initialData?.conditions?.src_addr || '');
-    setDstAddr(initialData?.conditions?.dst_addr || '');
-    setSrcOrDstAddr(initialData?.conditions?.src_or_dst_addr || '');
-    setProtocol(initialData?.conditions?.protocol?.toString() || '');
-    setActionType(initialData?.action?.type || 'log');
-    setActionMessage(initialData?.action?.message || '');
-    setRateLimitKbps(initialData?.action?.rate_limit_kbps?.toString() || '');
+    setMinKbps(initialData?.conditions?.min_kbps?.toString() || "");
+    setMinMbps(initialData?.conditions?.min_mbps?.toString() || "");
+    setMinPps(initialData?.conditions?.min_pps?.toString() || "");
+    setMinBytes(initialData?.conditions?.min_bytes?.toString() || "");
+    setSrcAddr(initialData?.conditions?.src_addr || "");
+    setDstAddr(initialData?.conditions?.dst_addr || "");
+    setSrcOrDstAddr(initialData?.conditions?.src_or_dst_addr || "");
+    setProtocol(initialData?.conditions?.protocol?.toString() || "");
+    setActionType(initialData?.action?.type || "log");
+    setActionMessage(initialData?.action?.message || "");
+    setRateLimitKbps(initialData?.action?.rate_limit_kbps?.toString() || "");
   }, [initialData]);
 
   // Update parent when local state changes
@@ -65,7 +59,7 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
 
     const action: TriggerAction = { type: actionType };
     if (actionMessage) action.message = actionMessage;
-    if (actionType === 'flowspec' && rateLimitKbps) {
+    if (actionType === "flowspec" && rateLimitKbps) {
       action.rate_limit_kbps = parseFloat(rateLimitKbps);
     }
 
@@ -73,9 +67,24 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
       name,
       enabled,
       conditions,
-      action
+      action,
     });
-  }, [onChange, name, enabled, minKbps, minMbps, minPps, minBytes, srcAddr, dstAddr, srcOrDstAddr, protocol, actionType, actionMessage, rateLimitKbps]);
+  }, [
+    onChange,
+    name,
+    enabled,
+    minKbps,
+    minMbps,
+    minPps,
+    minBytes,
+    srcAddr,
+    dstAddr,
+    srcOrDstAddr,
+    protocol,
+    actionType,
+    actionMessage,
+    rateLimitKbps,
+  ]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -84,7 +93,7 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
 
   return (
     <form onSubmit={handleSubmit} className={styles.form}>
-      <h3>{isEditing ? 'Edit' : 'Create'} NetFlow Trigger</h3>
+      <h3>{isEditing ? "Edit" : "Create"} NetFlow Trigger</h3>
 
       {/* Row 1: Name, Enabled */}
       <div className={styles.formRow}>
@@ -107,7 +116,7 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
             type="checkbox"
             checked={enabled}
             onChange={(e) => setEnabled(e.target.checked)}
-            style={{ width: 'auto', height: '20px' }}
+            style={{ width: "auto", height: "20px" }}
           />
         </div>
       </div>
@@ -208,12 +217,7 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
         </div>
         <div className={styles.formGroup}>
           <label htmlFor="protocol">Protocol</label>
-          <select
-            id="protocol"
-            value={protocol}
-            onChange={(e) => setProtocol(e.target.value)}
-            className={styles.input}
-          >
+          <select id="protocol" value={protocol} onChange={(e) => setProtocol(e.target.value)} className={styles.input}>
             <option value="">Any Protocol</option>
             <option value="1">ICMP (1)</option>
             <option value="6">TCP (6)</option>
@@ -232,7 +236,7 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
           <select
             id="actionType"
             value={actionType}
-            onChange={(e) => setActionType(e.target.value as 'log' | 'alert' | 'flowspec')}
+            onChange={(e) => setActionType(e.target.value as "log" | "alert" | "flowspec")}
             className={styles.input}
           >
             <option value="log">Log</option>
@@ -242,22 +246,22 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
         </div>
         <div className={styles.formGroup}>
           <label htmlFor="actionMessage">
-            {actionType === 'alert' ? 'Alert Message' : actionType === 'flowspec' ? 'FlowSpec Message' : 'Message'}
+            {actionType === "alert" ? "Alert Message" : actionType === "flowspec" ? "FlowSpec Message" : "Message"}
           </label>
           <input
             id="actionMessage"
             type="text"
             value={actionMessage}
             onChange={(e) => setActionMessage(e.target.value)}
-            placeholder={actionType === 'alert' ? 'Custom alert message' : 'FlowSpec rule description'}
+            placeholder={actionType === "alert" ? "Custom alert message" : "FlowSpec rule description"}
             className={styles.input}
-            disabled={actionType === 'log'}
+            disabled={actionType === "log"}
           />
         </div>
       </div>
 
       {/* Row 7: Rate Limit (only if FlowSpec) */}
-      {actionType === 'flowspec' && (
+      {actionType === "flowspec" && (
         <div className={styles.formRow}>
           <div className={styles.formGroup}>
             <label htmlFor="rateLimitKbps">Rate Limit (kbps)</label>
@@ -277,13 +281,9 @@ const TriggerForm: React.FC<TriggerFormProps> = ({
 
       <div className={buttonCss.buttonGroup}>
         <Button type="submit" className={buttonCss.buttonPrimary}>
-          {isEditing ? 'Update Trigger' : 'Create Trigger'}
+          {isEditing ? "Update Trigger" : "Create Trigger"}
         </Button>
-        <Button
-          type="button"
-          onClick={onCancel}
-          className={buttonCss.buttonSecondary}
-        >
+        <Button type="button" onClick={onCancel} className={buttonCss.buttonSecondary}>
           Cancel
         </Button>
       </div>

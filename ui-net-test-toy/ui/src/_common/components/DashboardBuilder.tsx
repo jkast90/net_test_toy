@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { Button, ButtonGroup, DashboardPane, DashboardGrid } from './index';
-import buttonCss from '../styles/Button.module.css';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { Button, ButtonGroup, DashboardPane, DashboardGrid } from "./index";
+import buttonCss from "../styles/Button.module.css";
 
 export interface PaneConfig {
   id: string;
@@ -29,7 +29,7 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
   onOrderChange,
   previewColumns = 3,
   onColumnsChange,
-  storageKey
+  storageKey,
 }) => {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [draggedPane, setDraggedPane] = useState<string | null>(null);
@@ -60,8 +60,8 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
 
   // Sync paneOrder with selectedPanes
   useEffect(() => {
-    const newPanes = selectedPanes.filter(id => !paneOrder.includes(id));
-    const updatedOrder = paneOrder.filter(id => selectedPanes.includes(id));
+    const newPanes = selectedPanes.filter((id) => !paneOrder.includes(id));
+    const updatedOrder = paneOrder.filter((id) => selectedPanes.includes(id));
 
     if (newPanes.length > 0 || updatedOrder.length !== paneOrder.length) {
       const finalOrder = [...updatedOrder, ...newPanes];
@@ -73,20 +73,17 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
   }, [selectedPanes, paneOrder, onOrderChange, storageKey]);
 
   // Categories from available panes
-  const categories = useMemo(() =>
-    Array.from(new Set(availablePanes.map(p => p.category))),
-    [availablePanes]
-  );
+  const categories = useMemo(() => Array.from(new Set(availablePanes.map((p) => p.category))), [availablePanes]);
 
   // Sort selected panes according to paneOrder
   const orderedSelectedPanes = useMemo(() => {
-    const ordered = paneOrder.filter(id => selectedPanes.includes(id));
-    const unordered = selectedPanes.filter(id => !paneOrder.includes(id));
+    const ordered = paneOrder.filter((id) => selectedPanes.includes(id));
+    const unordered = selectedPanes.filter((id) => !paneOrder.includes(id));
     return [...ordered, ...unordered];
   }, [selectedPanes, paneOrder]);
 
   const selectAll = () => {
-    const allIds = availablePanes.map(p => p.id);
+    const allIds = availablePanes.map((p) => p.id);
     onPanesChange(allIds);
     if (storageKey) {
       localStorage.setItem(storageKey, JSON.stringify(allIds));
@@ -102,12 +99,12 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
 
   const handleDragStart = (e: React.DragEvent, paneId: string) => {
     setDraggedPane(paneId);
-    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.effectAllowed = "move";
   };
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
+    e.dataTransfer.dropEffect = "move";
   };
 
   const handleDrop = (e: React.DragEvent, targetPaneId: string) => {
@@ -139,48 +136,70 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
   return (
     <>
       {/* Pane Selection Panel */}
-      <div style={{ marginBottom: '1.5rem', backgroundColor: 'var(--card-bg)', border: '1px solid var(--border)', borderRadius: '6px', padding: '1rem' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
+      <div
+        style={{
+          marginBottom: "1.5rem",
+          backgroundColor: "var(--card-bg)",
+          border: "1px solid var(--border)",
+          borderRadius: "6px",
+          padding: "1rem",
+        }}
+      >
+        <div
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}
+        >
           <div>
-            <h2 style={{ margin: 0, fontSize: '1rem', marginBottom: '0.25rem' }}>Available Panes</h2>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <h2 style={{ margin: 0, fontSize: "1rem", marginBottom: "0.25rem" }}>Available Panes</h2>
+            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
               {selectedPanes.length} of {availablePanes.length} selected
             </div>
           </div>
           <ButtonGroup>
-            <Button onClick={selectAll} className={buttonCss.buttonSecondary} style={{ padding: '0.375rem 0.75rem', fontSize: '0.8125rem' }}>
+            <Button
+              onClick={selectAll}
+              className={buttonCss.buttonSecondary}
+              style={{ padding: "0.375rem 0.75rem", fontSize: "0.8125rem" }}
+            >
               Select All
             </Button>
-            <Button onClick={clearAll} className={buttonCss.buttonSecondary} style={{ padding: '0.375rem 0.75rem', fontSize: '0.8125rem' }}>
+            <Button
+              onClick={clearAll}
+              className={buttonCss.buttonSecondary}
+              style={{ padding: "0.375rem 0.75rem", fontSize: "0.8125rem" }}
+            >
               Clear All
             </Button>
           </ButtonGroup>
         </div>
 
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(5, 1fr)',
-          gap: '0.75rem'
-        }}>
-          {categories.map(category => {
-            const categoryPanes = availablePanes.filter(pane => pane.category === category);
-            const selectedInCategory = categoryPanes.filter(pane => selectedPanes.includes(pane.id));
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(5, 1fr)",
+            gap: "0.75rem",
+          }}
+        >
+          {categories.map((category) => {
+            const categoryPanes = availablePanes.filter((pane) => pane.category === category);
+            const selectedInCategory = categoryPanes.filter((pane) => selectedPanes.includes(pane.id));
             const isOpen = openDropdown === category;
 
             return (
               <div
                 key={category}
-                style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', position: 'relative' }}
+                style={{ display: "flex", flexDirection: "column", gap: "0.5rem", position: "relative" }}
                 onMouseEnter={clearCloseTimer}
                 onMouseLeave={startCloseTimer}
               >
-                <label style={{
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em'
-                }}>
+                <label
+                  style={{
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    color: "var(--text-muted)",
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                  }}
+                >
                   {category}
                 </label>
 
@@ -191,63 +210,69 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
                     setOpenDropdown(isOpen ? null : category);
                   }}
                   style={{
-                    padding: '0.5rem 0.75rem',
-                    border: '1px solid var(--border)',
-                    borderRadius: '4px',
-                    backgroundColor: 'var(--card-bg)',
-                    color: 'var(--text)',
-                    fontSize: '0.8125rem',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center'
+                    padding: "0.5rem 0.75rem",
+                    border: "1px solid var(--border)",
+                    borderRadius: "4px",
+                    backgroundColor: "var(--card-bg)",
+                    color: "var(--text)",
+                    fontSize: "0.8125rem",
+                    cursor: "pointer",
+                    textAlign: "left",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
                   }}
                 >
-                  <span>{selectedInCategory.length} / {categoryPanes.length} selected</span>
-                  <span style={{ transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)', transition: 'transform 0.2s' }}>▼</span>
+                  <span>
+                    {selectedInCategory.length} / {categoryPanes.length} selected
+                  </span>
+                  <span style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)", transition: "transform 0.2s" }}>
+                    ▼
+                  </span>
                 </button>
 
                 {/* Dropdown Menu */}
                 {isOpen && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    right: 0,
-                    marginTop: '0.25rem',
-                    maxHeight: '300px',
-                    overflowY: 'auto',
-                    border: '1px solid var(--border)',
-                    borderRadius: '4px',
-                    backgroundColor: 'var(--card-bg)',
-                    boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-                    zIndex: 1000
-                  }}>
-                    {categoryPanes.map(pane => {
+                  <div
+                    style={{
+                      position: "absolute",
+                      top: "100%",
+                      left: 0,
+                      right: 0,
+                      marginTop: "0.25rem",
+                      maxHeight: "300px",
+                      overflowY: "auto",
+                      border: "1px solid var(--border)",
+                      borderRadius: "4px",
+                      backgroundColor: "var(--card-bg)",
+                      boxShadow: "0 4px 6px rgba(0, 0, 0, 0.1)",
+                      zIndex: 1000,
+                    }}
+                  >
+                    {categoryPanes.map((pane) => {
                       const isSelected = selectedPanes.includes(pane.id);
                       return (
                         <label
                           key={pane.id}
                           style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.5rem',
-                            padding: '0.5rem 0.75rem',
-                            cursor: 'pointer',
-                            borderBottom: '1px solid var(--border)',
-                            fontSize: '0.8125rem',
-                            backgroundColor: isSelected ? 'var(--primary-bg, rgba(59, 130, 246, 0.1))' : 'transparent',
-                            transition: 'background-color 0.15s'
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "0.5rem",
+                            padding: "0.5rem 0.75rem",
+                            cursor: "pointer",
+                            borderBottom: "1px solid var(--border)",
+                            fontSize: "0.8125rem",
+                            backgroundColor: isSelected ? "var(--primary-bg, rgba(59, 130, 246, 0.1))" : "transparent",
+                            transition: "background-color 0.15s",
                           }}
                           onMouseEnter={(e) => {
                             if (!isSelected) {
-                              e.currentTarget.style.backgroundColor = 'var(--color-surface)';
+                              e.currentTarget.style.backgroundColor = "var(--color-surface)";
                             }
                           }}
                           onMouseLeave={(e) => {
                             if (!isSelected) {
-                              e.currentTarget.style.backgroundColor = 'transparent';
+                              e.currentTarget.style.backgroundColor = "transparent";
                             }
                           }}
                         >
@@ -256,14 +281,14 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
                             checked={isSelected}
                             onChange={() => {
                               const newSelection = isSelected
-                                ? selectedPanes.filter(id => id !== pane.id)
+                                ? selectedPanes.filter((id) => id !== pane.id)
                                 : [...selectedPanes, pane.id];
                               onPanesChange(newSelection);
                               if (storageKey) {
                                 localStorage.setItem(storageKey, JSON.stringify(newSelection));
                               }
                             }}
-                            style={{ cursor: 'pointer' }}
+                            style={{ cursor: "pointer" }}
                           />
                           <span>{pane.title}</span>
                         </label>
@@ -279,16 +304,14 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
 
       {/* Dashboard Preview */}
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h2 style={{ fontSize: '1.25rem', margin: 0 }}>
-            Dashboard Preview ({selectedPanes.length} panes)
-          </h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+          <h2 style={{ fontSize: "1.25rem", margin: 0 }}>Dashboard Preview ({selectedPanes.length} panes)</h2>
 
           {onColumnsChange && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <label style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Columns:</label>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+              <label style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>Columns:</label>
               <ButtonGroup>
-                {[1, 2, 3, 4].map(cols => (
+                {[1, 2, 3, 4].map((cols) => (
                   <Button
                     key={cols}
                     onClick={() => {
@@ -299,9 +322,9 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
                     }}
                     className={previewColumns === cols ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
                     style={{
-                      padding: '0.375rem 0.75rem',
-                      fontSize: '0.875rem',
-                      minWidth: '2.5rem'
+                      padding: "0.375rem 0.75rem",
+                      fontSize: "0.875rem",
+                      minWidth: "2.5rem",
                     }}
                   >
                     {cols}
@@ -313,29 +336,27 @@ const DashboardBuilder: React.FC<DashboardBuilderProps> = ({
         </div>
 
         {selectedPanes.length === 0 ? (
-          <div style={{
-            padding: '3rem',
-            textAlign: 'center',
-            backgroundColor: 'var(--card-bg)',
-            border: '2px dashed var(--border)',
-            borderRadius: '8px',
-            color: 'var(--text-secondary)'
-          }}>
-            <p style={{ fontSize: '1.125rem', marginBottom: '0.5rem' }}>No panes selected</p>
-            <p style={{ fontSize: '0.875rem' }}>Select panes above to build your custom dashboard</p>
+          <div
+            style={{
+              padding: "3rem",
+              textAlign: "center",
+              backgroundColor: "var(--card-bg)",
+              border: "2px dashed var(--border)",
+              borderRadius: "8px",
+              color: "var(--text-secondary)",
+            }}
+          >
+            <p style={{ fontSize: "1.125rem", marginBottom: "0.5rem" }}>No panes selected</p>
+            <p style={{ fontSize: "0.875rem" }}>Select panes above to build your custom dashboard</p>
           </div>
         ) : (
           <DashboardGrid columns={previewColumns}>
-            {orderedSelectedPanes.map(paneId => {
-              const pane = availablePanes.find(p => p.id === paneId);
+            {orderedSelectedPanes.map((paneId) => {
+              const pane = availablePanes.find((p) => p.id === paneId);
               if (!pane) return null;
 
               return (
-                <div
-                  key={paneId}
-                  onDragOver={handleDragOver}
-                  onDrop={(e) => handleDrop(e, paneId)}
-                >
+                <div key={paneId} onDragOver={handleDragOver} onDrop={(e) => handleDrop(e, paneId)}>
                   <DashboardPane
                     title={pane.title}
                     actions={pane.actions}

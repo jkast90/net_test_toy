@@ -1,15 +1,12 @@
-import React from 'react';
-import { InputField } from '../../../_common/components/ui';
+import React from "react";
+import { InputField } from "../../../_common/components/ui";
 
 interface TracerouteParametersFormProps {
   maxHops: number;
   onMaxHopsChange: (value: number) => void;
 }
 
-const TracerouteParametersForm: React.FC<TracerouteParametersFormProps> = ({
-  maxHops,
-  onMaxHopsChange
-}) => {
+const TracerouteParametersForm: React.FC<TracerouteParametersFormProps> = ({ maxHops, onMaxHopsChange }) => {
   return (
     <InputField
       label="Max Hops"

@@ -3,11 +3,7 @@
 import { useEffect, useState, useRef } from "react";
 
 // Settings
-import {
-  getCognitoDomain,
-  getCognitoClientId,
-  getWorkspaceApiBaseUrl,
-} from "../../settings.ts";
+import { getCognitoDomain, getCognitoClientId, getWorkspaceApiBaseUrl } from "../../settings.ts";
 
 // Contexts
 import { useUser } from "@auth/hooks/useReduxAuth";
@@ -21,15 +17,9 @@ import TelemetryViewer from "../dialogs/TelemetryViewer";
 
 // Utils
 import { logger } from "../../utils/logger.ts";
-import {
-  clearStorageItems,
-} from "../../utils/storageUtils.js";
+import { clearStorageItems } from "../../utils/storageUtils.js";
 import { STORAGE_KEYS } from "../../constants/index.ts";
-import {
-  getCurrentTheme,
-  applyTheme,
-  THEMES,
-} from "../../utils/themeManager.js";
+import { getCurrentTheme, applyTheme, THEMES } from "../../utils/themeManager.js";
 
 // Styling
 import styles from "./Footer.module.css";
@@ -50,8 +40,7 @@ export default function Footer({ onHelpClick }) {
       };
 
       window.addEventListener("themeChanged", handleThemeChange);
-      return () =>
-        window.removeEventListener("themeChanged", handleThemeChange);
+      return () => window.removeEventListener("themeChanged", handleThemeChange);
     }, []);
 
     const cycleTheme = () => {
@@ -115,9 +104,7 @@ export default function Footer({ onHelpClick }) {
     const [settingsHovered, setSettingsHovered] = useState(false);
     const apiUrl = getWorkspaceApiBaseUrl();
 
-
     const settingsButtonRef = useRef(null);
-
 
     // Keyboard shortcuts
     useEffect(() => {
@@ -170,15 +157,11 @@ export default function Footer({ onHelpClick }) {
       }
 
       clickTimeout.current = setTimeout(() => {
-        console.log(
-          `[Footer] Timeout reached with ${clickCount.current} clicks`,
-        );
+        console.log(`[Footer] Timeout reached with ${clickCount.current} clicks`);
 
         if (clickCount.current >= 5) {
           // 5+ clicks detected - toggle admin override
-          console.log(
-            `[Footer] ${clickCount.current} clicks detected - toggling admin override`,
-          );
+          console.log(`[Footer] ${clickCount.current} clicks detected - toggling admin override`);
           toggleAdminOverride();
           showAdminFeedback();
         } else if (clickCount.current === 1) {
@@ -197,9 +180,7 @@ export default function Footer({ onHelpClick }) {
     const showAdminFeedback = () => {
       if (settingsButtonRef.current) {
         settingsButtonRef.current.style.transform = "scale(0.9)";
-        settingsButtonRef.current.style.backgroundColor = adminOverride
-          ? "#ff4444"
-          : "#44ff44";
+        settingsButtonRef.current.style.backgroundColor = adminOverride ? "#ff4444" : "#44ff44";
         setTimeout(() => {
           if (settingsButtonRef.current) {
             settingsButtonRef.current.style.transform = "";
@@ -218,9 +199,7 @@ export default function Footer({ onHelpClick }) {
       const cognitoDomain = getCognitoDomain();
       const clientId = getCognitoClientId();
       const logoutUri = `${window.location.origin}`;
-      const logoutUrl = `${cognitoDomain}/logout?client_id=${clientId}&logout_uri=${encodeURIComponent(
-        logoutUri,
-      )}`;
+      const logoutUrl = `${cognitoDomain}/logout?client_id=${clientId}&logout_uri=${encodeURIComponent(logoutUri)}`;
 
       logger.auth("Redirecting to Cognito logout", { logoutUrl });
 
@@ -248,17 +227,11 @@ export default function Footer({ onHelpClick }) {
                 className={styles.loadingIndicator}
                 title={
                   isLoading
-                    ? `Loading... (${activeRequests} active request${
-                        activeRequests !== 1 ? "s" : ""
-                      })`
+                    ? `Loading... (${activeRequests} active request${activeRequests !== 1 ? "s" : ""})`
                     : "No active requests"
                 }
               >
-                <span
-                  className={`${styles.loadingDot} ${
-                    !isLoading ? styles.idle : ""
-                  }`}
-                ></span>
+                <span className={`${styles.loadingDot} ${!isLoading ? styles.idle : ""}`}></span>
               </span>
             )}
             {userEmail && userEmail.includes("@") ? (
@@ -270,12 +243,8 @@ export default function Footer({ onHelpClick }) {
               userEmail
             )}
           </div>
-          <div className={`${styles.footerLine} ${styles.hiddenOnDefault}`}>
-            {apiUrl}
-          </div>
-          <div className={`${styles.footerLine} ${styles.hiddenOnDefault}`}>
-            build: {__BUILD_INFO__.version}
-          </div>
+          <div className={`${styles.footerLine} ${styles.hiddenOnDefault}`}>{apiUrl}</div>
+          <div className={`${styles.footerLine} ${styles.hiddenOnDefault}`}>build: {__BUILD_INFO__.version}</div>
         </div>
 
         {/* perfectly centered */}
@@ -285,25 +254,13 @@ export default function Footer({ onHelpClick }) {
         <div className={styles.footerRight}>
           {settingsHovered && (
             <>
-              <TooltipWrapper
-                tooltip="API Call History (Ctrl+Shift+A)"
-                direction="above"
-              >
-                <button
-                  className={buttonCss.button}
-                  onClick={() => setApiHistoryOpen(true)}
-                >
+              <TooltipWrapper tooltip="API Call History (Ctrl+Shift+A)" direction="above">
+                <button className={buttonCss.button} onClick={() => setApiHistoryOpen(true)}>
                   🌐
                 </button>
               </TooltipWrapper>
-              <TooltipWrapper
-                tooltip="Telemetry Dashboard (Ctrl+Shift+T)"
-                direction="above"
-              >
-                <button
-                  className={buttonCss.button}
-                  onClick={() => setTelemetryOpen(true)}
-                >
+              <TooltipWrapper tooltip="Telemetry Dashboard (Ctrl+Shift+T)" direction="above">
+                <button className={buttonCss.button} onClick={() => setTelemetryOpen(true)}>
                   📊
                 </button>
               </TooltipWrapper>
@@ -315,18 +272,12 @@ export default function Footer({ onHelpClick }) {
             onMouseEnter={handleThemeDrawerMouseEnter}
             onMouseLeave={handleThemeDrawerMouseLeave}
           >
-            <div
-              className={`${styles.themeDrawer} ${
-                themeDrawerOpen ? styles.open : ""
-              }`}
-            >
+            <div className={`${styles.themeDrawer} ${themeDrawerOpen ? styles.open : ""}`}>
               <div className={styles.themeList}>
                 {Object.entries(THEMES).map(([key, theme]) => (
                   <div
                     key={key}
-                    className={`${styles.themeItem} ${
-                      currentTheme === key ? styles.active : ""
-                    }`}
+                    className={`${styles.themeItem} ${currentTheme === key ? styles.active : ""}`}
                     onClick={() => handleThemeSelect(key as keyof typeof THEMES)}
                   >
                     <span className={styles.themeName}>{theme.name}</span>
@@ -334,10 +285,7 @@ export default function Footer({ onHelpClick }) {
                 ))}
               </div>
             </div>
-            <TooltipWrapper
-              tooltip={`Theme: ${THEMES[currentTheme]?.name || "Unknown"}`}
-              direction="above"
-            >
+            <TooltipWrapper tooltip={`Theme: ${THEMES[currentTheme]?.name || "Unknown"}`} direction="above">
               <button className={buttonCss.button} onClick={cycleTheme}>
                 {currentTheme.includes("dark") ? "●" : "○"}
               </button>
@@ -353,34 +301,18 @@ export default function Footer({ onHelpClick }) {
               ?
             </button>
           </TooltipWrapper>
-          <div
-            onMouseEnter={() => setSettingsHovered(true)}
-            onMouseLeave={() => setSettingsHovered(false)}
-          >
+          <div onMouseEnter={() => setSettingsHovered(true)} onMouseLeave={() => setSettingsHovered(false)}>
             <TooltipWrapper tooltip="Settings" direction="above">
-              <button
-                ref={settingsButtonRef}
-                className={buttonCss.button}
-                onClick={handleSettingsClick}
-              >
+              <button ref={settingsButtonRef} className={buttonCss.button} onClick={handleSettingsClick}>
                 ⚙️
               </button>
             </TooltipWrapper>
           </div>
         </div>
 
-        <SettingsDialog
-          open={settingsOpen}
-          onClose={() => setSettings(false)}
-        />
-        <ApiCallHistory
-          isOpen={apiHistoryOpen}
-          onClose={() => setApiHistoryOpen(false)}
-        />
-        <TelemetryViewer
-          isOpen={telemetryOpen}
-          onClose={() => setTelemetryOpen(false)}
-        />
+        <SettingsDialog open={settingsOpen} onClose={() => setSettings(false)} />
+        <ApiCallHistory isOpen={apiHistoryOpen} onClose={() => setApiHistoryOpen(false)} />
+        <TelemetryViewer isOpen={telemetryOpen} onClose={() => setTelemetryOpen(false)} />
       </footer>
     );
   } catch (error) {

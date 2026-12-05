@@ -8,12 +8,12 @@
 // ===========================
 
 export const PROTOCOL_NAMES: { [key: number]: string } = {
-  1: 'ICMP',
-  6: 'TCP',
-  17: 'UDP',
-  47: 'GRE',
-  50: 'ESP',
-  89: 'OSPF'
+  1: "ICMP",
+  6: "TCP",
+  17: "UDP",
+  47: "GRE",
+  50: "ESP",
+  89: "OSPF",
 };
 
 // ===========================
@@ -21,11 +21,11 @@ export const PROTOCOL_NAMES: { [key: number]: string } = {
 // ===========================
 
 export const formatBytes = (bytes: number): string => {
-  if (bytes === 0) return '0 B';
+  if (bytes === 0) return "0 B";
   const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
+  const sizes = ["B", "KB", "MB", "GB", "TB"];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+  return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
 };
 
 export const formatRate = (value: number, unit: string): string => {
@@ -53,7 +53,7 @@ export const formatTimestamp = (timestamp: string): string => {
  * @example stripCIDR('192.168.1.1') // '192.168.1.1'
  */
 export const stripCIDR = (ip: string): string => {
-  return ip.split('/')[0];
+  return ip.split("/")[0];
 };
 
 // ===========================
@@ -65,22 +65,22 @@ export const stripCIDR = (ip: string): string => {
  * Handles both numeric (6) and string ('Established') formats
  */
 export const isBGPEstablished = (state: number | string): boolean => {
-  return state === 6 || state === 'Established';
+  return state === 6 || state === "Established";
 };
 
 /**
  * Gets a human-readable BGP state name
  */
 export const getBGPStateName = (state: number | string): string => {
-  if (typeof state === 'string') return state;
+  if (typeof state === "string") return state;
 
   const stateNames: { [key: number]: string } = {
-    1: 'Idle',
-    2: 'Connect',
-    3: 'Active',
-    4: 'OpenSent',
-    5: 'OpenConfirm',
-    6: 'Established'
+    1: "Idle",
+    2: "Connect",
+    3: "Active",
+    4: "OpenSent",
+    5: "OpenConfirm",
+    6: "Established",
   };
 
   return stateNames[state] || `Unknown (${state})`;
@@ -174,22 +174,22 @@ export const applyHpingPreset = (preset: string, currentParams: any) => {
   const updates = { ...currentParams, preset };
 
   switch (preset) {
-    case 'SYN Flood':
+    case "SYN Flood":
       return { ...updates, syn: true, flood: true, verbose: true };
-    case 'UDP Flood':
-      return { ...updates, protocol: 'udp', flood: true, verbose: true };
-    case 'ICMP Flood':
-      return { ...updates, protocol: 'icmp', flood: true, verbose: true };
-    case 'Random Source SYN Flood':
+    case "UDP Flood":
+      return { ...updates, protocol: "udp", flood: true, verbose: true };
+    case "ICMP Flood":
+      return { ...updates, protocol: "icmp", flood: true, verbose: true };
+    case "Random Source SYN Flood":
       return { ...updates, syn: true, flood: true, randSource: true, verbose: true };
-    case 'All out Traffic':
-      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: 'u1', count: 300000000 };
-    case 'High Traffic':
-      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: 'u20', count: 30000000 };
-    case 'Medium Traffic':
-      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: 'u370', count: 3000000 };
-    case 'Low Traffic':
-      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: 'u350', count: 22500 };
+    case "All out Traffic":
+      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: "u1", count: 300000000 };
+    case "High Traffic":
+      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: "u20", count: 30000000 };
+    case "Medium Traffic":
+      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: "u370", count: 3000000 };
+    case "Low Traffic":
+      return { ...updates, syn: true, flood: true, verbose: true, frag: true, interval: "u350", count: 22500 };
     default:
       return updates;
   }
@@ -204,16 +204,16 @@ export const buildToolOptions = (
   traceParams: any,
   iperfParams: any,
   hpingParams: any,
-  curlParams: any
+  curlParams: any,
 ): Record<string, any> => {
   switch (tool) {
-    case 'ping':
+    case "ping":
       return pingParams;
-    case 'traceroute':
+    case "traceroute":
       return traceParams;
-    case 'iperf':
+    case "iperf":
       return iperfParams;
-    case 'hping':
+    case "hping":
       return {
         protocol: hpingParams.protocol,
         count: hpingParams.count,
@@ -227,9 +227,9 @@ export const buildToolOptions = (
         rand_source: hpingParams.randSource,
         source_port: hpingParams.sourcePort,
         dest_port: hpingParams.destPort,
-        firewall_id: hpingParams.firewallId
+        firewall_id: hpingParams.firewallId,
       };
-    case 'curl':
+    case "curl":
       return {
         path: curlParams.path,
         method: curlParams.method,
@@ -243,7 +243,7 @@ export const buildToolOptions = (
         verbose: curlParams.verbose,
         show_headers: curlParams.showHeaders,
         very_verbose: curlParams.veryVerbose,
-        insecure: curlParams.insecure
+        insecure: curlParams.insecure,
       };
     default:
       return {};

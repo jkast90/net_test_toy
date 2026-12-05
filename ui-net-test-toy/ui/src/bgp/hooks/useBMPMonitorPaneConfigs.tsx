@@ -3,17 +3,17 @@
  * Extracts the availablePanes configuration from BMPMonitor.tsx
  */
 
-import React from 'react';
-import { type PaneConfig } from '../../_common/components';
+import React from "react";
+import { type PaneConfig } from "../../_common/components";
 import {
   BMPPeersPane,
   BMPFlowSpecRulesPane,
   BMPConfigurationPane,
   BMPStatisticsPane,
-  BMPRoutesPane
-} from '../components/BMPMonitor';
-import { ActiveFlowSpecMitigationsPane } from '../components/Builder';
-import type { TriggeredEvent } from '../components/Builder/builderTypes';
+  BMPRoutesPane,
+} from "../components/BMPMonitor";
+import { ActiveFlowSpecMitigationsPane } from "../components/Builder";
+import type { TriggeredEvent } from "../components/Builder/builderTypes";
 
 export interface UseBMPMonitorPaneConfigsOptions {
   // Data
@@ -60,14 +60,14 @@ export const useBMPMonitorPaneConfigs = (options: UseBMPMonitorPaneConfigsOption
     onConfigure,
     onDeleteFlowSpecRule,
     onRuleAdded,
-    onCancelMitigation
+    onCancelMitigation,
   } = options;
 
   return [
     {
-      id: 'bmp-config',
-      title: 'BMP Configuration',
-      category: 'Configuration',
+      id: "bmp-config",
+      title: "BMP Configuration",
+      category: "Configuration",
       component: (
         <BMPConfigurationPane
           key="bmp-config"
@@ -77,36 +77,24 @@ export const useBMPMonitorPaneConfigs = (options: UseBMPMonitorPaneConfigsOption
           configMessage={configMessage}
           onConfigure={onConfigure}
         />
-      )
+      ),
     },
     {
-      id: 'bmp-peers',
-      title: 'BMP Monitored Peers',
-      category: 'Monitoring',
-      component: (
-        <BMPPeersPane
-          key="bmp-peers"
-          peers={peers}
-          loading={loading.peers}
-        />
-      )
+      id: "bmp-peers",
+      title: "BMP Monitored Peers",
+      category: "Monitoring",
+      component: <BMPPeersPane key="bmp-peers" peers={peers} loading={loading.peers} />,
     },
     {
-      id: 'bmp-routes',
-      title: 'BMP Routes',
-      category: 'Monitoring',
-      component: (
-        <BMPRoutesPane
-          key="bmp-routes"
-          routes={routes}
-          loading={loading.routes}
-        />
-      )
+      id: "bmp-routes",
+      title: "BMP Routes",
+      category: "Monitoring",
+      component: <BMPRoutesPane key="bmp-routes" routes={routes} loading={loading.routes} />,
     },
     {
-      id: 'flowspec-rules',
-      title: 'FlowSpec Rules',
-      category: 'FlowSpec',
+      id: "flowspec-rules",
+      title: "FlowSpec Rules",
+      category: "FlowSpec",
       component: (
         <BMPFlowSpecRulesPane
           key="flowspec-rules"
@@ -115,12 +103,12 @@ export const useBMPMonitorPaneConfigs = (options: UseBMPMonitorPaneConfigsOption
           onDeleteRule={onDeleteFlowSpecRule}
           onRuleAdded={onRuleAdded}
         />
-      )
+      ),
     },
     {
-      id: 'flowspec-mitigations',
-      title: 'Active FlowSpec Mitigations',
-      category: 'FlowSpec',
+      id: "flowspec-mitigations",
+      title: "Active FlowSpec Mitigations",
+      category: "FlowSpec",
       component: (
         <ActiveFlowSpecMitigationsPane
           key="flowspec-mitigations"
@@ -129,19 +117,13 @@ export const useBMPMonitorPaneConfigs = (options: UseBMPMonitorPaneConfigsOption
           cancelingMitigation={cancelingMitigation}
           onCancelMitigation={onCancelMitigation}
         />
-      )
+      ),
     },
     {
-      id: 'bmp-stats',
-      title: 'BMP Statistics',
-      category: 'Monitoring',
-      component: (
-        <BMPStatisticsPane
-          key="bmp-stats"
-          stats={statsSummary}
-          loading={loading.stats}
-        />
-      )
-    }
+      id: "bmp-stats",
+      title: "BMP Statistics",
+      category: "Monitoring",
+      component: <BMPStatisticsPane key="bmp-stats" stats={statsSummary} loading={loading.stats} />,
+    },
   ];
 };

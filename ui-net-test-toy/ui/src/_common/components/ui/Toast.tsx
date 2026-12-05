@@ -1,9 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import styles from './Toast.module.css';
+import React, { useEffect, useState } from "react";
+import styles from "./Toast.module.css";
 
 export interface ToastMessage {
   id: string;
-  type: 'success' | 'error' | 'info' | 'warning';
+  type: "success" | "error" | "info" | "warning";
   text: string;
   duration?: number;
 }
@@ -32,24 +32,17 @@ export const Toast: React.FC<ToastProps> = ({ toast, onDismiss }) => {
   };
 
   return (
-    <div
-      className={`${styles.toast} ${styles[toast.type]} ${isExiting ? styles.exiting : ''}`}
-      role="alert"
-    >
+    <div className={`${styles.toast} ${styles[toast.type]} ${isExiting ? styles.exiting : ""}`} role="alert">
       <div className={styles.content}>
         <span className={styles.icon}>
-          {toast.type === 'success' && '✓'}
-          {toast.type === 'error' && '✕'}
-          {toast.type === 'warning' && '⚠'}
-          {toast.type === 'info' && 'ℹ'}
+          {toast.type === "success" && "✓"}
+          {toast.type === "error" && "✕"}
+          {toast.type === "warning" && "⚠"}
+          {toast.type === "info" && "ℹ"}
         </span>
         <span className={styles.message}>{toast.text}</span>
       </div>
-      <button
-        className={styles.closeButton}
-        onClick={handleClose}
-        aria-label="Close notification"
-      >
+      <button className={styles.closeButton} onClick={handleClose} aria-label="Close notification">
         ✕
       </button>
     </div>

@@ -1,5 +1,5 @@
-import React from 'react';
-import styles from './DashboardPane.module.css';
+import React from "react";
+import styles from "./DashboardPane.module.css";
 
 interface DashboardPaneProps {
   title: string;
@@ -23,7 +23,7 @@ export const DashboardPane: React.FC<DashboardPaneProps> = ({
   children,
   actions,
   loading = false,
-  className = '',
+  className = "",
   width,
   style,
   bodyStyle,
@@ -40,8 +40,8 @@ export const DashboardPane: React.FC<DashboardPaneProps> = ({
       style={{
         width: width || undefined,
         opacity: dragOpacity,
-        transition: 'opacity 0.2s',
-        ...style
+        transition: "opacity 0.2s",
+        ...style,
       }}
       onDragOver={onDragOver}
       onDrop={onDrop}
@@ -51,17 +51,13 @@ export const DashboardPane: React.FC<DashboardPaneProps> = ({
         draggable={draggable}
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
-        style={draggable ? { cursor: 'grab' } : undefined}
+        style={draggable ? { cursor: "grab" } : undefined}
       >
         <h3 className={styles.paneTitle}>{title}</h3>
         {actions && <div className={styles.paneActions}>{actions}</div>}
       </div>
       <div className={styles.paneBody} style={bodyStyle}>
-        {loading ? (
-          <div className={styles.loading}>Loading...</div>
-        ) : (
-          children
-        )}
+        {loading ? <div className={styles.loading}>Loading...</div> : children}
       </div>
     </div>
   );

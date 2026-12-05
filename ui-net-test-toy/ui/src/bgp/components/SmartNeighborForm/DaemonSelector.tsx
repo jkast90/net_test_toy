@@ -2,9 +2,9 @@
  * Reusable daemon selector dropdown component
  */
 
-import React from 'react';
-import { DaemonInfo } from '../../hooks';
-import styles from '../Forms.module.css';
+import React from "react";
+import { DaemonInfo } from "../../hooks";
+import styles from "../Forms.module.css";
 
 interface DaemonSelectorProps {
   id: string;
@@ -23,11 +23,13 @@ export const DaemonSelector: React.FC<DaemonSelectorProps> = ({
   onChange,
   availableDaemons,
   disabledValue,
-  required = true
+  required = true,
 }) => {
   return (
     <div className={styles.formGroup}>
-      <label htmlFor={id}>{label} {required && '*'}</label>
+      <label htmlFor={id}>
+        {label} {required && "*"}
+      </label>
       <select
         id={id}
         value={value}
@@ -39,11 +41,7 @@ export const DaemonSelector: React.FC<DaemonSelectorProps> = ({
         {availableDaemons.map((d) => {
           const uniqueKey = `${d.client.id}-${d.daemon.type}-${d.routerId}`;
           return (
-            <option
-              key={uniqueKey}
-              value={uniqueKey}
-              disabled={uniqueKey === disabledValue}
-            >
+            <option key={uniqueKey} value={uniqueKey} disabled={uniqueKey === disabledValue}>
               {d.routerId} - {d.client.name} ({d.daemon.type.toUpperCase()})
             </option>
           );

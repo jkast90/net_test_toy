@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef } from "react";
 
 /**
  * Options for useAsyncMutation
@@ -116,16 +116,9 @@ export interface UseAsyncMutationResult<TArgs, TResult> {
  */
 export function useAsyncMutation<TArgs = void, TResult = unknown>(
   mutationFn: (args: TArgs) => Promise<TResult>,
-  options: UseAsyncMutationOptions<TArgs, TResult> = {}
+  options: UseAsyncMutationOptions<TArgs, TResult> = {},
 ): UseAsyncMutationResult<TArgs, TResult> {
-  const {
-    onSuccess,
-    onError,
-    onSettled,
-    throwOnError = false,
-    resetOnSuccess = false,
-    debounce = 0
-  } = options;
+  const { onSuccess, onError, onSettled, throwOnError = false, resetOnSuccess = false, debounce = 0 } = options;
 
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -154,52 +147,55 @@ export function useAsyncMutation<TArgs = void, TResult = unknown>(
     setData(null);
   }, []);
 
-  const executeMutation = useCallback(async (args: TArgs): Promise<TResult | null> => {
-    setIsLoading(true);
-    setIsSuccess(false);
-    setIsError(false);
-    setError(null);
+  const executeMutation = useCallback(
+    async (args: TArgs): Promise<TResult | null> => {
+      setIsLoading(true);
+      setIsSuccess(false);
+      setIsError(false);
+      setError(null);
 
-    try {
-      const result = await mutationFnRef.current(args);
+      try {
+        const result = await mutationFnRef.current(args);
 
-      setData(result);
-      setIsSuccess(true);
+        setData(result);
+        setIsSuccess(true);
 
-      // Call onSuccess callback
-      await onSuccessRef.current?.(result, args);
+        // Call onSuccess callback
+        await onSuccessRef.current?.(result, args);
 
-      // Call onSettled callback
-      onSettledRef.current?.(result, null, args);
+        // Call onSettled callback
+        onSettledRef.current?.(result, null, args);
 
-      // Reset state if configured
-      if (resetOnSuccess) {
-        setTimeout(reset, 0);
+        // Reset state if configured
+        if (resetOnSuccess) {
+          setTimeout(reset, 0);
+        }
+
+        return result;
+      } catch (err) {
+        const error = err instanceof Error ? err : new Error("Unknown error occurred");
+
+        setError(error);
+        setIsError(true);
+
+        // Call onError callback
+        onErrorRef.current?.(error, args);
+
+        // Call onSettled callback
+        onSettledRef.current?.(null, error, args);
+
+        // Throw error if configured
+        if (throwOnError) {
+          throw error;
+        }
+
+        return null;
+      } finally {
+        setIsLoading(false);
       }
-
-      return result;
-    } catch (err) {
-      const error = err instanceof Error ? err : new Error('Unknown error occurred');
-
-      setError(error);
-      setIsError(true);
-
-      // Call onError callback
-      onErrorRef.current?.(error, args);
-
-      // Call onSettled callback
-      onSettledRef.current?.(null, error, args);
-
-      // Throw error if configured
-      if (throwOnError) {
-        throw error;
-      }
-
-      return null;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [throwOnError, resetOnSuccess, reset]);
+    },
+    [throwOnError, resetOnSuccess, reset],
+  );
 
   const mutateAsync = useCallback(
     async (args: TArgs): Promise<TResult | null> => {
@@ -220,7 +216,7 @@ export function useAsyncMutation<TArgs = void, TResult = unknown>(
 
       return executeMutation(args);
     },
-    [debounce, executeMutation]
+    [debounce, executeMutation],
   );
 
   // Alias for mutateAsync that throws errors
@@ -228,7 +224,7 @@ export function useAsyncMutation<TArgs = void, TResult = unknown>(
     async (args: TArgs): Promise<TResult | null> => {
       return mutateAsync(args);
     },
-    [mutateAsync]
+    [mutateAsync],
   );
 
   return {
@@ -240,7 +236,7 @@ export function useAsyncMutation<TArgs = void, TResult = unknown>(
     error,
     data,
     reset,
-    setIsLoading
+    setIsLoading,
   };
 }
 
@@ -259,29 +255,26 @@ export function useAsyncMutation<TArgs = void, TResult = unknown>(
  */
 export function useSimpleAsyncMutation<TResult = unknown>(
   mutationFn: () => Promise<TResult>,
-  options: Omit<UseAsyncMutationOptions<void, TResult>, 'onSuccess' | 'onError'> & {
+  options: Omit<UseAsyncMutationOptions<void, TResult>, "onSuccess" | "onError"> & {
     onSuccess?: (result: TResult) => void | Promise<void>;
     onError?: (error: Error) => void;
-  } = {}
-): Omit<UseAsyncMutationResult<void, TResult>, 'mutate' | 'mutateAsync'> & {
+  } = {},
+): Omit<UseAsyncMutationResult<void, TResult>, "mutate" | "mutateAsync"> & {
   mutate: () => Promise<TResult | null>;
   mutateAsync: () => Promise<TResult | null>;
 } {
   const { onSuccess, onError, ...restOptions } = options;
 
-  const mutation = useAsyncMutation<void, TResult>(
-    mutationFn,
-    {
-      ...restOptions,
-      onSuccess: onSuccess ? (result) => onSuccess(result) : undefined,
-      onError: onError ? (error) => onError(error) : undefined
-    }
-  );
+  const mutation = useAsyncMutation<void, TResult>(mutationFn, {
+    ...restOptions,
+    onSuccess: onSuccess ? (result) => onSuccess(result) : undefined,
+    onError: onError ? (error) => onError(error) : undefined,
+  });
 
   return {
     ...mutation,
     mutate: () => mutation.mutate(undefined as void),
-    mutateAsync: () => mutation.mutateAsync(undefined as void)
+    mutateAsync: () => mutation.mutateAsync(undefined as void),
   };
 }
 
@@ -309,16 +302,11 @@ export function useSimpleAsyncMutation<TResult = unknown>(
  * if (operations.isAnyLoading) { ... }
  * ```
  */
-export function useMultiMutation<
-  TMutations extends Record<string, (args: any) => Promise<any>>
->(
+export function useMultiMutation<TMutations extends Record<string, (args: any) => Promise<any>>>(
   mutations: TMutations,
-  sharedOptions: Partial<UseAsyncMutationOptions<any, any>> = {}
+  sharedOptions: Partial<UseAsyncMutationOptions<any, any>> = {},
 ): {
-  [K in keyof TMutations]: UseAsyncMutationResult<
-    Parameters<TMutations[K]>[0],
-    Awaited<ReturnType<TMutations[K]>>
-  >;
+  [K in keyof TMutations]: UseAsyncMutationResult<Parameters<TMutations[K]>[0], Awaited<ReturnType<TMutations[K]>>>;
 } & {
   isAnyLoading: boolean;
   hasAnyError: boolean;
@@ -347,6 +335,6 @@ export function useMultiMutation<
     ...mutationHooks,
     isAnyLoading,
     hasAnyError,
-    reset: resetAll
+    reset: resetAll,
   };
 }

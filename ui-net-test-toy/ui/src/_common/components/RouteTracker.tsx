@@ -65,12 +65,7 @@ export default function RouteTracker() {
       const savedRoute = localStorage.getItem("lastVisitedRoute");
 
       // Don't overwrite saved route if we're on "/" and have a valid saved route
-      if (
-        location.pathname === "/" &&
-        savedRoute &&
-        savedRoute !== "/" &&
-        savedRoute !== "/auth"
-      ) {
+      if (location.pathname === "/" && savedRoute && savedRoute !== "/" && savedRoute !== "/auth") {
         // console.log(
         //   '[RouteTracker] Skipping save of "/" - restoration pending for:',
         //   savedRoute,
@@ -82,10 +77,7 @@ export default function RouteTracker() {
       //   "[RouteTracker] Saving route during navigation:",
       //   location.pathname + location.search,
       // );
-      localStorage.setItem(
-        "lastVisitedRoute",
-        location.pathname + location.search,
-      );
+      localStorage.setItem("lastVisitedRoute", location.pathname + location.search);
       // console.log(
       //   "[RouteTracker] Saved! localStorage now contains:",
       //   localStorage.getItem("lastVisitedRoute"),

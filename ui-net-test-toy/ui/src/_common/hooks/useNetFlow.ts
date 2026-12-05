@@ -3,9 +3,9 @@
  * Custom hooks for NetFlow data collection and analysis operations
  */
 
-import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
-import { useAsyncMutation } from './useAsyncMutation';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { useEffect, useRef, useCallback, useMemo, useState } from "react";
+import { useAsyncMutation } from "./useAsyncMutation";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
   fetchNetFlowData,
   fetchNetFlowRecords,
@@ -38,17 +38,17 @@ import {
   setMaxBufferSize,
   setPollInterval,
   clearErrors,
-  resetNetFlowState
-} from '../store/slices/netflowSlice';
-import { netflowService } from '../services/netflow/netflowService';
-import { RootState } from '../store/store';
+  resetNetFlowState,
+} from "../store/slices/netflowSlice";
+import { netflowService } from "../services/netflow/netflowService";
+import { RootState } from "../store/store";
 import {
   NetFlowRecord,
   NetFlowAlert,
   NetFlowCollectorConfig,
   NetFlowFilter,
-  NetFlowAggregation
-} from '../services/netflow/types';
+  NetFlowAggregation,
+} from "../services/netflow/types";
 
 /**
  * Main NetFlow hook - provides access to NetFlow state and operations
@@ -62,70 +62,70 @@ export const useNetFlow = () => {
     (clientUrl?: string, filter?: NetFlowFilter) => {
       return dispatch(fetchNetFlowData({ clientUrl, filter }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadRecords = useCallback(
     (filter?: NetFlowFilter, clientUrl?: string) => {
       return dispatch(fetchNetFlowRecords({ filter, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadStats = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchNetFlowStats(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadExporters = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchNetFlowExporters(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadAlerts = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchNetFlowAlerts(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadAnalysis = useCallback(
     (aggregation?: NetFlowAggregation, filter?: NetFlowFilter, clientUrl?: string) => {
       return dispatch(fetchNetFlowAnalysis({ aggregation, filter, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadTimeSeries = useCallback(
     (interval?: string, duration?: string, clientUrl?: string) => {
       return dispatch(fetchNetFlowTimeSeries({ interval, duration, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadCollectorConfig = useCallback(
     (clientUrl?: string) => {
       return dispatch(fetchNetFlowCollectorConfig(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadMultiClientData = useCallback(
     (clientUrls: string[], filter?: NetFlowFilter) => {
       return dispatch(fetchMultiClientNetFlowData({ clientUrls, filter }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const loadAggregatedAnalysis = useCallback(
     (clientUrls: string[], aggregation?: NetFlowAggregation, filter?: NetFlowFilter) => {
       return dispatch(fetchAggregatedNetFlowAnalysis({ clientUrls, aggregation, filter }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   // Mutations
@@ -133,63 +133,66 @@ export const useNetFlow = () => {
     (config: Partial<NetFlowCollectorConfig>, clientUrl?: string) => {
       return dispatch(startNetFlowCollector({ config, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const stopCollector = useCallback(
     (clientUrl?: string) => {
       return dispatch(stopNetFlowCollector(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updateConfig = useCallback(
     (config: Partial<NetFlowCollectorConfig>, clientUrl?: string) => {
       return dispatch(updateNetFlowCollectorConfig({ config, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const clearData = useCallback(
     (clientUrl?: string) => {
       return dispatch(clearNetFlowData(clientUrl));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const createAlert = useCallback(
-    (alert: Omit<NetFlowAlert, 'id' | 'created_at' | 'updated_at' | 'last_triggered' | 'trigger_count'>, clientUrl?: string) => {
+    (
+      alert: Omit<NetFlowAlert, "id" | "created_at" | "updated_at" | "last_triggered" | "trigger_count">,
+      clientUrl?: string,
+    ) => {
       return dispatch(createNetFlowAlert({ alert, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updateAlert = useCallback(
     (alertId: string, updates: Partial<NetFlowAlert>, clientUrl?: string) => {
       return dispatch(updateNetFlowAlert({ alertId, updates, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const deleteAlert = useCallback(
     (alertId: string, clientUrl?: string) => {
       return dispatch(deleteNetFlowAlert({ alertId, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const testAlert = useCallback(
     (alertId: string, clientUrl?: string) => {
       return dispatch(testNetFlowAlert({ alertId, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const exportData = useCallback(
-    (format: 'csv' | 'json' | 'pcap', filter?: NetFlowFilter, clientUrl?: string) => {
+    (format: "csv" | "json" | "pcap", filter?: NetFlowFilter, clientUrl?: string) => {
       return dispatch(exportNetFlowData({ format, filter, clientUrl }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   // UI Actions
@@ -197,28 +200,28 @@ export const useNetFlow = () => {
     (exporterId: string | null) => {
       dispatch(setSelectedExporter(exporterId));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updateFilter = useCallback(
     (filter: NetFlowFilter) => {
       dispatch(setFilter(filter));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updateAggregation = useCallback(
     (aggregation: NetFlowAggregation | null) => {
       dispatch(setAggregation(aggregation));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const enableStreaming = useCallback(
     (enabled: boolean) => {
       dispatch(setStreamingEnabled(enabled));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const clearBuffer = useCallback(() => {
@@ -229,14 +232,14 @@ export const useNetFlow = () => {
     (size: number) => {
       dispatch(setMaxBufferSize(size));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const updatePollInterval = useCallback(
     (interval: number) => {
       dispatch(setPollInterval(interval));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const clearAllErrors = useCallback(() => {
@@ -283,18 +286,14 @@ export const useNetFlow = () => {
     updateBufferSize,
     updatePollInterval,
     clearAllErrors,
-    reset
+    reset,
   };
 };
 
 /**
  * Hook for NetFlow polling - automatically fetches NetFlow data at regular intervals
  */
-export const useNetFlowPolling = (
-  enabled: boolean = true,
-  clientUrl?: string,
-  customInterval?: number
-) => {
+export const useNetFlowPolling = (enabled: boolean = true, clientUrl?: string, customInterval?: number) => {
   const dispatch = useAppDispatch();
   const { pollInterval } = useAppSelector((state: RootState) => state.netflow);
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
@@ -332,11 +331,7 @@ export const useNetFlowPolling = (
 /**
  * Hook for NetFlow WebSocket streaming
  */
-export const useNetFlowStream = (
-  enabled: boolean = true,
-  filter?: NetFlowFilter,
-  clientUrl?: string
-) => {
+export const useNetFlowStream = (enabled: boolean = true, filter?: NetFlowFilter, clientUrl?: string) => {
   const dispatch = useAppDispatch();
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -345,7 +340,7 @@ export const useNetFlowStream = (
     (record: NetFlowRecord) => {
       dispatch(addNetFlowRecord(record));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const connect = useCallback(() => {
@@ -405,7 +400,7 @@ export const useNetFlowStream = (
   return {
     connect,
     disconnect,
-    isConnected: wsRef.current?.readyState === WebSocket.OPEN
+    isConnected: wsRef.current?.readyState === WebSocket.OPEN,
   };
 };
 
@@ -420,7 +415,7 @@ export const useFilteredNetFlowData = () => {
       return records;
     }
 
-    return records.filter(record => {
+    return records.filter((record) => {
       if (filter.source_ip && !record.source_ip.includes(filter.source_ip)) {
         return false;
       }
@@ -454,12 +449,12 @@ export const useFilteredNetFlowData = () => {
       return exporters;
     }
 
-    return exporters.filter(exporter => exporter.ip_address.includes(filter.source_ip!));
+    return exporters.filter((exporter) => exporter.ip_address.includes(filter.source_ip!));
   }, [exporters, filter]);
 
   return {
     filteredRecords,
-    filteredExporters
+    filteredExporters,
   };
 };
 
@@ -467,9 +462,9 @@ export const useFilteredNetFlowData = () => {
  * Hook for NetFlow analysis
  */
 export const useNetFlowAnalysis = (
-  aggregationType: NetFlowAggregation['type'] = 'source',
-  interval: NetFlowAggregation['interval'] = '5m',
-  topN: number = 10
+  aggregationType: NetFlowAggregation["type"] = "source",
+  interval: NetFlowAggregation["interval"] = "5m",
+  topN: number = 10,
 ) => {
   const dispatch = useAppDispatch();
   const { analysis, loading, errors } = useAppSelector((state: RootState) => state.netflow);
@@ -479,11 +474,11 @@ export const useNetFlowAnalysis = (
       const aggregation: NetFlowAggregation = {
         type: aggregationType,
         interval,
-        top_n: topN
+        top_n: topN,
       };
       return dispatch(fetchNetFlowAnalysis({ aggregation, filter, clientUrl }));
     },
-    [dispatch, aggregationType, interval, topN]
+    [dispatch, aggregationType, interval, topN],
   );
 
   const topTalkers = useMemo(() => {
@@ -491,9 +486,7 @@ export const useNetFlowAnalysis = (
       return [];
     }
 
-    return analysis.top_conversations
-      .sort((a, b) => b.bytes - a.bytes)
-      .slice(0, topN);
+    return analysis.top_conversations.sort((a, b) => b.bytes - a.bytes).slice(0, topN);
   }, [analysis, topN]);
 
   const protocolBreakdown = useMemo(() => {
@@ -501,8 +494,7 @@ export const useNetFlowAnalysis = (
       return [];
     }
 
-    return analysis.protocol_distribution
-      .sort((a, b) => b.percentage - a.percentage);
+    return analysis.protocol_distribution.sort((a, b) => b.percentage - a.percentage);
   }, [analysis]);
 
   return {
@@ -511,7 +503,7 @@ export const useNetFlowAnalysis = (
     protocolBreakdown,
     loading: loading.analysis,
     error: errors.analysis,
-    loadAnalysis
+    loadAnalysis,
   };
 };
 
@@ -530,17 +522,17 @@ export const useNetFlowConfig = (clientUrl?: string) => {
     isLoading: isConfiguring,
     error: configError,
     data: configData,
-    reset: resetConfig
+    reset: resetConfig,
   } = useAsyncMutation(
     async (params: { targets: any[]; config: { address: string; port: number } }) => {
       const { targets, config } = params;
 
       if (targets.length === 0) {
-        throw new Error('No daemons selected');
+        throw new Error("No daemons selected");
       }
 
       // Import the service dynamically to avoid circular deps
-      const { netflowConfigService } = await import('../services/netflowConfigService');
+      const { netflowConfigService } = await import("../services/netflowConfigService");
 
       const results = await netflowConfigService.configureNetFlowOnTargets(targets, config);
       const message = netflowConfigService.buildConfigurationMessage(results);
@@ -572,8 +564,8 @@ export const useNetFlowConfig = (clientUrl?: string) => {
         messageTimeoutRef.current = setTimeout(() => {
           setConfigMessage(null);
         }, 5000);
-      }
-    }
+      },
+    },
   );
 
   // Cleanup timeout on unmount
@@ -598,7 +590,7 @@ export const useNetFlowConfig = (clientUrl?: string) => {
     (url?: string) => {
       return dispatch(fetchNetFlowData({ clientUrl: url || clientUrl }));
     },
-    [dispatch, clientUrl]
+    [dispatch, clientUrl],
   );
 
   return {
@@ -608,7 +600,7 @@ export const useNetFlowConfig = (clientUrl?: string) => {
     configMessage,
     clearMessage,
     resetConfig,
-    refreshData
+    refreshData,
   };
 };
 
@@ -620,16 +612,16 @@ export const useNetFlowAlerts = () => {
   const { alerts } = useAppSelector((state: RootState) => state.netflow);
 
   const activeAlerts = useMemo(() => {
-    return alerts.filter(alert => alert.enabled);
+    return alerts.filter((alert) => alert.enabled);
   }, [alerts]);
 
   const triggeredAlerts = useMemo(() => {
-    return alerts.filter(alert => alert.last_triggered);
+    return alerts.filter((alert) => alert.last_triggered);
   }, [alerts]);
 
   const alertsByType = useMemo(() => {
     const grouped: Record<string, typeof alerts> = {};
-    alerts.forEach(alert => {
+    alerts.forEach((alert) => {
       const type = alert.condition.type;
       if (!grouped[type]) {
         grouped[type] = [];
@@ -643,7 +635,7 @@ export const useNetFlowAlerts = () => {
     alerts,
     activeAlerts,
     triggeredAlerts,
-    alertsByType
+    alertsByType,
   };
 };
 
@@ -655,5 +647,5 @@ export default {
   useFilteredNetFlowData,
   useNetFlowAnalysis,
   useNetFlowAlerts,
-  useNetFlowConfig
+  useNetFlowConfig,
 };

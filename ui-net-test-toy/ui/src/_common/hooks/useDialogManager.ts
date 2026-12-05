@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo } from "react";
 
 /**
  * Configuration for a single dialog
@@ -96,19 +96,15 @@ export interface UseDialogManagerResult {
  * console.log(dialogs.editForm.data); // { id: '123', name: 'Item' }
  * ```
  */
-export function useDialogManager(
-  dialogConfigs: Record<string, DialogConfig> = {}
-): UseDialogManagerResult {
+export function useDialogManager(dialogConfigs: Record<string, DialogConfig> = {}): UseDialogManagerResult {
   // Internal state: { dialogName: { isOpen: boolean, data: any } }
-  const [dialogStates, setDialogStates] = useState<
-    Record<string, { isOpen: boolean; data: any }>
-  >(() => {
+  const [dialogStates, setDialogStates] = useState<Record<string, { isOpen: boolean; data: any }>>(() => {
     const initial: Record<string, { isOpen: boolean; data: any }> = {};
 
     Object.entries(dialogConfigs).forEach(([name, config]) => {
       initial[name] = {
         isOpen: config.initialOpen || false,
-        data: config.data || null
+        data: config.data || null,
       };
     });
 
@@ -116,76 +112,85 @@ export function useDialogManager(
   });
 
   // Open a dialog
-  const open = useCallback((dialogName: string, data?: any) => {
-    setDialogStates(prev => ({
-      ...prev,
-      [dialogName]: {
-        isOpen: true,
-        data: data !== undefined ? data : prev[dialogName]?.data || null
-      }
-    }));
-
-    // Call onOpen callback if provided
-    dialogConfigs[dialogName]?.onOpen?.();
-  }, [dialogConfigs]);
-
-  // Close a dialog
-  const close = useCallback((dialogName: string) => {
-    setDialogStates(prev => ({
-      ...prev,
-      [dialogName]: {
-        ...prev[dialogName],
-        isOpen: false
-      }
-    }));
-
-    // Call onClose callback if provided
-    dialogConfigs[dialogName]?.onClose?.();
-  }, [dialogConfigs]);
-
-  // Toggle a dialog
-  const toggle = useCallback((dialogName: string) => {
-    setDialogStates(prev => {
-      const currentState = prev[dialogName];
-      const willBeOpen = !currentState?.isOpen;
-
-      // Call appropriate callback
-      if (willBeOpen) {
-        dialogConfigs[dialogName]?.onOpen?.();
-      } else {
-        dialogConfigs[dialogName]?.onClose?.();
-      }
-
-      return {
+  const open = useCallback(
+    (dialogName: string, data?: any) => {
+      setDialogStates((prev) => ({
         ...prev,
         [dialogName]: {
-          ...currentState,
-          isOpen: willBeOpen
+          isOpen: true,
+          data: data !== undefined ? data : prev[dialogName]?.data || null,
+        },
+      }));
+
+      // Call onOpen callback if provided
+      dialogConfigs[dialogName]?.onOpen?.();
+    },
+    [dialogConfigs],
+  );
+
+  // Close a dialog
+  const close = useCallback(
+    (dialogName: string) => {
+      setDialogStates((prev) => ({
+        ...prev,
+        [dialogName]: {
+          ...prev[dialogName],
+          isOpen: false,
+        },
+      }));
+
+      // Call onClose callback if provided
+      dialogConfigs[dialogName]?.onClose?.();
+    },
+    [dialogConfigs],
+  );
+
+  // Toggle a dialog
+  const toggle = useCallback(
+    (dialogName: string) => {
+      setDialogStates((prev) => {
+        const currentState = prev[dialogName];
+        const willBeOpen = !currentState?.isOpen;
+
+        // Call appropriate callback
+        if (willBeOpen) {
+          dialogConfigs[dialogName]?.onOpen?.();
+        } else {
+          dialogConfigs[dialogName]?.onClose?.();
         }
-      };
-    });
-  }, [dialogConfigs]);
+
+        return {
+          ...prev,
+          [dialogName]: {
+            ...currentState,
+            isOpen: willBeOpen,
+          },
+        };
+      });
+    },
+    [dialogConfigs],
+  );
 
   // Set dialog data without opening
   const setData = useCallback((dialogName: string, data: any) => {
-    setDialogStates(prev => ({
+    setDialogStates((prev) => ({
       ...prev,
       [dialogName]: {
         ...prev[dialogName],
-        data
-      }
+        data,
+      },
     }));
   }, []);
 
   // Close all dialogs
   const closeAll = useCallback(() => {
-    setDialogStates(prev => {
+    setDialogStates((prev) => {
       const newState: Record<string, { isOpen: boolean; data: any }> = {};
 
       Object.entries(prev).forEach(([name, state]) => {
         newState[name] = {
           ...state,
-          isOpen: false
+          isOpen: false,
         };
 
         // Call onClose callbacks
@@ -211,7 +216,7 @@ export function useDialogManager(
         open: (data?: any) => open(name, data),
         close: () => close(name),
         toggle: () => toggle(name),
-        setData: (data: any) => setData(name, data)
+        setData: (data: any) => setData(name, data),
       };
     });
 
@@ -234,7 +239,7 @@ export function useDialogManager(
     toggle,
     closeAll,
     isAnyOpen,
-    openDialogs
+    openDialogs,
   };
 }
 
@@ -255,7 +260,7 @@ export function useDialogManager(
 export function useSimpleDialogManager(dialogNames: string[]): UseDialogManagerResult {
   const config = useMemo(() => {
     const result: Record<string, DialogConfig> = {};
-    dialogNames.forEach(name => {
+    dialogNames.forEach((name) => {
       result[name] = {};
     });
     return result;
@@ -297,7 +302,7 @@ export function useDialogWithData<T = any>() {
   }, []);
 
   const toggle = useCallback(() => {
-    setIsOpen(prev => !prev);
+    setIsOpen((prev) => !prev);
   }, []);
 
   const updateData = useCallback((newData: T) => {
@@ -316,6 +321,6 @@ export function useDialogWithData<T = any>() {
     close,
     toggle,
     setData: updateData,
-    reset
+    reset,
   };
 }

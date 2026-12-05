@@ -3,8 +3,12 @@
  * Manages Docker network data across multiple container manager hosts
  */
 
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { containerManagerService, Network, NetworkCreateParams } from '../../services/containerManager/containerManagerService';
+import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import {
+  containerManagerService,
+  Network,
+  NetworkCreateParams,
+} from "../../services/containerManager/containerManagerService";
 
 export interface DockerNetworksState {
   // Networks grouped by host ID
@@ -30,44 +34,44 @@ const initialState: DockerNetworksState = {
   isDeleting: false,
   error: null,
   mutationError: null,
-  lastFetch: null
+  lastFetch: null,
 };
 
 // Async thunks
 export const fetchDockerNetworks = createAsyncThunk(
-  'dockerNetworks/fetchAll',
+  "dockerNetworks/fetchAll",
   async (hosts: Array<{ url: string; id: string; enabled: boolean }>) => {
     const networksMap = await containerManagerService.getNetworksFromHosts(hosts);
     return networksMap;
-  }
+  },
 );
 
 export const createDockerNetwork = createAsyncThunk(
-  'dockerNetworks/create',
+  "dockerNetworks/create",
   async ({ hostUrl, params }: { hostUrl: string; params: NetworkCreateParams }, { rejectWithValue }) => {
     try {
       await containerManagerService.createNetwork(hostUrl, params);
       return { success: true };
     } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : 'Failed to create network');
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to create network");
     }
-  }
+  },
 );
 
 export const deleteDockerNetwork = createAsyncThunk(
-  'dockerNetworks/delete',
+  "dockerNetworks/delete",
   async ({ hostUrl, networkName }: { hostUrl: string; networkName: string }, { rejectWithValue }) => {
     try {
       await containerManagerService.deleteNetwork(hostUrl, networkName);
       return { success: true };
     } catch (error) {
-      return rejectWithValue(error instanceof Error ? error.message : 'Failed to delete network');
+      return rejectWithValue(error instanceof Error ? error.message : "Failed to delete network");
     }
-  }
+  },
 );
 
 const dockerNetworksSlice = createSlice({
-  name: 'dockerNetworks',
+  name: "dockerNetworks",
   initialState,
   reducers: {
     clearError: (state) => {
@@ -75,7 +79,7 @@ const dockerNetworksSlice = createSlice({
     },
     clearMutationError: (state) => {
       state.mutationError = null;
-    }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -91,7 +95,7 @@ const dockerNetworksSlice = createSlice({
       })
       .addCase(fetchDockerNetworks.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to fetch networks';
+        state.error = action.error.message || "Failed to fetch networks";
       })
 
       // Create network
@@ -104,7 +108,7 @@ const dockerNetworksSlice = createSlice({
       })
       .addCase(createDockerNetwork.rejected, (state, action) => {
         state.isCreating = false;
-        state.mutationError = action.payload as string || 'Failed to create network';
+        state.mutationError = (action.payload as string) || "Failed to create network";
       })
 
       // Delete network
@@ -117,9 +121,9 @@ const dockerNetworksSlice = createSlice({
       })
       .addCase(deleteDockerNetwork.rejected, (state, action) => {
         state.isDeleting = false;
-        state.mutationError = action.payload as string || 'Failed to delete network';
+        state.mutationError = (action.payload as string) || "Failed to delete network";
       });
-  }
+  },
 });
 
 export const { clearError, clearMutationError } = dockerNetworksSlice.actions;

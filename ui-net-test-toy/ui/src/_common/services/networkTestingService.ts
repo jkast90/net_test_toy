@@ -1,8 +1,8 @@
 // Network Testing Service - Handles all network testing operations
-import { fetchWrapper } from '../utils/fetchWrapper';
+import { fetchWrapper } from "../utils/fetchWrapper";
 
 export interface TestParameters {
-  tool: 'ping' | 'traceroute' | 'iperf' | 'hping' | 'curl';
+  tool: "ping" | "traceroute" | "iperf" | "hping" | "curl";
   params: {
     source_ip?: string;
     host: string;
@@ -15,7 +15,7 @@ export interface ActiveTest {
   tool: string;
   host?: string;
   start: string | null;
-  status: 'running' | 'finished';
+  status: "running" | "finished";
   viewers: number;
   params: Record<string, any>;
   source_host?: string;
@@ -24,7 +24,7 @@ export interface ActiveTest {
 export interface TestWebSocketMessage {
   output?: string;
   error?: string;
-  status?: 'running' | 'finished' | 'error';
+  status?: "running" | "finished" | "error";
   tests?: ActiveTest[];
 }
 
@@ -41,10 +41,10 @@ class NetworkTestingService {
   private httpToWsUrl(httpUrl: string, path: string): string {
     try {
       const url = new URL(httpUrl);
-      const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+      const protocol = url.protocol === "https:" ? "wss:" : "ws:";
       return `${protocol}//${url.host}${path}`;
     } catch (error) {
-      console.error('[NetworkTestingService] Invalid URL:', httpUrl, error);
+      console.error("[NetworkTestingService] Invalid URL:", httpUrl, error);
       throw new Error(`Invalid host URL: ${httpUrl}`);
     }
   }
@@ -67,19 +67,19 @@ class NetworkTestingService {
     testRequest: TestParameters,
     onMessage: (data: TestWebSocketMessage) => void,
     onError?: (error: Error) => void,
-    onClose?: () => void
+    onClose?: () => void,
   ): WebSocket {
     // Connect to container manager proxy with host_name query parameter
     const wsUrl = this.httpToWsUrl(containerManagerUrl, `/tools/ws/start?host_name=${encodeURIComponent(hostName)}`);
-    console.log('[NetworkTestingService] Connecting to:', wsUrl);
-    console.log('[NetworkTestingService] Host:', hostName);
-    console.log('[NetworkTestingService] Test request:', testRequest);
+    console.log("[NetworkTestingService] Connecting to:", wsUrl);
+    console.log("[NetworkTestingService] Host:", hostName);
+    console.log("[NetworkTestingService] Test request:", testRequest);
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
-      console.log('[NetworkTestingService] Test WebSocket connected');
+      console.log("[NetworkTestingService] Test WebSocket connected");
       const requestJson = JSON.stringify(testRequest);
-      console.log('[NetworkTestingService] Sending test request:', requestJson);
+      console.log("[NetworkTestingService] Sending test request:", requestJson);
       // Send test request immediately after connection
       ws.send(requestJson);
     };
@@ -95,14 +95,14 @@ class NetworkTestingService {
     };
 
     ws.onerror = (event) => {
-      console.error('[NetworkTestingService] WebSocket error:', event);
+      console.error("[NetworkTestingService] WebSocket error:", event);
       if (onError) {
-        onError(new Error('WebSocket connection error'));
+        onError(new Error("WebSocket connection error"));
       }
     };
 
     ws.onclose = () => {
-      console.log('[NetworkTestingService] Test WebSocket closed');
+      console.log("[NetworkTestingService] Test WebSocket closed");
       if (onClose) {
         onClose();
       }
@@ -118,13 +118,13 @@ class NetworkTestingService {
     containerManagerUrl: string,
     hostName: string,
     onUpdate: (tests: ActiveTest[]) => void,
-    onError?: (error: Error) => void
+    onError?: (error: Error) => void,
   ): WebSocket {
     const wsUrl = this.httpToWsUrl(containerManagerUrl, `/tools/ws/active?host_name=${encodeURIComponent(hostName)}`);
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
-      console.log('[NetworkTestingService] Active tests WebSocket connected');
+      console.log("[NetworkTestingService] Active tests WebSocket connected");
     };
 
     ws.onmessage = (event) => {
@@ -134,19 +134,19 @@ class NetworkTestingService {
           onUpdate(msg.tests);
         }
       } catch (err) {
-        console.error('[NetworkTestingService] Failed to parse active tests:', err);
+        console.error("[NetworkTestingService] Failed to parse active tests:", err);
       }
     };
 
     ws.onerror = (event) => {
-      console.error('[NetworkTestingService] Active tests WebSocket error:', event);
+      console.error("[NetworkTestingService] Active tests WebSocket error:", event);
       if (onError) {
-        onError(new Error('Active tests WebSocket error'));
+        onError(new Error("Active tests WebSocket error"));
       }
     };
 
     ws.onclose = () => {
-      console.log('[NetworkTestingService] Active tests WebSocket closed');
+      console.log("[NetworkTestingService] Active tests WebSocket closed");
       this.activeWebSockets.delete(wsUrl);
     };
 
@@ -161,9 +161,12 @@ class NetworkTestingService {
     testId: string,
     onOutput: (output: string) => void,
     onError?: (error: Error) => void,
-    onClose?: () => void
+    onClose?: () => void,
   ): WebSocket {
-    const wsUrl = this.httpToWsUrl(containerManagerUrl, `/tools/ws/view/${testId}?host_name=${encodeURIComponent(hostName)}`);
+    const wsUrl = this.httpToWsUrl(
+      containerManagerUrl,
+      `/tools/ws/view/${testId}?host_name=${encodeURIComponent(hostName)}`,
+    );
     const ws = new WebSocket(wsUrl);
 
     ws.onopen = () => {
@@ -196,7 +199,10 @@ class NetworkTestingService {
   // Stop a running test
   async stopTest(containerManagerUrl: string, hostName: string, testId: string): Promise<boolean> {
     return new Promise((resolve, reject) => {
-      const wsUrl = this.httpToWsUrl(containerManagerUrl, `/tools/ws/stop/${testId}?host_name=${encodeURIComponent(hostName)}`);
+      const wsUrl = this.httpToWsUrl(
+        containerManagerUrl,
+        `/tools/ws/stop/${testId}?host_name=${encodeURIComponent(hostName)}`,
+      );
       const ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
@@ -212,7 +218,7 @@ class NetworkTestingService {
         } catch (err) {
           console.error(`[NetworkTestingService] Failed to parse stop response:`, err);
           ws.close();
-          reject(new Error('Failed to parse stop response'));
+          reject(new Error("Failed to parse stop response"));
         }
       };
 
@@ -248,56 +254,56 @@ class NetworkTestingService {
 
   // Generate test parameters based on tool and options
   buildTestParameters(
-    tool: 'ping' | 'traceroute' | 'iperf' | 'hping' | 'curl',
+    tool: "ping" | "traceroute" | "iperf" | "hping" | "curl",
     sourceIP: string,
     targetIP: string,
-    options: Record<string, any>
+    options: Record<string, any>,
   ): TestParameters {
     // Backend expects params nested under "params" key
     let toolParams: Record<string, any> = {
       source_ip: sourceIP,
-      host: targetIP
+      host: targetIP,
     };
 
     switch (tool) {
-      case 'ping':
+      case "ping":
         toolParams = {
           ...toolParams,
           count: options.count || 4,
           interval: options.interval || 1,
           size: options.size || 56,
           flood: options.flood || false,
-          verbose: options.verbose || false
+          verbose: options.verbose || false,
         };
         break;
 
-      case 'traceroute':
+      case "traceroute":
         toolParams = {
           ...toolParams,
-          maxHops: options.maxHops || 30
+          maxHops: options.maxHops || 30,
         };
         break;
 
-      case 'iperf':
+      case "iperf":
         toolParams = {
           source_ip: sourceIP,
-          server: targetIP,  // Backend expects 'server' not 'host' for iperf
+          server: targetIP, // Backend expects 'server' not 'host' for iperf
           duration: options.duration || 10,
           parallel: options.parallel || 1,
           reverse: options.reverse || false,
-          protocol: options.protocol || 'tcp',
+          protocol: options.protocol || "tcp",
           port: options.port || 5201,
-          bandwidth: options.bandwidth
+          bandwidth: options.bandwidth,
         };
         break;
 
-      case 'hping':
+      case "hping":
         toolParams = {
           ...toolParams,
-          protocol: options.protocol || 'tcp',
+          protocol: options.protocol || "tcp",
           port: options.port || 80,
           count: options.count || 4,
-          interval: options.interval || '1',
+          interval: options.interval || "1",
           syn: options.syn || false,
           fin: options.fin || false,
           ack: options.ack || false,
@@ -307,21 +313,21 @@ class NetworkTestingService {
           flood: options.flood || false,
           rand_source: options.rand_source || false,
           verbose: options.verbose || false,
-          frag: options.frag || false
+          frag: options.frag || false,
         };
         break;
 
-      case 'curl':
+      case "curl":
         toolParams = {
           ...toolParams,
           url: options.url || `http://${targetIP}`,
-          method: options.method || 'GET',
+          method: options.method || "GET",
           headers: options.headers || {},
           data: options.data,
           follow: options.follow || false,
           verbose: options.verbose || false,
           very_verbose: options.very_verbose || false,
-          insecure: options.insecure || false
+          insecure: options.insecure || false,
         };
         break;
     }
@@ -329,7 +335,7 @@ class NetworkTestingService {
     // Return in the format expected by backend: { tool: string, params: {...} }
     return {
       tool,
-      params: toolParams
+      params: toolParams,
     } as any;
   }
 }

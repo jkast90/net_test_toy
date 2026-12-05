@@ -1,9 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { ClientDaemonPair, configureNeighborOnTargets } from '../../_common/services/multiClientBgpApi';
-import { Button } from '../../_common/components/ui';
-import buttonCss from '../../_common/styles/Button.module.css';
-import styles from './Forms.module.css';
-import { bgpApi } from '../../_common/services/bgpApi';
+import React, { useState, useEffect } from "react";
+import { ClientDaemonPair, configureNeighborOnTargets } from "../../_common/services/multiClientBgpApi";
+import { Button } from "../../_common/components/ui";
+import buttonCss from "../../_common/styles/Button.module.css";
+import styles from "./Forms.module.css";
+import { bgpApi } from "../../_common/services/bgpApi";
 
 interface AddExternalNeighborFormProps {
   targets: ClientDaemonPair[];
@@ -11,18 +11,12 @@ interface AddExternalNeighborFormProps {
   onCancel?: () => void;
 }
 
-const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({
-  targets,
-  onSuccess,
-  onCancel
-}) => {
-  const [selectedTarget, setSelectedTarget] = useState<ClientDaemonPair | null>(
-    targets.length > 0 ? targets[0] : null
-  );
-  const [neighborIp, setNeighborIp] = useState('');
-  const [remoteAsn, setRemoteAsn] = useState('');
-  const [localAsn, setLocalAsn] = useState('');
-  const [description, setDescription] = useState('');
+const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({ targets, onSuccess, onCancel }) => {
+  const [selectedTarget, setSelectedTarget] = useState<ClientDaemonPair | null>(targets.length > 0 ? targets[0] : null);
+  const [neighborIp, setNeighborIp] = useState("");
+  const [remoteAsn, setRemoteAsn] = useState("");
+  const [localAsn, setLocalAsn] = useState("");
+  const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,7 +32,7 @@ const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({
           setLocalAsn(backendInfo.asn.toString());
         }
       } catch (err) {
-        console.error('Failed to fetch daemon ASN:', err);
+        console.error("Failed to fetch daemon ASN:", err);
       }
     };
 
@@ -49,12 +43,12 @@ const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({
     e.preventDefault();
 
     if (!selectedTarget) {
-      setError('Please select a target daemon');
+      setError("Please select a target daemon");
       return;
     }
 
     if (!neighborIp || !remoteAsn || !localAsn) {
-      setError('Please fill in all required fields');
+      setError("Please fill in all required fields");
       return;
     }
 
@@ -62,23 +56,19 @@ const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({
     setError(null);
 
     try {
-      const result = await configureNeighborOnTargets(
-        [selectedTarget],
-        neighborIp,
-        {
-          remote_asn: parseInt(remoteAsn),
-          local_asn: parseInt(localAsn),
-          description: description || undefined
-        }
-      );
+      const result = await configureNeighborOnTargets([selectedTarget], neighborIp, {
+        remote_asn: parseInt(remoteAsn),
+        local_asn: parseInt(localAsn),
+        description: description || undefined,
+      });
 
       if (result.failed > 0) {
-        setError(`Failed to configure: ${result.errors.join(', ')}`);
+        setError(`Failed to configure: ${result.errors.join(", ")}`);
       } else {
         if (onSuccess) onSuccess();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to configure neighbor');
+      setError(err instanceof Error ? err.message : "Failed to configure neighbor");
     } finally {
       setLoading(false);
     }
@@ -87,7 +77,7 @@ const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({
   return (
     <form onSubmit={handleSubmit} className={styles.form}>
       <h3>Add External Neighbor</h3>
-      <p style={{ color: 'var(--text-muted)', marginBottom: '1rem' }}>
+      <p style={{ color: "var(--text-muted)", marginBottom: "1rem" }}>
         Configure a BGP neighbor connection to an external peer
       </p>
 
@@ -95,20 +85,18 @@ const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({
         <label htmlFor="target">Target Daemon *</label>
         <select
           id="target"
-          value={selectedTarget ? `${selectedTarget.client.id}:${selectedTarget.daemon.type}` : ''}
+          value={selectedTarget ? `${selectedTarget.client.id}:${selectedTarget.daemon.type}` : ""}
           onChange={(e) => {
-            const [clientId, daemonType] = e.target.value.split(':');
-            const target = targets.find(
-              t => t.client.id === clientId && t.daemon.type === daemonType
-            );
+            const [clientId, daemonType] = e.target.value.split(":");
+            const target = targets.find((t) => t.client.id === clientId && t.daemon.type === daemonType);
             setSelectedTarget(target || null);
             // Reset local ASN when target changes (will be fetched by useEffect)
-            setLocalAsn('');
+            setLocalAsn("");
           }}
           className={styles.input}
           required
         >
-          {targets.map(target => (
+          {targets.map((target) => (
             <option
               key={`${target.client.id}:${target.daemon.type}`}
               value={`${target.client.id}:${target.daemon.type}`}
@@ -173,19 +161,11 @@ const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({
       {error && <div className={styles.error}>{error}</div>}
 
       <div className={buttonCss.buttonGroup}>
-        <Button
-          type="submit"
-          disabled={loading}
-          className={buttonCss.buttonPrimary}
-        >
-          {loading ? 'Configuring...' : 'Add Neighbor'}
+        <Button type="submit" disabled={loading} className={buttonCss.buttonPrimary}>
+          {loading ? "Configuring..." : "Add Neighbor"}
         </Button>
         {onCancel && (
-          <Button
-            type="button"
-            onClick={onCancel}
-            className={buttonCss.buttonSecondary}
-          >
+          <Button type="button" onClick={onCancel} className={buttonCss.buttonSecondary}>
             Cancel
           </Button>
         )}

@@ -1,15 +1,21 @@
-import { useState, useRef, useCallback, useEffect } from 'react';
-import { useConfig, useContainerManagers } from '../contexts/ConfigContext';
-import styles from './ContainerManagerSelector.module.css';
+import { useState, useRef, useCallback, useEffect } from "react";
+import { useConfig, useContainerManagers } from "../contexts/ConfigContext";
+import styles from "./ContainerManagerSelector.module.css";
 
 export default function ContainerManagerSelector() {
   const { selectedContainerManager } = useConfig();
-  const { containerManagers, addContainerManager, updateContainerManager, removeContainerManager, selectContainerManager } = useContainerManagers();
+  const {
+    containerManagers,
+    addContainerManager,
+    updateContainerManager,
+    removeContainerManager,
+    selectContainerManager,
+  } = useContainerManagers();
   const [isOpen, setIsOpen] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [newName, setNewName] = useState('');
-  const [newUrl, setNewUrl] = useState('');
+  const [newName, setNewName] = useState("");
+  const [newUrl, setNewUrl] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const closeTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [isHovering, setIsHovering] = useState(false);
@@ -42,19 +48,19 @@ export default function ContainerManagerSelector() {
     setAddError(null);
 
     if (!newName.trim() || !newUrl.trim()) {
-      setAddError('Name and URL are required');
+      setAddError("Name and URL are required");
       return;
     }
 
     const success = await addContainerManager(newName.trim(), newUrl.trim());
 
     if (success) {
-      setNewName('');
-      setNewUrl('');
+      setNewName("");
+      setNewUrl("");
       setShowAddForm(false);
       setIsOpen(false);
     } else {
-      setAddError('Failed to add Container Manager. Please check the URL and try again.');
+      setAddError("Failed to add Container Manager. Please check the URL and try again.");
     }
   };
 
@@ -74,25 +80,25 @@ export default function ContainerManagerSelector() {
     if (!editingId) return;
 
     if (!newName.trim() || !newUrl.trim()) {
-      setAddError('Name and URL are required');
+      setAddError("Name and URL are required");
       return;
     }
 
     const success = await updateContainerManager(editingId, newName.trim(), newUrl.trim());
 
     if (success) {
-      setNewName('');
-      setNewUrl('');
+      setNewName("");
+      setNewUrl("");
       setEditingId(null);
     } else {
-      setAddError('Failed to update Container Manager. Please check the URL and try again.');
+      setAddError("Failed to update Container Manager. Please check the URL and try again.");
     }
   };
 
   const handleCancelEdit = () => {
     setEditingId(null);
-    setNewName('');
-    setNewUrl('');
+    setNewName("");
+    setNewUrl("");
     setAddError(null);
   };
 
@@ -104,7 +110,7 @@ export default function ContainerManagerSelector() {
 
   const handleRemove = (e: React.MouseEvent, id: string) => {
     e.stopPropagation();
-    if (confirm('Remove this Container Manager?')) {
+    if (confirm("Remove this Container Manager?")) {
       removeContainerManager(id);
     }
   };
@@ -120,9 +126,9 @@ export default function ContainerManagerSelector() {
       >
         <span className={styles.icon}>🔧</span>
         <span className={styles.label}>
-          {selectedContainerManager ? selectedContainerManager.name : 'No Container Manager'}
+          {selectedContainerManager ? selectedContainerManager.name : "No Container Manager"}
         </span>
-        <span className={styles.arrow}>{isOpen ? '▲' : '▼'}</span>
+        <span className={styles.arrow}>{isOpen ? "▲" : "▼"}</span>
       </button>
 
       {isOpen && (
@@ -146,11 +152,9 @@ export default function ContainerManagerSelector() {
           </div>
 
           <div className={styles.list}>
-            {containerManagers.length === 0 && (
-              <div className={styles.empty}>No Container Managers configured</div>
-            )}
+            {containerManagers.length === 0 && <div className={styles.empty}>No Container Managers configured</div>}
 
-            {containerManagers.map(cm => {
+            {containerManagers.map((cm) => {
               if (editingId === cm.id) {
                 // Show edit form for this item
                 return (
@@ -176,11 +180,7 @@ export default function ContainerManagerSelector() {
                         <button type="submit" className={styles.submitBtn}>
                           Save
                         </button>
-                        <button
-                          type="button"
-                          className={styles.cancelBtn}
-                          onClick={handleCancelEdit}
-                        >
+                        <button type="button" className={styles.cancelBtn} onClick={handleCancelEdit}>
                           Cancel
                         </button>
                       </div>
@@ -192,7 +192,7 @@ export default function ContainerManagerSelector() {
               return (
                 <div
                   key={cm.id}
-                  className={`${styles.item} ${selectedContainerManager?.id === cm.id ? styles.active : ''}`}
+                  className={`${styles.item} ${selectedContainerManager?.id === cm.id ? styles.active : ""}`}
                   onClick={() => handleSelect(cm.id)}
                 >
                   <div className={styles.itemContent}>
@@ -221,10 +221,7 @@ export default function ContainerManagerSelector() {
           </div>
 
           {!showAddForm ? (
-            <button
-              className={styles.addBtn}
-              onClick={() => setShowAddForm(true)}
-            >
+            <button className={styles.addBtn} onClick={() => setShowAddForm(true)}>
               + Add Container Manager
             </button>
           ) : (
@@ -254,8 +251,8 @@ export default function ContainerManagerSelector() {
                   className={styles.cancelBtn}
                   onClick={() => {
                     setShowAddForm(false);
-                    setNewName('');
-                    setNewUrl('');
+                    setNewName("");
+                    setNewUrl("");
                     setAddError(null);
                   }}
                 >

@@ -13,10 +13,7 @@ interface TelemetryViewerProps {
   onClose: () => void;
 }
 
-export default function TelemetryViewer({
-  isOpen,
-  onClose,
-}: TelemetryViewerProps) {
+export default function TelemetryViewer({ isOpen, onClose }: TelemetryViewerProps) {
   const [history, setHistory] = useState(getTelemetryHistory());
   const [stats, setStats] = useState(getTelemetryStats());
   const [filter, setFilter] = useState<string>("all");
@@ -70,8 +67,7 @@ export default function TelemetryViewer({
   const getEventIcon = (eventType: string) => {
     if (eventType.includes("error")) return "❌";
     if (eventType.includes("page")) return "📄";
-    if (eventType.includes("click") || eventType.includes("button"))
-      return "🖱️";
+    if (eventType.includes("click") || eventType.includes("button")) return "🖱️";
     if (eventType.includes("api")) return "🌐";
     if (eventType.includes("performance")) return "⚡";
     return "📊";
@@ -111,10 +107,7 @@ export default function TelemetryViewer({
             <span>Errors:</span> <strong>{stats.errorCount || 0}</strong>
           </div>
           <div className={styles.statItem}>
-            <span>Avg Session:</span>{" "}
-            <strong>
-              {Math.round((stats.averageSessionDuration || 0) / 1000)}s
-            </strong>
+            <span>Avg Session:</span> <strong>{Math.round((stats.averageSessionDuration || 0) / 1000)}s</strong>
           </div>
         </div>
 
@@ -142,25 +135,17 @@ export default function TelemetryViewer({
               filteredHistory.map((event) => (
                 <div
                   key={event.id}
-                  className={`${styles.eventItem} ${
-                    selectedEvent?.id === event.id ? styles.selected : ""
-                  }`}
+                  className={`${styles.eventItem} ${selectedEvent?.id === event.id ? styles.selected : ""}`}
                   onClick={() => setSelectedEvent(event)}
                 >
                   <div className={styles.itemHeader}>
-                    <span className={styles.icon}>
-                      {getEventIcon(event.eventType)}
-                    </span>
+                    <span className={styles.icon}>{getEventIcon(event.eventType)}</span>
                     <span className={styles.eventType}>{event.eventType}</span>
-                    {event.action && (
-                      <span className={styles.action}>→ {event.action}</span>
-                    )}
+                    {event.action && <span className={styles.action}>→ {event.action}</span>}
                   </div>
                   <div className={styles.itemMeta}>
                     <span>{formatTimestamp(event.timestamp)}</span>
-                    {event.label && (
-                      <span className={styles.label}>{event.label}</span>
-                    )}
+                    {event.label && <span className={styles.label}>{event.label}</span>}
                   </div>
                 </div>
               ))
@@ -194,13 +179,12 @@ export default function TelemetryViewer({
               <div className={styles.detailSection}>
                 <strong>Session ID:</strong> {selectedEvent.sessionId}
               </div>
-              {selectedEvent.metadata &&
-                Object.keys(selectedEvent.metadata).length > 0 && (
-                  <div className={styles.detailSection}>
-                    <strong>Metadata:</strong>
-                    <pre>{JSON.stringify(selectedEvent.metadata, null, 2)}</pre>
-                  </div>
-                )}
+              {selectedEvent.metadata && Object.keys(selectedEvent.metadata).length > 0 && (
+                <div className={styles.detailSection}>
+                  <strong>Metadata:</strong>
+                  <pre>{JSON.stringify(selectedEvent.metadata, null, 2)}</pre>
+                </div>
+              )}
               <div className={styles.detailSection}>
                 <strong>Full Event:</strong>
                 <pre>{JSON.stringify(selectedEvent, null, 2)}</pre>
@@ -208,12 +192,7 @@ export default function TelemetryViewer({
             </div>
           )}
         </div>
-        <DialogActions
-          onCancel={() => {}}
-          onSubmit={onClose}
-          cancelText=""
-          submitText="Close"
-        />
+        <DialogActions onCancel={() => {}} onSubmit={onClose} cancelText="" submitText="Close" />
       </div>
     </div>
   );

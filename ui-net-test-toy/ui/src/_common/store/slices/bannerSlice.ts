@@ -63,14 +63,7 @@ const bannerSlice = createSlice({
   },
 });
 
-export const {
-  setBanners,
-  addBanner,
-  setCurrentBanner,
-  dismissBanner,
-  setShowBannerHistory,
-  setLoading,
-  setError,
-} = bannerSlice.actions;
+export const { setBanners, addBanner, setCurrentBanner, dismissBanner, setShowBannerHistory, setLoading, setError } =
+  bannerSlice.actions;
 
 export default bannerSlice.reducer;

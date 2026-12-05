@@ -3,8 +3,8 @@
  * Efficient data access with caching for NetFlow state
  */
 
-import { createSelector } from '@reduxjs/toolkit';
-import { RootState } from './store';
+import { createSelector } from "@reduxjs/toolkit";
+import { RootState } from "./store";
 
 // Base selectors
 export const selectNetFlowState = (state: RootState) => state.netflow;
@@ -29,7 +29,10 @@ export const makeSelectTopTalkers = (limit: number = 10) => {
   return (state: RootState, currentTime?: number) => {
     const records = selectNetFlowRecords(state);
     const now = currentTime || Date.now();
-    const talkerMap = new Map<string, { bytes: number; packets: number; flows: number; totalDurationMs: number; totalBps: number }>();
+    const talkerMap = new Map<
+      string,
+      { bytes: number; packets: number; flows: number; totalDurationMs: number; totalBps: number }
+    >();
 
     records.forEach((record) => {
       // Filter out records older than 30 seconds
@@ -38,7 +41,7 @@ export const makeSelectTopTalkers = (limit: number = 10) => {
       if ((record as any).timestamp) {
         const ts = (record as any).timestamp;
         // Append 'Z' if timestamp doesn't have timezone info (assume UTC)
-        const utcTimestamp = ts.endsWith('Z') ? ts : ts + 'Z';
+        const utcTimestamp = ts.endsWith("Z") ? ts : ts + "Z";
         recordTime = new Date(utcTimestamp).getTime();
       }
       if (now - recordTime > TOP_TALKERS_AGE_THRESHOLD_MS) {
@@ -81,7 +84,7 @@ export const makeSelectTopTalkers = (limit: number = 10) => {
         packets: data.packets,
         flows: data.flows,
         // Average rate across all flows for this address (in bits per second)
-        avgBps: data.flows > 0 ? data.totalBps / data.flows : 0
+        avgBps: data.flows > 0 ? data.totalBps / data.flows : 0,
       }))
       .sort((a, b) => b.bytes - a.bytes)
       .slice(0, limit);
@@ -92,9 +95,8 @@ export const makeSelectTopTalkers = (limit: number = 10) => {
 export const selectTopTalkers = makeSelectTopTalkers(10);
 
 // Memoized selector for top conversations with configurable limit
-export const makeSelectTopConversations = (limit: number = 10) => createSelector(
-  [selectNetFlowRecords],
-  (records) => {
+export const makeSelectTopConversations = (limit: number = 10) =>
+  createSelector([selectNetFlowRecords], (records) => {
     const convMap = new Map<string, { bytes: number; packets: number; flows: number }>();
 
     records.forEach((record) => {
@@ -116,64 +118,63 @@ export const makeSelectTopConversations = (limit: number = 10) => createSelector
       .map(([pair, data]) => ({ pair, ...data }))
       .sort((a, b) => b.bytes - a.bytes)
       .slice(0, limit);
-  }
-);
+  });
 
 // Default selector with limit of 10
 export const selectTopConversations = makeSelectTopConversations(10);
 
 // Memoized selector for protocol distribution
-export const selectProtocolDistribution = createSelector(
-  [selectNetFlowStats],
-  (stats) => {
-    if (!stats) return [];
+export const selectProtocolDistribution = createSelector([selectNetFlowStats], (stats) => {
+  if (!stats) return [];
 
-    // Handle multiple possible field names: protocols, protocol_distribution, or top_protocols
-    const protocolData = (stats as any)?.protocols || (stats as any)?.protocol_distribution || (stats as any)?.top_protocols;
+  // Handle multiple possible field names: protocols, protocol_distribution, or top_protocols
+  const protocolData =
+    (stats as any)?.protocols || (stats as any)?.protocol_distribution || (stats as any)?.top_protocols;
 
-    if (!protocolData) return [];
+  if (!protocolData) return [];
 
-    // If it's already an array (top_protocols), use it directly
-    if (Array.isArray(protocolData)) {
-      return protocolData.map((p: any) => ({
+  // If it's already an array (top_protocols), use it directly
+  if (Array.isArray(protocolData)) {
+    return protocolData
+      .map((p: any) => ({
         protocol: p.protocol,
         count: p.flow_count || p.count || 0,
-        percentage: p.percentage || 0
-      })).sort((a, b) => b.count - a.count);
-    }
-
-    // If it's an object (protocols or protocol_distribution), convert it
-    return Object.entries(protocolData)
-      .map(([protocol, count]) => ({
-        protocol: Number(protocol),
-        count: Number(count),
-        percentage: stats.total_flows > 0 ? (Number(count) / stats.total_flows) * 100 : 0
+        percentage: p.percentage || 0,
       }))
       .sort((a, b) => b.count - a.count);
   }
-);
+
+  // If it's an object (protocols or protocol_distribution), convert it
+  return Object.entries(protocolData)
+    .map(([protocol, count]) => ({
+      protocol: Number(protocol),
+      count: Number(count),
+      percentage: stats.total_flows > 0 ? (Number(count) / stats.total_flows) * 100 : 0,
+    }))
+    .sort((a, b) => b.count - a.count);
+});
 
 // Memoized selector for sorted flows with configurable limit
-export const makeSelectSortedFlows = (limit: number = 100) => createSelector(
-  [selectNetFlowRecords],
-  (records) => {
+export const makeSelectSortedFlows = (limit: number = 100) =>
+  createSelector([selectNetFlowRecords], (records) => {
     // Map records to ensure consistent field names
     const mappedRecords = records.map((record: any) => ({
       ...record,
       src_addr: record.src_addr || record.source_ip,
       dst_addr: record.dst_addr || record.destination_ip,
       src_port: record.src_port || record.source_port,
-      dst_port: record.dst_port || record.destination_port
+      dst_port: record.dst_port || record.destination_port,
     }));
 
-    return mappedRecords.sort((a, b) => {
-      // Sort by timestamp descending (most recent first)
-      const timeA = new Date(a.timestamp).getTime();
-      const timeB = new Date(b.timestamp).getTime();
-      return timeB - timeA;
-    }).slice(0, limit);
-  }
-);
+    return mappedRecords
+      .sort((a, b) => {
+        // Sort by timestamp descending (most recent first)
+        const timeA = new Date(a.timestamp).getTime();
+        const timeB = new Date(b.timestamp).getTime();
+        return timeB - timeA;
+      })
+      .slice(0, limit);
+  });
 
 // Default selector with limit of 100
 export const selectSortedFlows = makeSelectSortedFlows(100);
@@ -187,44 +188,35 @@ export const selectNetFlowStatsSummary = createSelector(
       totalPackets: stats?.total_packets || 0,
       totalBytes: stats?.total_bytes || 0,
       flowsPerSecond: stats?.flows_per_second || 0,
-      activeExporters: exporters.filter(e => e.status === 'active').length,
+      activeExporters: exporters.filter((e) => e.status === "active").length,
       totalExporters: exporters.length,
-      recordsInMemory: records.length
+      recordsInMemory: records.length,
     };
-  }
+  },
 );
 
 // Memoized selector for loading state
-export const selectIsLoadingNetFlow = createSelector(
-  [selectNetFlowLoading],
-  (loading) => {
-    return Object.values(loading).some(isLoading => isLoading);
-  }
-);
+export const selectIsLoadingNetFlow = createSelector([selectNetFlowLoading], (loading) => {
+  return Object.values(loading).some((isLoading) => isLoading);
+});
 
 // Memoized selector for error state
-export const selectHasNetFlowErrors = createSelector(
-  [selectNetFlowErrors],
-  (errors) => {
-    return Object.keys(errors).length > 0;
-  }
-);
+export const selectHasNetFlowErrors = createSelector([selectNetFlowErrors], (errors) => {
+  return Object.keys(errors).length > 0;
+});
 
 // Memoized selector for data freshness
-export const selectNetFlowDataFreshness = createSelector(
-  [selectNetFlowLastUpdate],
-  (lastUpdate) => {
-    if (!lastUpdate) return 'stale';
+export const selectNetFlowDataFreshness = createSelector([selectNetFlowLastUpdate], (lastUpdate) => {
+  if (!lastUpdate) return "stale";
 
-    const now = new Date().getTime();
-    const updateTime = new Date(lastUpdate).getTime();
-    const ageInSeconds = (now - updateTime) / 1000;
+  const now = new Date().getTime();
+  const updateTime = new Date(lastUpdate).getTime();
+  const ageInSeconds = (now - updateTime) / 1000;
 
-    if (ageInSeconds < 10) return 'fresh';
-    if (ageInSeconds < 60) return 'recent';
-    return 'stale';
-  }
-);
+  if (ageInSeconds < 10) return "fresh";
+  if (ageInSeconds < 60) return "recent";
+  return "stale";
+});
 
 // Combined selector for NetFlow Monitor component (without top talkers/conversations/flows - those use configurable limits)
 export const selectNetFlowMonitorData = createSelector(
@@ -233,13 +225,13 @@ export const selectNetFlowMonitorData = createSelector(
     selectNetFlowStatsSummary,
     selectIsLoadingNetFlow,
     selectHasNetFlowErrors,
-    selectNetFlowDataFreshness
+    selectNetFlowDataFreshness,
   ],
   (protocolDist, statsSummary, isLoading, hasErrors, dataFreshness) => ({
     protocolDist,
     statsSummary,
     isLoading,
     hasErrors,
-    dataFreshness
-  })
+    dataFreshness,
+  }),
 );

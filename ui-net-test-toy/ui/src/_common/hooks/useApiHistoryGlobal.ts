@@ -1,10 +1,5 @@
 import { useEffect } from "react";
-import {
-  getApiCallHistory,
-  clearApiCallHistory,
-  downloadApiCallHistory,
-  getApiCallStats,
-} from "../utils/apiLogger";
+import { getApiCallHistory, clearApiCallHistory, downloadApiCallHistory, getApiCallStats } from "../utils/apiLogger";
 import {
   getTelemetryHistory,
   getTelemetryStats,
@@ -57,10 +52,7 @@ export function useApiHistoryGlobal() {
         },
         showByEndpoint: (endpoint: string) => {
           const history = getApiCallHistory();
-          const filtered = history.filter(
-            (call) =>
-              call.endpoint?.includes(endpoint) || call.url?.includes(endpoint),
-          );
+          const filtered = history.filter((call) => call.endpoint?.includes(endpoint) || call.url?.includes(endpoint));
           // console.log(`🔍 API calls matching "${endpoint}":`, filtered);
           return filtered;
         },
@@ -85,18 +77,13 @@ export function useApiHistoryGlobal() {
         },
         showErrors: () => {
           const history = getTelemetryHistory();
-          const errors = history.filter(
-            (event) =>
-              event.eventType === "error" || event.eventType === "api_error",
-          );
+          const errors = history.filter((event) => event.eventType === "error" || event.eventType === "api_error");
           // console.log("❌ Error events:", errors);
           return errors;
         },
         showByType: (eventType: string) => {
           const history = getTelemetryHistory();
-          const filtered = history.filter(
-            (event) => event.eventType === eventType,
-          );
+          const filtered = history.filter((event) => event.eventType === eventType);
           // console.log(`🔍 Telemetry events of type "${eventType}":`, filtered);
           return filtered;
         },
@@ -151,53 +138,50 @@ export function useApiHistoryGlobal() {
       };
 
       // Log available commands
-//       console.log(`
-// 🌐 Netstream Developer Console Commands:
+      //       console.log(`
+      // 🌐 Netstream Developer Console Commands:
 
-//   === API History ===
-//   window.netstreamApiHistory.getHistory()      - Get all API calls
-//   window.netstreamApiHistory.showStats()       - Show statistics table
-//   window.netstreamApiHistory.showRecent(5)     - Show last 5 calls
-//   window.netstreamApiHistory.showFailures()    - Show failed calls only
-//   window.netstreamApiHistory.showByEndpoint(path) - Filter by endpoint
-//   window.netstreamApiHistory.downloadHistory() - Download as JSON
-//   window.netstreamApiHistory.clearHistory()    - Clear all history
+      //   === API History ===
+      //   window.netstreamApiHistory.getHistory()      - Get all API calls
+      //   window.netstreamApiHistory.showStats()       - Show statistics table
+      //   window.netstreamApiHistory.showRecent(5)     - Show last 5 calls
+      //   window.netstreamApiHistory.showFailures()    - Show failed calls only
+      //   window.netstreamApiHistory.showByEndpoint(path) - Filter by endpoint
+      //   window.netstreamApiHistory.downloadHistory() - Download as JSON
+      //   window.netstreamApiHistory.clearHistory()    - Clear all history
 
-//   === Telemetry ===
-//   window.netstreamTelemetry.getHistory()       - Get all telemetry events
-//   window.netstreamTelemetry.showStats()        - Show statistics table
-//   window.netstreamTelemetry.showRecent(10)     - Show last 10 events
-//   window.netstreamTelemetry.showErrors()       - Show error events only
-//   window.netstreamTelemetry.showByType(type)   - Filter by event type
-//   window.netstreamTelemetry.downloadData()     - Download as JSON
-//   window.netstreamTelemetry.clearHistory()     - Clear all history
+      //   === Telemetry ===
+      //   window.netstreamTelemetry.getHistory()       - Get all telemetry events
+      //   window.netstreamTelemetry.showStats()        - Show statistics table
+      //   window.netstreamTelemetry.showRecent(10)     - Show last 10 events
+      //   window.netstreamTelemetry.showErrors()       - Show error events only
+      //   window.netstreamTelemetry.showByType(type)   - Filter by event type
+      //   window.netstreamTelemetry.downloadData()     - Download as JSON
+      //   window.netstreamTelemetry.clearHistory()     - Clear all history
 
-//   === Debug Tools (NEW!) ===
-//   window.netstreamDebug.showBreadcrumbs(20)    - Show last 20 user action breadcrumbs
-//   window.netstreamDebug.showSnapshots()        - Show Redux state snapshots (captured on errors)
-//   window.netstreamDebug.showSlowRenders(16)    - Show component renders slower than 16ms
-//   window.netstreamDebug.showRecentActions(10)  - Show last 10 user actions
-//   window.netstreamDebug.showFullReport()       - Show complete debug report
-//   window.netstreamDebug.downloadReport()       - Download complete debug report as JSON
-//   window.netstreamDebug.clearBreadcrumbs()     - Clear breadcrumbs
-//   window.netstreamDebug.clearSnapshots()       - Clear state snapshots
-//   window.netstreamDebug.clearRenderMetrics()   - Clear render metrics
-//   window.netstreamDebug.clearUserActions()     - Clear user action history
+      //   === Debug Tools (NEW!) ===
+      //   window.netstreamDebug.showBreadcrumbs(20)    - Show last 20 user action breadcrumbs
+      //   window.netstreamDebug.showSnapshots()        - Show Redux state snapshots (captured on errors)
+      //   window.netstreamDebug.showSlowRenders(16)    - Show component renders slower than 16ms
+      //   window.netstreamDebug.showRecentActions(10)  - Show last 10 user actions
+      //   window.netstreamDebug.showFullReport()       - Show complete debug report
+      //   window.netstreamDebug.downloadReport()       - Download complete debug report as JSON
+      //   window.netstreamDebug.clearBreadcrumbs()     - Clear breadcrumbs
+      //   window.netstreamDebug.clearSnapshots()       - Clear state snapshots
+      //   window.netstreamDebug.clearRenderMetrics()   - Clear render metrics
+      //   window.netstreamDebug.clearUserActions()     - Clear user action history
 
-//   UI Access: 🌐 (API) and 📊 (Telemetry) buttons in footer
-//   Shortcuts: Ctrl+Shift+A (API) | Ctrl+Shift+T (Telemetry)
-//       `);
+      //   UI Access: 🌐 (API) and 📊 (Telemetry) buttons in footer
+      //   Shortcuts: Ctrl+Shift+A (API) | Ctrl+Shift+T (Telemetry)
+      //       `);
     }
 
     // Cleanup function
     return () => {
       if (typeof window !== "undefined") {
-        if ((window as any).netstreamApiHistory)
-          delete (window as any).netstreamApiHistory;
-        if ((window as any).netstreamTelemetry)
-          delete (window as any).netstreamTelemetry;
-        if ((window as any).netstreamDebug)
-          delete (window as any).netstreamDebug;
+        if ((window as any).netstreamApiHistory) delete (window as any).netstreamApiHistory;
+        if ((window as any).netstreamTelemetry) delete (window as any).netstreamTelemetry;
+        if ((window as any).netstreamDebug) delete (window as any).netstreamDebug;
       }
     };
   }, []);

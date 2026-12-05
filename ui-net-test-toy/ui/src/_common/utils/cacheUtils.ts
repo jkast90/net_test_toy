@@ -336,9 +336,7 @@ export class CacheManager {
 
     // Enter cached mode after 3 consecutive failures or if last success was > 30 seconds ago
     const shouldEnterCachedMode =
-      failedRequests >= 3 ||
-      (this.status.lastApiSuccess &&
-        Date.now() - this.status.lastApiSuccess > 30000);
+      failedRequests >= 3 || (this.status.lastApiSuccess && Date.now() - this.status.lastApiSuccess > 30000);
 
     this.updateStatus({
       isCachedMode: shouldEnterCachedMode,
@@ -346,9 +344,7 @@ export class CacheManager {
     });
 
     if (shouldEnterCachedMode && !this.status.isCachedMode) {
-      console.warn(
-        "[Cache] Entering cached mode - edit/delete functionality will be disabled",
-      );
+      console.warn("[Cache] Entering cached mode - edit/delete functionality will be disabled");
     }
   }
 
@@ -389,8 +385,7 @@ export async function withCache<T>(
     onFreshData?: (data: T) => void;
   },
 ): Promise<T> {
-  const { ttl, forceRefresh, onCacheHit, onCacheMiss, onFreshData } =
-    options || {};
+  const { ttl, forceRefresh, onCacheHit, onCacheMiss, onFreshData } = options || {};
 
   // Try to get from cache first (unless force refresh)
   if (!forceRefresh) {

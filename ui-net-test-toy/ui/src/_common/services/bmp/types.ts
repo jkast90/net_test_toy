@@ -8,7 +8,7 @@ export interface BMPPeer {
   address: string;
   as: number;
   router_id: string;
-  state: 'up' | 'down' | 'idle' | 'established' | 'Established';
+  state: "up" | "down" | "idle" | "established" | "Established";
   uptime?: number;
   timestamp: string;
   client_id?: string;
@@ -24,8 +24,8 @@ export interface BMPRoute {
   communities?: string[];
   timestamp: string;
   peer_address?: string;
-  origin?: 'igp' | 'egp' | 'incomplete';
-  route_type: 'advertised' | 'received';
+  origin?: "igp" | "egp" | "incomplete";
+  route_type: "advertised" | "received";
 }
 
 export interface BMPFlowSpecRule {
@@ -46,7 +46,7 @@ export interface BMPFlowSpecRule {
 
 export interface BMPMessage {
   id: string;
-  type: 'peer_up' | 'peer_down' | 'route_add' | 'route_del' | 'stats';
+  type: "peer_up" | "peer_down" | "route_add" | "route_del" | "stats";
   peer_address: string;
   timestamp: string;
   data: any;
@@ -88,9 +88,9 @@ export interface BMPData {
 export interface BMPFilter {
   peer_address?: string;
   as_number?: number;
-  route_type?: 'advertised' | 'received';
+  route_type?: "advertised" | "received";
   prefix?: string;
-  state?: 'up' | 'down';
+  state?: "up" | "down";
   start_time?: string;
   end_time?: string;
 }

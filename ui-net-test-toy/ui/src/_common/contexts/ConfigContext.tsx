@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from 'react';
-import { configService, AppConfig } from '../services/configService';
+import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
+import { configService, AppConfig } from "../services/configService";
 
 export interface ContainerManager {
   id: string;
@@ -25,8 +25,8 @@ interface ConfigContextType {
 
 const ConfigContext = createContext<ConfigContextType | undefined>(undefined);
 
-const STORAGE_KEY_CONTAINER_MANAGERS = 'netstream_container_managers';
-const STORAGE_KEY_SELECTED_MANAGER = 'netstream_selected_container_manager';
+const STORAGE_KEY_CONTAINER_MANAGERS = "netstream_container_managers";
+const STORAGE_KEY_SELECTED_MANAGER = "netstream_selected_container_manager";
 
 export function ConfigProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<AppConfig | null>(null);
@@ -43,7 +43,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
     return localStorage.getItem(STORAGE_KEY_SELECTED_MANAGER);
   });
 
-  const selectedContainerManager = containerManagers.find(cm => cm.id === selectedContainerManagerId) || null;
+  const selectedContainerManager = containerManagers.find((cm) => cm.id === selectedContainerManagerId) || null;
 
   // Persist container managers to localStorage
   useEffect(() => {
@@ -60,75 +60,85 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
   }, [selectedContainerManagerId]);
 
   // Add a new Container Manager
-  const addContainerManager = useCallback(async (name: string, url: string): Promise<boolean> => {
-    // Validate the URL by probing it
-    const isValid = await configService.probeContainerManager(url);
-    if (!isValid) {
-      console.error(`Failed to add Container Manager: ${url} is not a valid Container Manager`);
-      return false;
-    }
+  const addContainerManager = useCallback(
+    async (name: string, url: string): Promise<boolean> => {
+      // Validate the URL by probing it
+      const isValid = await configService.probeContainerManager(url);
+      if (!isValid) {
+        console.error(`Failed to add Container Manager: ${url} is not a valid Container Manager`);
+        return false;
+      }
 
-    // Create new Container Manager
-    const newManager: ContainerManager = {
-      id: `cm-${Date.now()}`,
-      name,
-      url: url.replace(/\/$/, '') // Remove trailing slash
-    };
+      // Create new Container Manager
+      const newManager: ContainerManager = {
+        id: `cm-${Date.now()}`,
+        name,
+        url: url.replace(/\/$/, ""), // Remove trailing slash
+      };
 
-    // Add to list
-    setContainerManagers(prev => [...prev, newManager]);
+      // Add to list
+      setContainerManagers((prev) => [...prev, newManager]);
 
-    // If this is the first one, select it automatically
-    if (containerManagers.length === 0) {
-      setSelectedContainerManagerId(newManager.id);
-    }
+      // If this is the first one, select it automatically
+      if (containerManagers.length === 0) {
+        setSelectedContainerManagerId(newManager.id);
+      }
 
-    return true;
-  }, [containerManagers.length]);
+      return true;
+    },
+    [containerManagers.length],
+  );
 
   // Update a Container Manager
-  const updateContainerManager = useCallback(async (id: string, name: string, url: string): Promise<boolean> => {
-    // Validate the URL by probing it
-    const isValid = await configService.probeContainerManager(url);
-    if (!isValid) {
-      console.error(`Failed to update Container Manager: ${url} is not a valid Container Manager`);
-      return false;
-    }
+  const updateContainerManager = useCallback(
+    async (id: string, name: string, url: string): Promise<boolean> => {
+      // Validate the URL by probing it
+      const isValid = await configService.probeContainerManager(url);
+      if (!isValid) {
+        console.error(`Failed to update Container Manager: ${url} is not a valid Container Manager`);
+        return false;
+      }
 
-    // Update the manager
-    setContainerManagers(prev => prev.map(cm =>
-      cm.id === id
-        ? { ...cm, name, url: url.replace(/\/$/, '') }
-        : cm
-    ));
+      // Update the manager
+      setContainerManagers((prev) =>
+        prev.map((cm) => (cm.id === id ? { ...cm, name, url: url.replace(/\/$/, "") } : cm)),
+      );
 
-    // If this was the selected manager, update the base URL
-    if (selectedContainerManagerId === id) {
-      configService.setBaseUrl(url.replace(/\/$/, ''));
-    }
+      // If this was the selected manager, update the base URL
+      if (selectedContainerManagerId === id) {
+        configService.setBaseUrl(url.replace(/\/$/, ""));
+      }
 
-    return true;
-  }, [selectedContainerManagerId]);
+      return true;
+    },
+    [selectedContainerManagerId],
+  );
 
   // Remove a Container Manager
-  const removeContainerManager = useCallback((id: string) => {
-    setContainerManagers(prev => prev.filter(cm => cm.id !== id));
+  const removeContainerManager = useCallback(
+    (id: string) => {
+      setContainerManagers((prev) => prev.filter((cm) => cm.id !== id));
 
-    // If we removed the selected one, select the first available or null
-    if (selectedContainerManagerId === id) {
-      const remaining = containerManagers.filter(cm => cm.id !== id);
-      setSelectedContainerManagerId(remaining.length > 0 ? remaining[0].id : null);
-    }
-  }, [containerManagers, selectedContainerManagerId]);
+      // If we removed the selected one, select the first available or null
+      if (selectedContainerManagerId === id) {
+        const remaining = containerManagers.filter((cm) => cm.id !== id);
+        setSelectedContainerManagerId(remaining.length > 0 ? remaining[0].id : null);
+      }
+    },
+    [containerManagers, selectedContainerManagerId],
+  );
 
   // Select a Container Manager
-  const selectContainerManager = useCallback((id: string) => {
-    const manager = containerManagers.find(cm => cm.id === id);
-    if (manager) {
-      setSelectedContainerManagerId(id);
-      configService.setBaseUrl(manager.url);
-    }
-  }, [containerManagers]);
+  const selectContainerManager = useCallback(
+    (id: string) => {
+      const manager = containerManagers.find((cm) => cm.id === id);
+      if (manager) {
+        setSelectedContainerManagerId(id);
+        configService.setBaseUrl(manager.url);
+      }
+    },
+    [containerManagers],
+  );
 
   const fetchConfig = async (suppressLogs = false) => {
     try {
@@ -143,9 +153,9 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
         const detected = await configService.autoDetectContainerManager();
         if (detected) {
           // Add the auto-detected Container Manager to the list
-          await addContainerManager('localhost', 'http://localhost:5010');
+          await addContainerManager("localhost", "http://localhost:5010");
         } else {
-          throw new Error('No container manager configured. Please add a Container Manager.');
+          throw new Error("No container manager configured. Please add a Container Manager.");
         }
       }
 
@@ -156,11 +166,11 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
       if (configService.validateConfig(data)) {
         setConfig(data);
       } else {
-        throw new Error('Invalid configuration received');
+        throw new Error("Invalid configuration received");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unknown error');
-      console.error('Failed to fetch config:', err);
+      setError(err instanceof Error ? err.message : "Unknown error");
+      console.error("Failed to fetch config:", err);
     } finally {
       setLoading(false);
     }
@@ -187,7 +197,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
         addContainerManager,
         updateContainerManager,
         removeContainerManager,
-        selectContainerManager
+        selectContainerManager,
       }}
     >
       {children}
@@ -198,7 +208,7 @@ export function ConfigProvider({ children }: { children: ReactNode }) {
 export function useConfig() {
   const context = useContext(ConfigContext);
   if (context === undefined) {
-    throw new Error('useConfig must be used within a ConfigProvider');
+    throw new Error("useConfig must be used within a ConfigProvider");
   }
   return context;
 }
@@ -211,8 +221,20 @@ export function useContainerManager() {
 }
 
 export function useContainerManagers() {
-  const { containerManagers, addContainerManager, updateContainerManager, removeContainerManager, selectContainerManager } = useConfig();
-  return { containerManagers, addContainerManager, updateContainerManager, removeContainerManager, selectContainerManager };
+  const {
+    containerManagers,
+    addContainerManager,
+    updateContainerManager,
+    removeContainerManager,
+    selectContainerManager,
+  } = useConfig();
+  return {
+    containerManagers,
+    addContainerManager,
+    updateContainerManager,
+    removeContainerManager,
+    selectContainerManager,
+  };
 }
 
 export function useMonitoring() {
@@ -227,7 +249,7 @@ export function useDaemons() {
 
 export function useDaemon(name: string) {
   const daemons = useDaemons();
-  return daemons.find(d => d.name === name);
+  return daemons.find((d) => d.name === name);
 }
 
 export function useHosts() {
@@ -237,5 +259,5 @@ export function useHosts() {
 
 export function useHost(name: string) {
   const hosts = useHosts();
-  return hosts.find(h => h.name === name);
+  return hosts.find((h) => h.name === name);
 }

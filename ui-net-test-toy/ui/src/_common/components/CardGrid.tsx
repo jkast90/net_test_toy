@@ -1,9 +1,9 @@
-import React from 'react';
-import styles from './CardGrid.module.css';
+import React from "react";
+import styles from "./CardGrid.module.css";
 
 interface CardGridProps {
   children: React.ReactNode;
-  columns?: 2 | 3 | 4 | 5 | 'auto';
+  columns?: 2 | 3 | 4 | 5 | "auto";
   className?: string;
   style?: React.CSSProperties;
 }
@@ -22,18 +22,9 @@ interface CardGridProps {
  *   <Card>Content 3</Card>
  * </CardGrid>
  */
-const CardGrid: React.FC<CardGridProps> = ({
-  children,
-  columns = 'auto',
-  className = '',
-  style
-}) => {
+const CardGrid: React.FC<CardGridProps> = ({ children, columns = "auto", className = "", style }) => {
   return (
-    <div
-      className={`${styles.cardGrid} ${className}`}
-      data-columns={columns}
-      style={style}
-    >
+    <div className={`${styles.cardGrid} ${className}`} data-columns={columns} style={style}>
       {children}
     </div>
   );

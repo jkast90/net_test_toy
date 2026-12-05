@@ -21,7 +21,7 @@ export default function Auth() {
         await fetchToken();
 
         // Wait a bit for the token to be processed and email to be stored
-        await new Promise(resolve => setTimeout(resolve, 500));
+        await new Promise((resolve) => setTimeout(resolve, 500));
 
         // After successful authentication, check/create profile
         const email = localStorage.getItem("userEmail");
@@ -37,7 +37,7 @@ export default function Auth() {
           } catch (error: any) {
             // Profile doesn't exist (404), create it
             console.log("[Auth] Profile lookup error:", error);
-            if (error.message?.includes('404') || error.message?.includes('Profile not found')) {
+            if (error.message?.includes("404") || error.message?.includes("Profile not found")) {
               console.log("[Auth] Creating new profile for:", email);
               const newProfile = await profilesApi.create({ email, first_name: "", last_name: "" });
               console.log("[Auth] Created profile:", newProfile);

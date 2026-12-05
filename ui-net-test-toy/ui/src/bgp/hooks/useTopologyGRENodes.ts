@@ -3,11 +3,11 @@
  * Computes available nodes for GRE tunnel creation
  */
 
-import { useMemo } from 'react';
+import { useMemo } from "react";
 
 export interface GRENode {
   name: string;
-  type: 'daemon' | 'host' | 'external_node';
+  type: "daemon" | "host" | "external_node";
   networks: Array<{ name: string; ips: string[] }>;
   router_id?: string;
 }
@@ -24,7 +24,7 @@ export const useTopologyGRENodes = (options: UseTopologyGRENodesOptions): GRENod
     const nodes: GRENode[] = [];
 
     // Add daemons
-    daemonsWithInterfaces?.forEach(daemon => {
+    daemonsWithInterfaces?.forEach((daemon) => {
       const networkMap = new Map<string, string[]>();
       daemon.interfaces?.forEach((iface: any) => {
         if (iface.network && iface.ipv4) {
@@ -37,9 +37,9 @@ export const useTopologyGRENodes = (options: UseTopologyGRENodesOptions): GRENod
 
       nodes.push({
         name: daemon.name,
-        type: 'daemon',
+        type: "daemon",
         networks: Array.from(networkMap.entries()).map(([name, ips]) => ({ name, ips })),
-        router_id: daemon.router_id
+        router_id: daemon.router_id,
       });
     });
 
@@ -57,8 +57,8 @@ export const useTopologyGRENodes = (options: UseTopologyGRENodesOptions): GRENod
 
       nodes.push({
         name: host.name,
-        type: 'host',
-        networks: Array.from(networkMap.entries()).map(([name, ips]) => ({ name, ips }))
+        type: "host",
+        networks: Array.from(networkMap.entries()).map(([name, ips]) => ({ name, ips })),
       });
     });
 
@@ -66,8 +66,8 @@ export const useTopologyGRENodes = (options: UseTopologyGRENodesOptions): GRENod
     (topologyDetails as any)?.external_nodes?.forEach((externalNode: any) => {
       nodes.push({
         name: externalNode.name,
-        type: 'external_node',
-        networks: []
+        type: "external_node",
+        networks: [],
       });
     });
 

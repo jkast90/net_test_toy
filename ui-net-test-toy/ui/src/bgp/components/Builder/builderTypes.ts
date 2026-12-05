@@ -1,15 +1,9 @@
-import React from 'react';
+import React from "react";
 
 // Re-export centralized types for backward compatibility
-export type {
-  NetFlowStats,
-  Flow,
-  TopTalker,
-  Conversation,
-  TriggeredEvent,
-} from '../../../_common/types/netflow';
+export type { NetFlowStats, Flow, TopTalker, Conversation, TriggeredEvent } from "../../../_common/types/netflow";
 
-export type { BMPPeer, BMPRoute } from '../../../_common/types/bmp';
+export type { BMPPeer, BMPRoute } from "../../../_common/types/bmp";
 
 // Local types specific to Builder
 export interface PaneConfig {

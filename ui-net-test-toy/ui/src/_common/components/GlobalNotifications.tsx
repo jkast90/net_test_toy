@@ -1,9 +1,9 @@
-import { useState, useCallback, useEffect } from 'react';
-import { useNotifications, NotificationEvent } from '../hooks/useNotifications';
-import { useTriggerEvaluation } from '../hooks/useTriggerEvaluation';
-import { useContainerManager } from '../contexts/ConfigContext';
-import { NotificationContainer } from './NotificationToast';
-import type { Trigger } from '../types/netflow';
+import { useState, useCallback, useEffect } from "react";
+import { useNotifications, NotificationEvent } from "../hooks/useNotifications";
+import { useTriggerEvaluation } from "../hooks/useTriggerEvaluation";
+import { useContainerManager } from "../contexts/ConfigContext";
+import { NotificationContainer } from "./NotificationToast";
+import type { Trigger } from "../types/netflow";
 
 /**
  * Global notification component that connects to WebSocket and displays
@@ -51,19 +51,19 @@ export function GlobalNotifications() {
             src_addr: t.src_addr || undefined,
             dst_addr: t.dst_addr || undefined,
             src_or_dst_addr: t.src_or_dst_addr || undefined,
-            protocol: t.protocol ? parseInt(t.protocol) : undefined
+            protocol: t.protocol ? parseInt(t.protocol) : undefined,
           },
           action: {
-            type: t.action_type || 'log',
+            type: t.action_type || "log",
             message: t.action_message || undefined,
-            rate_limit_kbps: t.rate_limit_kbps ? parseFloat(t.rate_limit_kbps) : undefined
-          }
+            rate_limit_kbps: t.rate_limit_kbps ? parseFloat(t.rate_limit_kbps) : undefined,
+          },
         }));
 
         setTriggers(formattedTriggers);
-        console.log('[GlobalNotifications] Loaded triggers:', formattedTriggers.length);
+        console.log("[GlobalNotifications] Loaded triggers:", formattedTriggers.length);
       } catch (err) {
-        console.error('[GlobalNotifications] Failed to fetch triggers:', err);
+        console.error("[GlobalNotifications] Failed to fetch triggers:", err);
       }
     };
 
@@ -77,16 +77,16 @@ export function GlobalNotifications() {
   const handleNotification = useCallback((notification: NotificationEvent) => {
     const notificationWithId = {
       ...notification,
-      id: `${Date.now()}-${Math.random()}`
+      id: `${Date.now()}-${Math.random()}`,
     };
-    console.log('[GlobalNotifications] Received notification:', notification);
-    setNotifications(prev => [notificationWithId, ...prev].slice(0, 5)); // Keep max 5 notifications
+    console.log("[GlobalNotifications] Received notification:", notification);
+    setNotifications((prev) => [notificationWithId, ...prev].slice(0, 5)); // Keep max 5 notifications
   }, []);
 
   // Connect to WebSocket notifications (backend triggers)
   useNotifications({
     onNotification: handleNotification,
-    autoConnect: true
+    autoConnect: true,
   });
 
   // Client-side trigger evaluation using aggregated flow data (same as Top Talkers)
@@ -95,17 +95,12 @@ export function GlobalNotifications() {
     onTriggerFired: handleNotification,
     evaluationInterval: 5000,
     cooldownPeriod: 60000,
-    enabled: triggers.length > 0
+    enabled: triggers.length > 0,
   });
 
   const dismissNotification = useCallback((id: string) => {
-    setNotifications(prev => prev.filter(n => n.id !== id));
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
   }, []);
 
-  return (
-    <NotificationContainer
-      notifications={notifications}
-      onDismiss={dismissNotification}
-    />
-  );
+  return <NotificationContainer notifications={notifications} onDismiss={dismissNotification} />;
 }

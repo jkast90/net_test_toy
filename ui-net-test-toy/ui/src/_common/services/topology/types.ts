@@ -38,7 +38,7 @@ export interface TopologyDetails {
 // Unified node model - combines daemons, hosts, and external nodes
 export interface UnifiedNode {
   name: string;
-  node_type: 'daemon' | 'host' | 'external';
+  node_type: "daemon" | "host" | "external";
   topology_name?: string;
   // Common fields
   status?: string;
@@ -47,7 +47,7 @@ export interface UnifiedNode {
   color?: string;
   docker_id?: string;
   // Daemon-specific fields
-  daemon_type?: 'gobgp' | 'frr' | 'exabgp';
+  daemon_type?: "gobgp" | "frr" | "exabgp";
   asn?: number;
   router_id?: string;
   ip_address?: string;
@@ -168,8 +168,8 @@ export interface Network {
 export interface Daemon {
   id: string;
   name: string;
-  type: 'gobgp' | 'frr' | 'exabgp';
-  status: 'running' | 'stopped' | 'exited' | 'paused';
+  type: "gobgp" | "frr" | "exabgp";
+  status: "running" | "stopped" | "exited" | "paused";
   asn: number;
   router_id: string;
   ip_address: string;
@@ -183,7 +183,7 @@ export interface Daemon {
 export interface Host {
   id: string;
   name: string;
-  status: 'running' | 'stopped' | 'exited';
+  status: "running" | "stopped" | "exited";
   gateway_daemon: string;
   gateway_ip: string;
   loopback_ip: string;
@@ -207,7 +207,7 @@ export interface Connection {
   id: string;
   network: string;
   container: string;
-  container_type: 'daemon' | 'host';
+  container_type: "daemon" | "host";
   ip_address: string;
   mac_address?: string;
 }
@@ -215,8 +215,8 @@ export interface Connection {
 // BGP configuration
 export interface BGPPeer {
   id?: string;
-  source: string;  // Local daemon name
-  target: string;  // Remote daemon name
+  source: string; // Local daemon name
+  target: string; // Remote daemon name
   source_asn: number;
   target_asn: number;
   peer_ip: string;
@@ -224,14 +224,14 @@ export interface BGPPeer {
   import_policy?: string;
   export_policy?: string;
   enabled?: boolean;
-  state?: 'idle' | 'connect' | 'active' | 'opensent' | 'openconfirm' | 'established';
+  state?: "idle" | "connect" | "active" | "opensent" | "openconfirm" | "established";
 }
 
 export interface BGPRoute {
   id?: string;
   prefix: string;
   next_hop: string;
-  origin: 'igp' | 'egp' | 'incomplete';
+  origin: "igp" | "egp" | "incomplete";
   as_path?: string;
   local_pref?: number;
   med?: number;
@@ -251,7 +251,7 @@ export interface GRETunnel {
   tunnel_network: string;
   gre_key?: number;
   ttl?: number;
-  status: 'up' | 'down' | 'unknown';
+  status: "up" | "down" | "unknown";
   created_at: string;
 }
 
@@ -261,7 +261,7 @@ export interface ManagedHost {
   name: string;
   url: string;
   enabled: boolean;
-  status: 'connected' | 'disconnected' | 'error';
+  status: "connected" | "disconnected" | "error";
   error?: string;
   last_check?: string;
 }
@@ -292,11 +292,11 @@ export interface TopologyTemplate {
 export interface TopologyNode {
   id: string;
   name: string;
-  type: 'network' | 'daemon' | 'host';
+  type: "network" | "daemon" | "host";
   x?: number;
   y?: number;
   data: Network | Daemon | Host;
-  status?: 'running' | 'stopped' | 'error';
+  status?: "running" | "stopped" | "error";
   label?: string;
   description?: string;
   metadata?: Record<string, any>;
@@ -305,7 +305,7 @@ export interface TopologyNode {
 export interface TopologyLink {
   source: string;
   target: string;
-  type: 'network' | 'bgp-peer' | 'tunnel';
+  type: "network" | "bgp-peer" | "tunnel";
   label?: string;
   data?: any;
 }
@@ -323,7 +323,7 @@ export interface TopologyLayout {
 export interface CreateTopologyRequest {
   name: string;
   description?: string;
-  template?: string;  // Template ID to use
+  template?: string; // Template ID to use
   nodes?: TopologyNode[];
   edges?: TopologyEdge[];
   networks?: Array<{
@@ -334,7 +334,7 @@ export interface CreateTopologyRequest {
   }>;
   daemons?: Array<{
     name: string;
-    type: 'gobgp' | 'frr' | 'exabgp';
+    type: "gobgp" | "frr" | "exabgp";
     asn: number;
     router_id: string;
     networks: string[];
@@ -367,7 +367,7 @@ export interface TopologyStats {
 }
 
 // Alias for TopologyLayout string type used in UI
-export type TopologyLayoutType = 'hierarchical' | 'force' | 'circular' | 'grid' | 'custom';
+export type TopologyLayoutType = "hierarchical" | "force" | "circular" | "grid" | "custom";
 
 // Additional types needed for imports
 export interface TopologyDefinition {
@@ -383,26 +383,26 @@ export interface TopologyEdge {
   id: string;
   source: string;
   target: string;
-  type: 'network' | 'bgp-peer' | 'tunnel' | 'physical';
+  type: "network" | "bgp-peer" | "tunnel" | "physical";
   label?: string;
   metadata?: Record<string, any>;
 }
 
 export interface TopologyFilter {
-  nodeTypes?: Array<'network' | 'daemon' | 'host'>;
-  node_types?: Array<'network' | 'daemon' | 'host'>;
-  status?: Array<'running' | 'stopped' | 'error'>;
-  node_status?: Array<'running' | 'stopped' | 'error'>;
+  nodeTypes?: Array<"network" | "daemon" | "host">;
+  node_types?: Array<"network" | "daemon" | "host">;
+  status?: Array<"running" | "stopped" | "error">;
+  node_status?: Array<"running" | "stopped" | "error">;
   search?: string;
   search_query?: string;
   tags?: string[];
-  edge_types?: Array<'network' | 'bgp-peer' | 'tunnel' | 'physical'>;
+  edge_types?: Array<"network" | "bgp-peer" | "tunnel" | "physical">;
   include_orphan_edges?: boolean;
 }
 
 export interface TopologyDiscovery {
   id: string;
-  status: 'pending' | 'running' | 'completed' | 'failed';
+  status: "pending" | "running" | "completed" | "failed";
   method?: string;
   discovered_nodes: number;
   discovered_edges: number;
@@ -413,9 +413,9 @@ export interface TopologyDiscovery {
 
 export interface TopologyValidation {
   id: string;
-  status: 'valid' | 'invalid' | 'warning';
+  status: "valid" | "invalid" | "warning";
   issues: Array<{
-    severity: 'error' | 'warning' | 'info';
+    severity: "error" | "warning" | "info";
     message: string;
     node_id?: string;
     edge_id?: string;
@@ -426,7 +426,7 @@ export interface TopologyValidation {
 export interface TopologySimulation {
   id: string;
   type?: string;
-  status: 'running' | 'stopped' | 'paused';
+  status: "running" | "stopped" | "paused";
   started_at: string;
   metrics?: Record<string, any>;
 }
@@ -454,7 +454,7 @@ export interface TopologyDiff {
 }
 
 export interface TopologyExportOptions {
-  format: 'json' | 'yaml' | 'dot' | 'png' | 'svg';
+  format: "json" | "yaml" | "dot" | "png" | "svg";
   include_metadata?: boolean;
   include_positions?: boolean;
   include_stats?: boolean;

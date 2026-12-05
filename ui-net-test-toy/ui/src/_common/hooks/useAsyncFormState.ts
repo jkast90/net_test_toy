@@ -4,7 +4,7 @@
  * (loading, error, success patterns)
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback } from "react";
 
 export interface AsyncFormState {
   loading: boolean;
@@ -27,18 +27,14 @@ export interface UseAsyncFormStateReturn extends AsyncFormState {
       successMessage?: string;
       onSuccess?: (result: T) => void;
       onError?: (error: Error) => void;
-    }
+    },
   ) => Promise<T | undefined>;
 }
 
-export const useAsyncFormState = (
-  initialState?: Partial<AsyncFormState>
-): UseAsyncFormStateReturn => {
+export const useAsyncFormState = (initialState?: Partial<AsyncFormState>): UseAsyncFormStateReturn => {
   const [loading, setLoading] = useState(initialState?.loading ?? false);
   const [error, setError] = useState<string | null>(initialState?.error ?? null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(
-    initialState?.successMessage ?? null
-  );
+  const [successMessage, setSuccessMessage] = useState<string | null>(initialState?.successMessage ?? null);
 
   const clearMessages = useCallback(() => {
     setError(null);
@@ -58,7 +54,7 @@ export const useAsyncFormState = (
         successMessage?: string;
         onSuccess?: (result: T) => void;
         onError?: (error: Error) => void;
-      }
+      },
     ): Promise<T | undefined> => {
       setLoading(true);
       setError(null);
@@ -80,7 +76,7 @@ export const useAsyncFormState = (
         setLoading(false);
       }
     },
-    []
+    [],
   );
 
   return {
@@ -92,6 +88,6 @@ export const useAsyncFormState = (
     setSuccessMessage,
     clearMessages,
     reset,
-    execute
+    execute,
   };
 };

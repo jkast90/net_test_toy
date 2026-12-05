@@ -1,13 +1,13 @@
-import React from 'react';
-import { InputField, SelectField } from '../../../_common/components/ui';
-import styles from '../../pages/NetworkTesting.module.css';
+import React from "react";
+import { InputField, SelectField } from "../../../_common/components/ui";
+import styles from "../../pages/NetworkTesting.module.css";
 
 interface IperfParametersFormProps {
   duration: number;
-  protocol: 'tcp' | 'udp';
+  protocol: "tcp" | "udp";
   port: number;
   onDurationChange: (value: number) => void;
-  onProtocolChange: (value: 'tcp' | 'udp') => void;
+  onProtocolChange: (value: "tcp" | "udp") => void;
   onPortChange: (value: number) => void;
 }
 
@@ -17,7 +17,7 @@ const IperfParametersForm: React.FC<IperfParametersFormProps> = ({
   port,
   onDurationChange,
   onProtocolChange,
-  onPortChange
+  onPortChange,
 }) => {
   return (
     <>
@@ -42,10 +42,10 @@ const IperfParametersForm: React.FC<IperfParametersFormProps> = ({
       <SelectField
         label="Protocol"
         value={protocol}
-        onChange={(e) => onProtocolChange(e.target.value as 'tcp' | 'udp')}
+        onChange={(e) => onProtocolChange(e.target.value as "tcp" | "udp")}
         options={[
-          { value: 'tcp', label: 'TCP' },
-          { value: 'udp', label: 'UDP' }
+          { value: "tcp", label: "TCP" },
+          { value: "udp", label: "UDP" },
         ]}
       />
     </>

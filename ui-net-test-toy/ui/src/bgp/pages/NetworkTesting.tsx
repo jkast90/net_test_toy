@@ -1,16 +1,11 @@
-import React, { useEffect } from 'react';
-import { useNetworkTesting, useNetworkTestingParams } from '../../_common/hooks';
-import Card from '../../_common/components/Card';
-import { EmptyState } from '../../_common/components/ui';
-import styles from './NetworkTesting.module.css';
-import { NavBarPageHeader } from '../../_common/components/layout';
-import {
-  TestConfigurationPane,
-  ActiveTestsPane,
-  HostsPane,
-  TestOutputPane
-} from '../components/NetworkTesting';
-import { getAllIPs } from '../../_common/utils/networkUtils';
+import React, { useEffect } from "react";
+import { useNetworkTesting, useNetworkTestingParams } from "../../_common/hooks";
+import Card from "../../_common/components/Card";
+import { EmptyState } from "../../_common/components/ui";
+import styles from "./NetworkTesting.module.css";
+import { NavBarPageHeader } from "../../_common/components/layout";
+import { TestConfigurationPane, ActiveTestsPane, HostsPane, TestOutputPane } from "../components/NetworkTesting";
+import { getAllIPs } from "../../_common/utils/networkUtils";
 
 interface NetworkTestingProps {
   showAsPane?: boolean;
@@ -46,7 +41,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
     selectSourceIP,
     selectTargetHost,
     selectTargetIP,
-    changeActiveTab
+    changeActiveTab,
   } = useNetworkTesting();
 
   // Tool-specific parameters from hook
@@ -62,7 +57,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
     curlParams,
     setCurlParams,
     applyPreset,
-    getToolOptions
+    getToolOptions,
   } = useNetworkTestingParams();
 
   // Monitor active tests for the first host on mount
@@ -96,9 +91,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
   // Handler for source IP change with auto-detection of host
   const handleSourceIPChange = (ip: string) => {
     selectSourceIP(ip);
-    const sourceHost = labHosts.find(host =>
-      getAllIPs(host).some(({ ip: hostIp }) => hostIp === ip)
-    );
+    const sourceHost = labHosts.find((host) => getAllIPs(host).some(({ ip: hostIp }) => hostIp === ip));
     if (sourceHost) {
       selectSourceHost(sourceHost.name);
     }
@@ -107,9 +100,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
   // Handler for target IP change with auto-detection of host
   const handleTargetIPChange = (ip: string) => {
     selectTargetIP(ip);
-    const targetHost = labHosts.find(host =>
-      getAllIPs(host).some(({ ip: hostIp }) => hostIp === ip)
-    );
+    const targetHost = labHosts.find((host) => getAllIPs(host).some(({ ip: hostIp }) => hostIp === ip));
     if (targetHost) {
       selectTargetHost(targetHost.name);
     }
@@ -127,19 +118,16 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
 
   // Computed values for display
   const displayOutput = viewingTest.id ? viewingTest.output : currentTest.output;
-  const runningTestsCount = Object.values(activeTests).flat().filter(t => t.status === 'running').length;
+  const runningTestsCount = Object.values(activeTests)
+    .flat()
+    .filter((t) => t.status === "running").length;
 
   if (labHosts.length === 0) {
     return (
       <div className={styles.container}>
-        <NavBarPageHeader
-          title="Network Testing"
-          subtitle="Run network diagnostics and tests between hosts"
-        />
+        <NavBarPageHeader title="Network Testing" subtitle="Run network diagnostics and tests between hosts" />
         <Card>
-          <EmptyState
-            message="No hosts available. Create hosts first using the Environment Manager."
-          />
+          <EmptyState message="No hosts available. Create hosts first using the Environment Manager." />
         </Card>
       </div>
     );
@@ -153,29 +141,27 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
           {/* Tab Navigation */}
           <div className={styles.tabNav}>
             <button
-              className={`${styles.tab} ${activeTab === 'test' ? styles.active : ''}`}
-              onClick={() => changeActiveTab('test')}
+              className={`${styles.tab} ${activeTab === "test" ? styles.active : ""}`}
+              onClick={() => changeActiveTab("test")}
             >
               Run Test
             </button>
             <button
-              className={`${styles.tab} ${activeTab === 'active' ? styles.active : ''}`}
-              onClick={() => changeActiveTab('active')}
+              className={`${styles.tab} ${activeTab === "active" ? styles.active : ""}`}
+              onClick={() => changeActiveTab("active")}
             >
-              Active Tests {runningTestsCount > 0 && (
-                <span className={styles.badge}>{runningTestsCount}</span>
-              )}
+              Active Tests {runningTestsCount > 0 && <span className={styles.badge}>{runningTestsCount}</span>}
             </button>
             <button
-              className={`${styles.tab} ${activeTab === 'hosts' ? styles.active : ''}`}
-              onClick={() => changeActiveTab('hosts')}
+              className={`${styles.tab} ${activeTab === "hosts" ? styles.active : ""}`}
+              onClick={() => changeActiveTab("hosts")}
             >
               Hosts ({labHosts.length})
             </button>
           </div>
 
           {/* Tab Content */}
-          {activeTab === 'test' && (
+          {activeTab === "test" && (
             <TestConfigurationPane
               selectedSourceIP={selectedSourceIP}
               selectedTargetIP={selectedTargetIP}
@@ -204,7 +190,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
             />
           )}
 
-          {activeTab === 'active' && (
+          {activeTab === "active" && (
             <ActiveTestsPane
               activeTests={activeTests}
               viewingTestId={viewingTest.id}
@@ -213,9 +199,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
             />
           )}
 
-          {activeTab === 'hosts' && (
-            <HostsPane hosts={labHosts} />
-          )}
+          {activeTab === "hosts" && <HostsPane hosts={labHosts} />}
         </div>
 
         {/* Right Panel - Output */}
@@ -236,10 +220,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
   if (showAsPane) {
     return (
       <div className={styles.container}>
-        <NavBarPageHeader
-          title="Network Testing"
-          subtitle="Run network diagnostics and tests between hosts"
-        />
+        <NavBarPageHeader title="Network Testing" subtitle="Run network diagnostics and tests between hosts" />
         {mainContent}
       </div>
     );

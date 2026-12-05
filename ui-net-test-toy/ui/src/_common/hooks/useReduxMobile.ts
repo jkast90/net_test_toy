@@ -57,14 +57,11 @@ export function useReduxMobile(): MobileHookReturn {
       const updatedWidth = localStorage.getItem("fixedWidthValue");
 
       dispatch(setForceFixedWidth(updatedForce === "true"));
-      dispatch(
-        setFixedWidthValue(updatedWidth ? parseInt(updatedWidth, 10) : 425),
-      );
+      dispatch(setFixedWidthValue(updatedWidth ? parseInt(updatedWidth, 10) : 425));
     };
 
     window.addEventListener("settingsUpdated", handleSettingsUpdate);
-    return () =>
-      window.removeEventListener("settingsUpdated", handleSettingsUpdate);
+    return () => window.removeEventListener("settingsUpdated", handleSettingsUpdate);
   }, [dispatch]);
 
   // Detect screen dimensions and natural mobile state
@@ -77,19 +74,13 @@ export function useReduxMobile(): MobileHookReturn {
 
       // Detect natural mobile device
       const mobileByWidth = width <= 768;
-      const mobileByTouch =
-        "ontouchstart" in window || navigator.maxTouchPoints > 0;
-      const mobileByUserAgent =
-        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-          navigator.userAgent,
-        );
+      const mobileByTouch = "ontouchstart" in window || navigator.maxTouchPoints > 0;
+      const mobileByUserAgent = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
+        navigator.userAgent,
+      );
 
       // Consider it mobile if screen is small OR it's a touch device with mobile user agent
-      dispatch(
-        setNaturalIsMobile(
-          mobileByWidth || (mobileByTouch && mobileByUserAgent),
-        ),
-      );
+      dispatch(setNaturalIsMobile(mobileByWidth || (mobileByTouch && mobileByUserAgent)));
     };
 
     checkScreen();
@@ -109,10 +100,7 @@ export function useReduxMobile(): MobileHookReturn {
       document.body.style.margin = "0 auto";
       document.body.style.boxSizing = "border-box";
       // Set CSS variable for use in component stylesheets
-      document.documentElement.style.setProperty(
-        "--fixed-width",
-        `${fixedWidthValue}px`,
-      );
+      document.documentElement.style.setProperty("--fixed-width", `${fixedWidthValue}px`);
     } else {
       document.body.classList.remove("force-fixed-width");
       document.body.style.maxWidth = "";
@@ -127,11 +115,7 @@ export function useReduxMobile(): MobileHookReturn {
     } else {
       document.body.classList.remove("mobile-view");
     }
-  }, [
-    mobileState.forceFixedWidth,
-    mobileState.fixedWidthValue,
-    mobileState.naturalIsMobile,
-  ]);
+  }, [mobileState.forceFixedWidth, mobileState.fixedWidthValue, mobileState.naturalIsMobile]);
 
   const updateForceFixedWidth = useCallback(
     (force: boolean) => {

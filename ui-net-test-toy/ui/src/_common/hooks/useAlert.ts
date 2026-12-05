@@ -3,9 +3,9 @@
  * Provides a clean API for managing success/error/info alerts in pages
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback } from "react";
 
-export type AlertType = 'success' | 'error' | 'warning' | 'info';
+export type AlertType = "success" | "error" | "warning" | "info";
 
 export interface AlertState {
   type: AlertType;
@@ -20,19 +20,19 @@ export const useAlert = () => {
   }, []);
 
   const showSuccess = useCallback((message: string) => {
-    setAlert({ type: 'success', message });
+    setAlert({ type: "success", message });
   }, []);
 
   const showError = useCallback((message: string) => {
-    setAlert({ type: 'error', message });
+    setAlert({ type: "error", message });
   }, []);
 
   const showWarning = useCallback((message: string) => {
-    setAlert({ type: 'warning', message });
+    setAlert({ type: "warning", message });
   }, []);
 
   const showInfo = useCallback((message: string) => {
-    setAlert({ type: 'info', message });
+    setAlert({ type: "info", message });
   }, []);
 
   const clearAlert = useCallback(() => {
@@ -46,6 +46,6 @@ export const useAlert = () => {
     showError,
     showWarning,
     showInfo,
-    clearAlert
+    clearAlert,
   };
 };

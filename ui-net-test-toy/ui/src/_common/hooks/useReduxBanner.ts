@@ -29,9 +29,7 @@ export interface BannerHookReturn {
 
 export function useReduxBanner(): BannerHookReturn {
   const dispatch = useAppDispatch();
-  const { banners, currentBanner, showBannerHistory } = useAppSelector(
-    (state) => state.banner,
-  );
+  const { banners, currentBanner, showBannerHistory } = useAppSelector((state) => state.banner);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   const closeBanner = useCallback(() => {
@@ -68,8 +66,7 @@ export function useReduxBanner(): BannerHookReturn {
       dispatch(setCurrentBanner(banner));
 
       // Check if auto-dismiss is enabled
-      const autoDismiss =
-        localStorage.getItem("autoDismissBanners") !== "false";
+      const autoDismiss = localStorage.getItem("autoDismissBanners") !== "false";
       if (autoDismiss) {
         timeoutRef.current = setTimeout(() => {
           dispatch(setCurrentBanner(null));
@@ -125,8 +122,7 @@ export function useReduxBanner(): BannerHookReturn {
     closeBanner,
     clearHistory,
     showBannerHistory,
-    setShowBannerHistory: (show: boolean) =>
-      dispatch(setShowBannerHistory(show)),
+    setShowBannerHistory: (show: boolean) => dispatch(setShowBannerHistory(show)),
   };
 }
 

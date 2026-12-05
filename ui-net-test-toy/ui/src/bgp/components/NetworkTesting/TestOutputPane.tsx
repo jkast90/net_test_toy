@@ -3,14 +3,14 @@
  * Displays real-time test output with auto-scroll
  */
 
-import React, { useRef, useEffect, useState } from 'react';
-import Card from '../../../_common/components/Card';
-import { Button, ButtonGroup } from '../../../_common/components/ui';
-import styles from '../../pages/NetworkTesting.module.css';
-import buttonCss from '../../../_common/styles/Button.module.css';
-import { getAllIPs } from '../../../_common/utils/networkUtils';
+import React, { useRef, useEffect, useState } from "react";
+import Card from "../../../_common/components/Card";
+import { Button, ButtonGroup } from "../../../_common/components/ui";
+import styles from "../../pages/NetworkTesting.module.css";
+import buttonCss from "../../../_common/styles/Button.module.css";
+import { getAllIPs } from "../../../_common/utils/networkUtils";
 
-type OutputMode = 'clean' | 'raw' | 'parsed';
+type OutputMode = "clean" | "raw" | "parsed";
 
 interface NetworkInterface {
   network: string;
@@ -24,7 +24,7 @@ interface NodeData {
   interfaces: NetworkInterface[];
 }
 
-type TestType = 'ping' | 'traceroute' | 'iperf' | 'hping' | 'curl';
+type TestType = "ping" | "traceroute" | "iperf" | "hping" | "curl";
 
 interface TestOutputPaneProps {
   output: string[];
@@ -53,14 +53,14 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
   onClose,
   onStop,
   labHosts = [],
-  onStartTest
+  onStartTest,
 }) => {
   const outputRef = useRef<HTMLDivElement | null>(null);
-  const [outputMode, setOutputMode] = useState<OutputMode>(mini ? 'parsed' : 'clean');
+  const [outputMode, setOutputMode] = useState<OutputMode>(mini ? "parsed" : "clean");
   const [isMinimized, setIsMinimized] = useState(false);
-  const [srcIp, setSrcIp] = useState('');
-  const [dstIp, setDstIp] = useState('');
-  const [testType, setTestType] = useState<TestType>('ping');
+  const [srcIp, setSrcIp] = useState("");
+  const [dstIp, setDstIp] = useState("");
+  const [testType, setTestType] = useState<TestType>("ping");
 
   // Auto-select first interface when labHosts are available
   useEffect(() => {
@@ -100,7 +100,7 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
     if (viewingTestId && onDisconnect && output.length > 0) {
       const lastLine = output[output.length - 1];
       const cleanLine = stripTimestamp(lastLine);
-      if (cleanLine.includes('process exited')) {
+      if (cleanLine.includes("process exited")) {
         onDisconnect();
       }
     }
@@ -146,13 +146,13 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
     };
 
     if (isDragging || isResizing) {
-      document.addEventListener('mousemove', handleMouseMove);
-      document.addEventListener('mouseup', handleMouseUp);
+      document.addEventListener("mousemove", handleMouseMove);
+      document.addEventListener("mouseup", handleMouseUp);
     }
 
     return () => {
-      document.removeEventListener('mousemove', handleMouseMove);
-      document.removeEventListener('mouseup', handleMouseUp);
+      document.removeEventListener("mousemove", handleMouseMove);
+      document.removeEventListener("mouseup", handleMouseUp);
     };
   }, [isDragging, isResizing, dragOffset, mini, size, position, resizeStart]);
 
@@ -161,7 +161,7 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
       const rect = dragRef.current.getBoundingClientRect();
       setDragOffset({
         x: e.clientX - rect.left,
-        y: e.clientY - rect.top
+        y: e.clientY - rect.top,
       });
       setIsDragging(true);
     }
@@ -169,7 +169,7 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
 
   // Strip timestamp from line (format: [2025-11-23T00:32:58.094472+00:00] )
   const stripTimestamp = (line: string): string => {
-    return line.replace(/^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+[+-]\d{2}:\d{2}\]\s*/, '');
+    return line.replace(/^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+[+-]\d{2}:\d{2}\]\s*/, "");
   };
 
   // Parse line into simplified format
@@ -177,34 +177,34 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
     const clean = stripTimestamp(line);
 
     // Skip metadata lines
-    if (clean.startsWith('###') || clean.startsWith('##') || clean.startsWith('#')) {
-      return '';
+    if (clean.startsWith("###") || clean.startsWith("##") || clean.startsWith("#")) {
+      return "";
     }
 
     // Parse process exit line
-    if (clean.includes('process exited with code -9')) {
-      return 'Test Stopped';
+    if (clean.includes("process exited with code -9")) {
+      return "Test Stopped";
     }
-    if (clean.includes('process exited with code 1')) {
-      return 'Exited with error';
+    if (clean.includes("process exited with code 1")) {
+      return "Exited with error";
     }
-    if (clean.includes('process exited with code 0')) {
-      return 'Test complete';
+    if (clean.includes("process exited with code 0")) {
+      return "Test complete";
     }
     // Handle other exit codes
     const exitCodeMatch = clean.match(/process exited with code (-?\d+)/);
     if (exitCodeMatch) {
       return `Exited with unknown code (${exitCodeMatch[1]})`;
     }
-    if (clean.includes('process exited')) {
-      return '';
+    if (clean.includes("process exited")) {
+      return "";
     }
 
     // Parse frontend error messages
-    if (clean.startsWith('Error: Server WebSocket error:')) {
-      return 'Server connection failed';
+    if (clean.startsWith("Error: Server WebSocket error:")) {
+      return "Server connection failed";
     }
-    if (clean.startsWith('Error:')) {
+    if (clean.startsWith("Error:")) {
       return clean; // Keep other Error: messages as-is
     }
 
@@ -215,23 +215,23 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
     }
 
     // Parse server output lines (keep them but mark as server)
-    if (clean.startsWith('[Server]')) {
+    if (clean.startsWith("[Server]")) {
       // Extract just the message after [Server]
-      return clean.replace(/^\[Server\]\s*/, 'Server: ');
+      return clean.replace(/^\[Server\]\s*/, "Server: ");
     }
 
     // Parse status messages
-    if (clean === 'Starting iperf server on target host...') {
-      return 'Starting server...';
+    if (clean === "Starting iperf server on target host...") {
+      return "Starting server...";
     }
-    if (clean === 'Waiting for iperf server to be ready...') {
-      return 'Waiting for server...';
+    if (clean === "Waiting for iperf server to be ready...") {
+      return "Waiting for server...";
     }
-    if (clean === 'Warning: Server did not confirm ready status') {
-      return 'Warning: Server startup not confirmed';
+    if (clean === "Warning: Server did not confirm ready status") {
+      return "Warning: Server startup not confirmed";
     }
-    if (clean === 'Starting iperf client...') {
-      return 'Starting client...';
+    if (clean === "Starting iperf client...") {
+      return "Starting client...";
     }
 
     // Parse PING start line
@@ -247,7 +247,9 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
     }
 
     // Parse statistics line
-    const statsMatch = clean.match(/^(\d+)\s+packets transmitted,\s+(\d+)\s+received,\s+([\d.]+)%\s+packet loss,\s+time\s+([\d.]+)ms/);
+    const statsMatch = clean.match(
+      /^(\d+)\s+packets transmitted,\s+(\d+)\s+received,\s+([\d.]+)%\s+packet loss,\s+time\s+([\d.]+)ms/,
+    );
     if (statsMatch) {
       return `${statsMatch[1]}/${statsMatch[2]} ${statsMatch[3]}% loss ${statsMatch[4]}ms`;
     }
@@ -260,16 +262,18 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
 
     // Parse ping separator
     if (clean.match(/^---.*ping statistics ---$/)) {
-      return '---';
+      return "---";
     }
 
     // Parse iperf header line
     if (clean.match(/^\[\s*ID\]\s+Interval\s+Transfer\s+Bitrate/)) {
-      return ''; // Skip header
+      return ""; // Skip header
     }
 
     // Parse iperf connection line
-    const iperfConnMatch = clean.match(/^\[\s*\d+\]\s+local\s+([\d.]+)\s+port\s+\d+\s+connected to\s+([\d.]+)\s+port\s+(\d+)/);
+    const iperfConnMatch = clean.match(
+      /^\[\s*\d+\]\s+local\s+([\d.]+)\s+port\s+\d+\s+connected to\s+([\d.]+)\s+port\s+(\d+)/,
+    );
     if (iperfConnMatch) {
       return `Connected ${iperfConnMatch[1]} → ${iperfConnMatch[2]}:${iperfConnMatch[3]}`;
     }
@@ -282,7 +286,9 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
 
     // Parse iperf progress line with timestamp extraction
     // Format: [  5]   0.00-1.00   sec  1.50 MBytes  12.5 Mbits/sec  266   7.07 KBytes
-    const iperfProgressMatch = clean.match(/^\[\s*\d+\]\s+([\d.]+)-([\d.]+)\s+sec\s+[\d.]+\s*[KMG]?Bytes\s+([\d.]+)\s*([KMG]?bits\/sec)(?:\s+(\d+))?/);
+    const iperfProgressMatch = clean.match(
+      /^\[\s*\d+\]\s+([\d.]+)-([\d.]+)\s+sec\s+[\d.]+\s*[KMG]?Bytes\s+([\d.]+)\s*([KMG]?bits\/sec)(?:\s+(\d+))?/,
+    );
     if (iperfProgressMatch) {
       const startTime = parseFloat(iperfProgressMatch[1]);
       const endTime = parseFloat(iperfProgressMatch[2]);
@@ -299,14 +305,16 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
     }
 
     // Parse iperf summary line (sender/receiver)
-    const iperfSummaryMatch = clean.match(/^\[\s*\d+\]\s+[\d.]+-[\d.]+\s+sec\s+[\d.]+\s*[KMG]?Bytes\s+([\d.]+)\s*([KMG]?bits\/sec)(?:\s+(\d+))?\s+(sender|receiver)/);
+    const iperfSummaryMatch = clean.match(
+      /^\[\s*\d+\]\s+[\d.]+-[\d.]+\s+sec\s+[\d.]+\s*[KMG]?Bytes\s+([\d.]+)\s*([KMG]?bits\/sec)(?:\s+(\d+))?\s+(sender|receiver)/,
+    );
     if (iperfSummaryMatch) {
       const bitrate = iperfSummaryMatch[1];
       const bitrateUnit = iperfSummaryMatch[2];
       const retries = iperfSummaryMatch[3];
       const role = iperfSummaryMatch[4];
 
-      let result = `${role === 'sender' ? '📤' : '📥'} ${role}: ${bitrate} ${bitrateUnit}`;
+      let result = `${role === "sender" ? "📤" : "📥"} ${role}: ${bitrate} ${bitrateUnit}`;
       if (retries) {
         result += ` (${retries} retr)`;
       }
@@ -314,18 +322,18 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
     }
 
     // Parse "iperf Done" line
-    if (clean === 'iperf Done.') {
-      return 'Test complete';
+    if (clean === "iperf Done.") {
+      return "Test complete";
     }
 
     // Parse iperf separator
     if (clean.match(/^-\s+-\s+-\s+-\s+-/)) {
-      return '---';
+      return "---";
     }
 
     // Skip empty lines
     if (!clean.trim()) {
-      return '';
+      return "";
     }
 
     // Return original for unmatched patterns
@@ -335,11 +343,11 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
   // Format line based on mode
   const formatLine = (line: string): string => {
     switch (outputMode) {
-      case 'raw':
+      case "raw":
         return line;
-      case 'parsed':
+      case "parsed":
         return parseLine(line);
-      case 'clean':
+      case "clean":
       default:
         return stripTimestamp(line);
     }
@@ -347,75 +355,72 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
 
   // Mini mode rendering (draggable overlay)
   if (mini) {
-    const displayLines = output
-      .map(line => formatLine(line))
-      .filter(line => line !== '');
+    const displayLines = output.map((line) => formatLine(line)).filter((line) => line !== "");
 
     // When minimized, snap to bottom center of canvas container
     // When expanded, use draggable position (absolute within container)
     const minimizedStyle: React.CSSProperties = {
-      position: 'absolute',
-      bottom: '10px',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      width: '300px',
-      height: 'auto',
-      background: '#1a1a1a',
-      border: '1px solid #444',
-      borderRadius: '6px',
-      boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
-      display: 'flex',
-      flexDirection: 'column',
+      position: "absolute",
+      bottom: "10px",
+      left: "50%",
+      transform: "translateX(-50%)",
+      width: "300px",
+      height: "auto",
+      background: "#1a1a1a",
+      border: "1px solid #444",
+      borderRadius: "6px",
+      boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+      display: "flex",
+      flexDirection: "column",
       zIndex: 100,
-      cursor: 'default'
+      cursor: "default",
     };
 
     const expandedStyle: React.CSSProperties = {
-      position: 'absolute',
+      position: "absolute",
       left: `${position.x}px`,
       top: `${position.y}px`,
       width: `${size.width}px`,
       height: `${size.height}px`,
-      background: '#1a1a1a',
-      border: '1px solid #444',
-      borderRadius: '6px',
-      boxShadow: '0 4px 12px rgba(0,0,0,0.5)',
-      display: 'flex',
-      flexDirection: 'column',
+      background: "#1a1a1a",
+      border: "1px solid #444",
+      borderRadius: "6px",
+      boxShadow: "0 4px 12px rgba(0,0,0,0.5)",
+      display: "flex",
+      flexDirection: "column",
       zIndex: 100,
-      cursor: isDragging ? 'grabbing' : 'default'
+      cursor: isDragging ? "grabbing" : "default",
     };
 
     return (
-      <div
-        ref={dragRef}
-        style={isMinimized ? minimizedStyle : expandedStyle}>
+      <div ref={dragRef} style={isMinimized ? minimizedStyle : expandedStyle}>
         {/* Header */}
         <div
           onMouseDown={isMinimized ? undefined : handleMouseDown}
           style={{
-            padding: '0.75rem',
-            borderBottom: isMinimized ? 'none' : '1px solid #444',
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            background: '#2a2a2a',
-            borderRadius: isMinimized ? '6px' : undefined,
-            cursor: isMinimized ? 'default' : (isDragging ? 'grabbing' : 'grab')
-          }}>
-          <span style={{ fontSize: '0.875rem', fontWeight: '600' }}>Test Output</span>
-          <div style={{ display: 'flex', gap: '0.5rem' }}>
+            padding: "0.75rem",
+            borderBottom: isMinimized ? "none" : "1px solid #444",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            background: "#2a2a2a",
+            borderRadius: isMinimized ? "6px" : undefined,
+            cursor: isMinimized ? "default" : isDragging ? "grabbing" : "grab",
+          }}
+        >
+          <span style={{ fontSize: "0.875rem", fontWeight: "600" }}>Test Output</span>
+          <div style={{ display: "flex", gap: "0.5rem" }}>
             {isRunning && onStop && !isMinimized && (
               <button
                 onClick={onStop}
                 style={{
-                  padding: '0.25rem 0.5rem',
-                  fontSize: '0.75rem',
-                  background: 'var(--error)',
-                  border: 'none',
-                  borderRadius: '3px',
-                  color: 'var(--text)',
-                  cursor: 'pointer'
+                  padding: "0.25rem 0.5rem",
+                  fontSize: "0.75rem",
+                  background: "var(--error)",
+                  border: "none",
+                  borderRadius: "3px",
+                  color: "var(--text)",
+                  cursor: "pointer",
                 }}
               >
                 Stop
@@ -424,29 +429,29 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
             <button
               onClick={() => setIsMinimized(!isMinimized)}
               style={{
-                padding: '0.25rem 0.5rem',
-                fontSize: '0.75rem',
-                background: '#3a3a3a',
-                border: '1px solid #555',
-                borderRadius: '3px',
-                color: '#fff',
-                cursor: 'pointer'
+                padding: "0.25rem 0.5rem",
+                fontSize: "0.75rem",
+                background: "#3a3a3a",
+                border: "1px solid #555",
+                borderRadius: "3px",
+                color: "#fff",
+                cursor: "pointer",
               }}
-              title={isMinimized ? 'Expand' : 'Minimize'}
+              title={isMinimized ? "Expand" : "Minimize"}
             >
-              {isMinimized ? '▲' : '▼'}
+              {isMinimized ? "▲" : "▼"}
             </button>
             {onClose && (
               <button
                 onClick={onClose}
                 style={{
-                  padding: '0.25rem 0.5rem',
-                  fontSize: '0.75rem',
-                  background: '#3a3a3a',
-                  border: '1px solid #555',
-                  borderRadius: '3px',
-                  color: '#fff',
-                  cursor: 'pointer'
+                  padding: "0.25rem 0.5rem",
+                  fontSize: "0.75rem",
+                  background: "#3a3a3a",
+                  border: "1px solid #555",
+                  borderRadius: "3px",
+                  color: "#fff",
+                  cursor: "pointer",
                 }}
               >
                 ✕
@@ -462,53 +467,60 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
               ref={outputRef}
               style={{
                 flex: 1,
-                overflow: 'auto',
-                padding: '0.75rem',
-                fontSize: '0.7rem',
-                fontFamily: 'monospace',
-                lineHeight: '1.4',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-all',
-                color: '#e0e0e0'
+                overflow: "auto",
+                padding: "0.75rem",
+                fontSize: "0.7rem",
+                fontFamily: "monospace",
+                lineHeight: "1.4",
+                whiteSpace: "pre-wrap",
+                wordBreak: "break-all",
+                color: "#e0e0e0",
               }}
             >
               {displayLines.length === 0 ? (
-                <div style={{ color: '#888' }}>Waiting for output...</div>
+                <div style={{ color: "#888" }}>Waiting for output...</div>
               ) : (
-                displayLines.map((line, idx) => (
-                  <div key={idx}>{line}</div>
-                ))
+                displayLines.map((line, idx) => <div key={idx}>{line}</div>)
               )}
             </div>
 
             {/* Interface Selectors */}
             {onStartTest && labHosts && labHosts.length > 0 && (
-              <div style={{
-                borderTop: '1px solid #444',
-                padding: '0.5rem',
-                background: '#2a2a2a',
-                fontSize: '0.7rem'
-              }}>
+              <div
+                style={{
+                  borderTop: "1px solid #444",
+                  padding: "0.5rem",
+                  background: "#2a2a2a",
+                  fontSize: "0.7rem",
+                }}
+              >
                 {/* 3-column layout: Test type toggle + Start button | Source selector | Dest selector */}
-                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                <div style={{ display: "flex", gap: "0.5rem" }}>
                   {/* Test Type Toggle + Start Button - 1/3 width */}
-                  <div style={{ flex: '0 0 calc(33.33% - 0.33rem)', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                    <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.6rem', color: '#aaa' }}>
+                  <div
+                    style={{
+                      flex: "0 0 calc(33.33% - 0.33rem)",
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "0.25rem",
+                    }}
+                  >
+                    <label style={{ display: "block", marginBottom: "0.25rem", fontSize: "0.6rem", color: "#aaa" }}>
                       Actions
                     </label>
-                    <div style={{ display: 'flex', gap: '0.25rem' }}>
+                    <div style={{ display: "flex", gap: "0.25rem" }}>
                       <select
                         value={testType}
                         onChange={(e) => setTestType(e.target.value as TestType)}
                         style={{
                           flex: 1,
-                          padding: '0.25rem',
-                          background: '#3a3a3a',
-                          border: '1px solid #555',
-                          borderRadius: '3px',
-                          color: '#fff',
-                          cursor: 'pointer',
-                          fontSize: '0.6rem'
+                          padding: "0.25rem",
+                          background: "#3a3a3a",
+                          border: "1px solid #555",
+                          borderRadius: "3px",
+                          color: "#fff",
+                          cursor: "pointer",
+                          fontSize: "0.6rem",
                         }}
                         title="Select test type"
                       >
@@ -523,73 +535,73 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
                         disabled={!srcIp || !dstIp || isRunning}
                         style={{
                           flex: 1,
-                          padding: '0.25rem',
-                          fontSize: '0.6rem',
-                          fontWeight: '600',
-                          background: isRunning ? '#555' : 'var(--accent)',
-                          border: 'none',
-                          borderRadius: '3px',
-                          color: '#fff',
-                          cursor: isRunning ? 'not-allowed' : 'pointer'
+                          padding: "0.25rem",
+                          fontSize: "0.6rem",
+                          fontWeight: "600",
+                          background: isRunning ? "#555" : "var(--accent)",
+                          border: "none",
+                          borderRadius: "3px",
+                          color: "#fff",
+                          cursor: isRunning ? "not-allowed" : "pointer",
                         }}
                       >
-                        {isRunning ? 'Running...' : 'Start'}
+                        {isRunning ? "Running..." : "Start"}
                       </button>
                     </div>
                   </div>
 
                   {/* Source Selector - 1/3 width */}
-                  <div style={{ flex: '0 0 calc(33.33% - 0.33rem)' }}>
-                    <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.6rem', color: '#aaa' }}>
+                  <div style={{ flex: "0 0 calc(33.33% - 0.33rem)" }}>
+                    <label style={{ display: "block", marginBottom: "0.25rem", fontSize: "0.6rem", color: "#aaa" }}>
                       Source
                     </label>
                     <select
                       value={srcIp}
                       onChange={(e) => setSrcIp(e.target.value)}
                       style={{
-                        width: '100%',
-                        padding: '0.25rem',
-                        background: '#1a1a1a',
-                        border: '1px solid #555',
-                        borderRadius: '3px',
-                        color: '#fff',
-                        fontSize: '0.6rem'
+                        width: "100%",
+                        padding: "0.25rem",
+                        background: "#1a1a1a",
+                        border: "1px solid #555",
+                        borderRadius: "3px",
+                        color: "#fff",
+                        fontSize: "0.6rem",
                       }}
                     >
-                      {labHosts.flatMap(host =>
+                      {labHosts.flatMap((host) =>
                         getAllIPs(host).map(({ ip, label }, idx) => (
                           <option key={`${host.name}-${label}-${idx}`} value={ip}>
                             {host.name} - {label}
                           </option>
-                        ))
+                        )),
                       )}
                     </select>
                   </div>
 
                   {/* Destination Selector - 1/3 width */}
-                  <div style={{ flex: '0 0 calc(33.33% - 0.33rem)' }}>
-                    <label style={{ display: 'block', marginBottom: '0.25rem', fontSize: '0.6rem', color: '#aaa' }}>
+                  <div style={{ flex: "0 0 calc(33.33% - 0.33rem)" }}>
+                    <label style={{ display: "block", marginBottom: "0.25rem", fontSize: "0.6rem", color: "#aaa" }}>
                       Destination
                     </label>
                     <select
                       value={dstIp}
                       onChange={(e) => setDstIp(e.target.value)}
                       style={{
-                        width: '100%',
-                        padding: '0.25rem',
-                        background: '#1a1a1a',
-                        border: '1px solid #555',
-                        borderRadius: '3px',
-                        color: '#fff',
-                        fontSize: '0.6rem'
+                        width: "100%",
+                        padding: "0.25rem",
+                        background: "#1a1a1a",
+                        border: "1px solid #555",
+                        borderRadius: "3px",
+                        color: "#fff",
+                        fontSize: "0.6rem",
                       }}
                     >
-                      {labHosts.flatMap(host =>
+                      {labHosts.flatMap((host) =>
                         getAllIPs(host).map(({ ip, label }, idx) => (
                           <option key={`${host.name}-${label}-${idx}`} value={ip}>
                             {host.name} - {label}
                           </option>
-                        ))
+                        )),
                       )}
                     </select>
                   </div>
@@ -608,19 +620,19 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
                 x: e.clientX,
                 y: e.clientY,
                 width: size.width,
-                height: size.height
+                height: size.height,
               });
               setIsResizing(true);
             }}
             style={{
-              position: 'absolute',
+              position: "absolute",
               bottom: 0,
               right: 0,
-              width: '15px',
-              height: '15px',
-              cursor: 'nwse-resize',
-              background: 'linear-gradient(135deg, transparent 50%, #555 50%)',
-              borderBottomRightRadius: '6px'
+              width: "15px",
+              height: "15px",
+              cursor: "nwse-resize",
+              background: "linear-gradient(135deg, transparent 50%, #555 50%)",
+              borderBottomRightRadius: "6px",
             }}
           />
         )}
@@ -631,40 +643,57 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
   // Normal mode rendering
   return (
     <Card className={styles.outputContainer}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', gap: '1rem' }}>
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: "1rem",
+          gap: "1rem",
+        }}
+      >
         <h2 style={{ marginTop: 0, marginBottom: 0, flex: 1 }}>
           Test Output
           {viewingTestId ? (
-            <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginLeft: '1rem' }}>
+            <span style={{ fontSize: "0.875rem", color: "var(--text-secondary)", marginLeft: "1rem" }}>
               Viewing: {viewingTestId}
             </span>
-          ) : currentTestId && (
-            <span style={{ fontSize: '0.875rem', color: isRunning ? 'var(--success)' : 'var(--text-secondary)', marginLeft: '1rem' }}>
-              {isRunning && '● '}{currentTestId} {isRunning ? '(running)' : '(finished)'}
-            </span>
+          ) : (
+            currentTestId && (
+              <span
+                style={{
+                  fontSize: "0.875rem",
+                  color: isRunning ? "var(--success)" : "var(--text-secondary)",
+                  marginLeft: "1rem",
+                }}
+              >
+                {isRunning && "● "}
+                {currentTestId} {isRunning ? "(running)" : "(finished)"}
+              </span>
+            )
           )}
         </h2>
 
         {/* Mode selector */}
         <ButtonGroup>
           <Button
-            onClick={() => setOutputMode('clean')}
-            className={outputMode === 'clean' ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
-            style={{ padding: '0.375rem 0.75rem', fontSize: '0.8125rem' }}
+            onClick={() => setOutputMode("clean")}
+            className={outputMode === "clean" ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
+            style={{ padding: "0.375rem 0.75rem", fontSize: "0.8125rem" }}
           >
             Clean
           </Button>
           <Button
-            onClick={() => setOutputMode('parsed')}
-            className={outputMode === 'parsed' ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
-            style={{ padding: '0.375rem 0.75rem', fontSize: '0.8125rem' }}
+            onClick={() => setOutputMode("parsed")}
+            className={outputMode === "parsed" ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
+            style={{ padding: "0.375rem 0.75rem", fontSize: "0.8125rem" }}
           >
             Parsed
           </Button>
           <Button
-            onClick={() => setOutputMode('raw')}
-            className={outputMode === 'raw' ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
-            style={{ padding: '0.375rem 0.75rem', fontSize: '0.8125rem' }}
+            onClick={() => setOutputMode("raw")}
+            className={outputMode === "raw" ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
+            style={{ padding: "0.375rem 0.75rem", fontSize: "0.8125rem" }}
           >
             Raw
           </Button>
@@ -674,7 +703,7 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
           <Button
             onClick={onDisconnect}
             className={buttonCss.buttonSecondary}
-            style={{ padding: '0.375rem 0.75rem', fontSize: '0.8125rem' }}
+            style={{ padding: "0.375rem 0.75rem", fontSize: "0.8125rem" }}
           >
             Disconnect
           </Button>
@@ -682,26 +711,26 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
       </div>
       <div ref={outputRef} className={styles.outputPanel}>
         {error && (
-          <div style={{
-            padding: '1rem',
-            backgroundColor: 'var(--error-bg)',
-            border: '1px solid var(--error)',
-            borderRadius: '4px',
-            marginBottom: '1rem',
-            color: 'var(--error)'
-          }}>
+          <div
+            style={{
+              padding: "1rem",
+              backgroundColor: "var(--error-bg)",
+              border: "1px solid var(--error)",
+              borderRadius: "4px",
+              marginBottom: "1rem",
+              color: "var(--error)",
+            }}
+          >
             <strong>Error:</strong> {error}
           </div>
         )}
         {output.length === 0 && !error ? (
-          <div className={styles.emptyOutput}>
-            No output yet. Configure and run a test to see results here.
-          </div>
+          <div className={styles.emptyOutput}>No output yet. Configure and run a test to see results here.</div>
         ) : (
           output.map((line, idx) => {
             const formatted = formatLine(line);
             // Skip empty lines in parsed mode
-            if (outputMode === 'parsed' && !formatted) {
+            if (outputMode === "parsed" && !formatted) {
               return null;
             }
             return (

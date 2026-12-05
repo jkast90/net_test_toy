@@ -11,10 +11,7 @@ test.describe.skip("Links Page", () => {
       localStorage.setItem("auth_id_token", "mock-id-token");
       localStorage.setItem("auth_refresh_token", "mock-refresh-token");
       localStorage.setItem("userEmail", "test@example.com");
-      localStorage.setItem(
-        "selectedWorkspace",
-        JSON.stringify({ id: 1, name: "Test Workspace" }),
-      );
+      localStorage.setItem("selectedWorkspace", JSON.stringify({ id: 1, name: "Test Workspace" }));
     });
     await page.goto("/links");
   });
@@ -46,25 +43,15 @@ test.describe.skip("Links Page", () => {
       await addButton.click();
 
       // Should open a dialog or form
-      const dialog = page.locator(
-        '[role="dialog"], [class*="modal"], [class*="dialog"]',
-      );
+      const dialog = page.locator('[role="dialog"], [class*="modal"], [class*="dialog"]');
       await expect(dialog).toBeVisible({ timeout: 5000 });
 
       // Fill in link details
-      await page.fill(
-        'input[name="name"], input[placeholder*="name"]',
-        "New Test Link",
-      );
-      await page.fill(
-        'input[name="url"], input[placeholder*="url"]',
-        "https://example.com",
-      );
+      await page.fill('input[name="name"], input[placeholder*="name"]', "New Test Link");
+      await page.fill('input[name="url"], input[placeholder*="url"]', "https://example.com");
 
       // Submit the form
-      const saveButton = page.locator(
-        'button:has-text("Save"), button:has-text("Create"), button:has-text("Add")',
-      );
+      const saveButton = page.locator('button:has-text("Save"), button:has-text("Create"), button:has-text("Add")');
       await saveButton.click();
 
       // Should close dialog and show new link
@@ -84,28 +71,20 @@ test.describe.skip("Links Page", () => {
       await linkTiles.first().hover();
 
       // Click edit button if visible
-      const editButton = page
-        .locator('button:has-text("✎"), button:has-text("Edit")')
-        .first();
+      const editButton = page.locator('button:has-text("✎"), button:has-text("Edit")').first();
       if (await editButton.isVisible()) {
         await editButton.click();
 
         // Should open edit dialog
-        const dialog = page.locator(
-          '[role="dialog"], [class*="modal"], [class*="dialog"]',
-        );
+        const dialog = page.locator('[role="dialog"], [class*="modal"], [class*="dialog"]');
         await expect(dialog).toBeVisible({ timeout: 5000 });
 
         // Modify the name
-        const nameInput = page
-          .locator('input[name="name"], input[value*=""]')
-          .first();
+        const nameInput = page.locator('input[name="name"], input[value*=""]').first();
         await nameInput.fill("Updated Link Name");
 
         // Save changes
-        const saveButton = page.locator(
-          'button:has-text("Save"), button:has-text("Update")',
-        );
+        const saveButton = page.locator('button:has-text("Save"), button:has-text("Update")');
         await saveButton.click();
 
         // Dialog should close
@@ -126,9 +105,7 @@ test.describe.skip("Links Page", () => {
       await linkTiles.first().hover();
 
       // Click delete button
-      const deleteButton = page
-        .locator('button:has-text("🗑"), button:has-text("Delete")')
-        .first();
+      const deleteButton = page.locator('button:has-text("🗑"), button:has-text("Delete")').first();
       if (await deleteButton.isVisible()) {
         await deleteButton.click();
 

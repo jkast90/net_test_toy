@@ -34,18 +34,18 @@ export const tapService = {
    */
   async createTap(
     containerManagerUrl: string,
-    request: TapCreateRequest
+    request: TapCreateRequest,
   ): Promise<{ success: boolean; data?: any; error?: string }> {
     try {
       const response = await fetch(`${containerManagerUrl}/taps/create`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(request)
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
       });
 
       if (!response.ok) {
         const error = await response.json();
-        return { success: false, error: error.detail || 'Failed to create tap' };
+        return { success: false, error: error.detail || "Failed to create tap" };
       }
 
       const data = await response.json();
@@ -53,7 +53,7 @@ export const tapService = {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       };
     }
   },
@@ -64,24 +64,23 @@ export const tapService = {
   async deleteTap(
     containerManagerUrl: string,
     containerName: string,
-    interfaceName: string
+    interfaceName: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const response = await fetch(
-        `${containerManagerUrl}/taps/${containerName}/${interfaceName}`,
-        { method: 'DELETE' }
-      );
+      const response = await fetch(`${containerManagerUrl}/taps/${containerName}/${interfaceName}`, {
+        method: "DELETE",
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        return { success: false, error: error.detail || 'Failed to delete tap' };
+        return { success: false, error: error.detail || "Failed to delete tap" };
       }
 
       return { success: true };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       };
     }
   },
@@ -91,19 +90,19 @@ export const tapService = {
    */
   async listTaps(
     containerManagerUrl: string,
-    containerName?: string
+    containerName?: string,
   ): Promise<{ success: boolean; taps?: TapInfo[]; error?: string }> {
     try {
       const url = new URL(`${containerManagerUrl}/taps/list`);
       if (containerName) {
-        url.searchParams.append('container_name', containerName);
+        url.searchParams.append("container_name", containerName);
       }
 
       const response = await fetch(url.toString());
 
       if (!response.ok) {
         const error = await response.json();
-        return { success: false, error: error.detail || 'Failed to list taps' };
+        return { success: false, error: error.detail || "Failed to list taps" };
       }
 
       const data = await response.json();
@@ -111,7 +110,7 @@ export const tapService = {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       };
     }
   },
@@ -122,16 +121,14 @@ export const tapService = {
   async getTapStats(
     containerManagerUrl: string,
     containerName: string,
-    interfaceName: string
+    interfaceName: string,
   ): Promise<{ success: boolean; stats?: TapStats; error?: string }> {
     try {
-      const response = await fetch(
-        `${containerManagerUrl}/taps/stats/${containerName}/${interfaceName}`
-      );
+      const response = await fetch(`${containerManagerUrl}/taps/stats/${containerName}/${interfaceName}`);
 
       if (!response.ok) {
         const error = await response.json();
-        return { success: false, error: error.detail || 'Failed to get tap stats' };
+        return { success: false, error: error.detail || "Failed to get tap stats" };
       }
 
       const stats = await response.json();
@@ -139,7 +136,7 @@ export const tapService = {
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       };
     }
   },
@@ -150,24 +147,23 @@ export const tapService = {
   async startTap(
     containerManagerUrl: string,
     containerName: string,
-    interfaceName: string
+    interfaceName: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const response = await fetch(
-        `${containerManagerUrl}/taps/start/${containerName}/${interfaceName}`,
-        { method: 'POST' }
-      );
+      const response = await fetch(`${containerManagerUrl}/taps/start/${containerName}/${interfaceName}`, {
+        method: "POST",
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        return { success: false, error: error.detail || 'Failed to start tap' };
+        return { success: false, error: error.detail || "Failed to start tap" };
       }
 
       return { success: true };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       };
     }
   },
@@ -178,25 +174,24 @@ export const tapService = {
   async stopTap(
     containerManagerUrl: string,
     containerName: string,
-    interfaceName: string
+    interfaceName: string,
   ): Promise<{ success: boolean; error?: string }> {
     try {
-      const response = await fetch(
-        `${containerManagerUrl}/taps/stop/${containerName}/${interfaceName}`,
-        { method: 'POST' }
-      );
+      const response = await fetch(`${containerManagerUrl}/taps/stop/${containerName}/${interfaceName}`, {
+        method: "POST",
+      });
 
       if (!response.ok) {
         const error = await response.json();
-        return { success: false, error: error.detail || 'Failed to stop tap' };
+        return { success: false, error: error.detail || "Failed to stop tap" };
       }
 
       return { success: true };
     } catch (error) {
       return {
         success: false,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        error: error instanceof Error ? error.message : "Unknown error",
       };
     }
-  }
+  },
 };

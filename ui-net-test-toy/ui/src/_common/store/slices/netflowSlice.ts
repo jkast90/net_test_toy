@@ -3,8 +3,8 @@
  * State management for NetFlow data collection and analysis
  */
 
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { netflowService } from '../../services/netflow/netflowService';
+import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { netflowService } from "../../services/netflow/netflowService";
 import {
   NetFlowData,
   NetFlowRecord,
@@ -15,8 +15,8 @@ import {
   NetFlowFilter,
   NetFlowAggregation,
   NetFlowAnalysis,
-  NetFlowTimeSeriesData
-} from '../../services/netflow/types';
+  NetFlowTimeSeriesData,
+} from "../../services/netflow/types";
 
 interface NetFlowState {
   // Data
@@ -29,7 +29,7 @@ interface NetFlowState {
 
   // Collector config
   collectorConfig: NetFlowCollectorConfig | null;
-  collectorStatus: 'running' | 'stopped' | 'unknown';
+  collectorStatus: "running" | "stopped" | "unknown";
 
   // Multi-client data
   clientData: Record<string, NetFlowData>;
@@ -81,7 +81,7 @@ const initialState: NetFlowState = {
   analysis: null,
   timeSeries: [],
   collectorConfig: null,
-  collectorStatus: 'unknown',
+  collectorStatus: "unknown",
   clientData: {},
   selectedExporter: null,
   filter: {},
@@ -93,7 +93,7 @@ const initialState: NetFlowState = {
     alerts: false,
     analysis: false,
     timeSeries: false,
-    config: false
+    config: false,
   },
   errors: {},
   wsConnected: false,
@@ -102,209 +102,186 @@ const initialState: NetFlowState = {
   streamBuffer: [],
   maxBufferSize: 1000,
   pollInterval: 5000,
-  lastUpdate: null
+  lastUpdate: null,
 };
 
 // Async thunks
 export const fetchNetFlowData = createAsyncThunk(
-  'netflow/fetchData',
+  "netflow/fetchData",
   async ({ clientUrl, filter }: { clientUrl?: string; filter?: NetFlowFilter }) => {
     return await netflowService.getNetFlowData(clientUrl, filter);
-  }
+  },
 );
 
 export const fetchNetFlowRecords = createAsyncThunk(
-  'netflow/fetchRecords',
+  "netflow/fetchRecords",
   async ({ filter, clientUrl }: { filter?: NetFlowFilter; clientUrl?: string }) => {
     return await netflowService.getNetFlowRecords(filter, clientUrl);
-  }
+  },
 );
 
-export const fetchNetFlowStats = createAsyncThunk(
-  'netflow/fetchStats',
-  async (clientUrl?: string) => {
-    return await netflowService.getNetFlowStats(clientUrl);
-  }
-);
+export const fetchNetFlowStats = createAsyncThunk("netflow/fetchStats", async (clientUrl?: string) => {
+  return await netflowService.getNetFlowStats(clientUrl);
+});
 
-export const fetchNetFlowExporters = createAsyncThunk(
-  'netflow/fetchExporters',
-  async (clientUrl?: string) => {
-    return await netflowService.getNetFlowExporters(clientUrl);
-  }
-);
+export const fetchNetFlowExporters = createAsyncThunk("netflow/fetchExporters", async (clientUrl?: string) => {
+  return await netflowService.getNetFlowExporters(clientUrl);
+});
 
-export const fetchNetFlowAlerts = createAsyncThunk(
-  'netflow/fetchAlerts',
-  async (clientUrl?: string) => {
-    return await netflowService.getNetFlowAlerts(clientUrl);
-  }
-);
+export const fetchNetFlowAlerts = createAsyncThunk("netflow/fetchAlerts", async (clientUrl?: string) => {
+  return await netflowService.getNetFlowAlerts(clientUrl);
+});
 
 export const fetchNetFlowAnalysis = createAsyncThunk(
-  'netflow/fetchAnalysis',
+  "netflow/fetchAnalysis",
   async ({
     aggregation,
     filter,
-    clientUrl
+    clientUrl,
   }: {
     aggregation?: NetFlowAggregation;
     filter?: NetFlowFilter;
     clientUrl?: string;
   }) => {
     return await netflowService.getNetFlowAnalysis(aggregation, filter, clientUrl);
-  }
+  },
 );
 
 export const fetchNetFlowTimeSeries = createAsyncThunk(
-  'netflow/fetchTimeSeries',
+  "netflow/fetchTimeSeries",
   async ({
-    interval = '5m',
-    duration = '1h',
-    clientUrl
+    interval = "5m",
+    duration = "1h",
+    clientUrl,
   }: {
     interval?: string;
     duration?: string;
     clientUrl?: string;
   }) => {
     return await netflowService.getNetFlowTimeSeries(interval, duration, clientUrl);
-  }
+  },
 );
 
 export const fetchNetFlowCollectorConfig = createAsyncThunk(
-  'netflow/fetchCollectorConfig',
+  "netflow/fetchCollectorConfig",
   async (clientUrl?: string) => {
     return await netflowService.getNetFlowCollectorConfig(clientUrl);
-  }
+  },
 );
 
 export const startNetFlowCollector = createAsyncThunk(
-  'netflow/startCollector',
+  "netflow/startCollector",
   async ({ config, clientUrl }: { config: Partial<NetFlowCollectorConfig>; clientUrl?: string }) => {
     return await netflowService.startNetFlowCollector(config, clientUrl);
-  }
+  },
 );
 
-export const stopNetFlowCollector = createAsyncThunk(
-  'netflow/stopCollector',
-  async (clientUrl?: string) => {
-    return await netflowService.stopNetFlowCollector(clientUrl);
-  }
-);
+export const stopNetFlowCollector = createAsyncThunk("netflow/stopCollector", async (clientUrl?: string) => {
+  return await netflowService.stopNetFlowCollector(clientUrl);
+});
 
 export const updateNetFlowCollectorConfig = createAsyncThunk(
-  'netflow/updateCollectorConfig',
+  "netflow/updateCollectorConfig",
   async ({ config, clientUrl }: { config: Partial<NetFlowCollectorConfig>; clientUrl?: string }) => {
     return await netflowService.updateNetFlowCollectorConfig(config, clientUrl);
-  }
+  },
 );
 
-export const clearNetFlowData = createAsyncThunk(
-  'netflow/clearData',
-  async (clientUrl?: string) => {
-    return await netflowService.clearNetFlowData(clientUrl);
-  }
-);
+export const clearNetFlowData = createAsyncThunk("netflow/clearData", async (clientUrl?: string) => {
+  return await netflowService.clearNetFlowData(clientUrl);
+});
 
 export const createNetFlowAlert = createAsyncThunk(
-  'netflow/createAlert',
+  "netflow/createAlert",
   async ({
     alert,
-    clientUrl
+    clientUrl,
   }: {
-    alert: Omit<NetFlowAlert, 'id' | 'created_at' | 'updated_at' | 'last_triggered' | 'trigger_count'>;
+    alert: Omit<NetFlowAlert, "id" | "created_at" | "updated_at" | "last_triggered" | "trigger_count">;
     clientUrl?: string;
   }) => {
     const result = await netflowService.createNetFlowAlert(alert, clientUrl);
     if (result.success && result.data) {
       return result.data;
     }
-    throw new Error(result.error || 'Failed to create alert');
-  }
+    throw new Error(result.error || "Failed to create alert");
+  },
 );
 
 export const updateNetFlowAlert = createAsyncThunk(
-  'netflow/updateAlert',
-  async ({
-    alertId,
-    updates,
-    clientUrl
-  }: {
-    alertId: string;
-    updates: Partial<NetFlowAlert>;
-    clientUrl?: string;
-  }) => {
+  "netflow/updateAlert",
+  async ({ alertId, updates, clientUrl }: { alertId: string; updates: Partial<NetFlowAlert>; clientUrl?: string }) => {
     const result = await netflowService.updateNetFlowAlert(alertId, updates, clientUrl);
     if (result.success && result.data) {
       return result.data;
     }
-    throw new Error(result.error || 'Failed to update alert');
-  }
+    throw new Error(result.error || "Failed to update alert");
+  },
 );
 
 export const deleteNetFlowAlert = createAsyncThunk(
-  'netflow/deleteAlert',
+  "netflow/deleteAlert",
   async ({ alertId, clientUrl }: { alertId: string; clientUrl?: string }) => {
     const result = await netflowService.deleteNetFlowAlert(alertId, clientUrl);
     if (result.success) {
       return alertId;
     }
-    throw new Error(result.error || 'Failed to delete alert');
-  }
+    throw new Error(result.error || "Failed to delete alert");
+  },
 );
 
 export const testNetFlowAlert = createAsyncThunk(
-  'netflow/testAlert',
+  "netflow/testAlert",
   async ({ alertId, clientUrl }: { alertId: string; clientUrl?: string }) => {
     const result = await netflowService.testNetFlowAlert(alertId, clientUrl);
     if (result.success) {
       return { alertId, tested: true };
     }
-    throw new Error(result.error || 'Failed to test alert');
-  }
+    throw new Error(result.error || "Failed to test alert");
+  },
 );
 
 export const exportNetFlowData = createAsyncThunk(
-  'netflow/exportData',
+  "netflow/exportData",
   async ({
     format,
     filter,
-    clientUrl
+    clientUrl,
   }: {
-    format: 'csv' | 'json' | 'pcap';
+    format: "csv" | "json" | "pcap";
     filter?: NetFlowFilter;
     clientUrl?: string;
   }) => {
     const blob = await netflowService.exportNetFlowData(format, filter, clientUrl);
     return { format, blob };
-  }
+  },
 );
 
 export const fetchMultiClientNetFlowData = createAsyncThunk(
-  'netflow/fetchMultiClientData',
+  "netflow/fetchMultiClientData",
   async ({ clientUrls, filter }: { clientUrls: string[]; filter?: NetFlowFilter }) => {
     return await netflowService.getNetFlowDataFromMultipleClients(clientUrls, filter);
-  }
+  },
 );
 
 export const fetchAggregatedNetFlowAnalysis = createAsyncThunk(
-  'netflow/fetchAggregatedAnalysis',
+  "netflow/fetchAggregatedAnalysis",
   async ({
     clientUrls,
     aggregation,
-    filter
+    filter,
   }: {
     clientUrls: string[];
     aggregation?: NetFlowAggregation;
     filter?: NetFlowFilter;
   }) => {
     return await netflowService.getAggregatedNetFlowAnalysis(clientUrls, aggregation, filter);
-  }
+  },
 );
 
 // Slice
 const netflowSlice = createSlice({
-  name: 'netflow',
+  name: "netflow",
   initialState,
   reducers: {
     // Direct state updates
@@ -332,7 +309,7 @@ const netflowSlice = createSlice({
     },
 
     updateNetFlowExporter: (state, action: PayloadAction<NetFlowExporter>) => {
-      const index = state.exporters.findIndex(e => e.id === action.payload.id);
+      const index = state.exporters.findIndex((e) => e.id === action.payload.id);
       if (index !== -1) {
         state.exporters[index] = action.payload;
       } else {
@@ -383,7 +360,7 @@ const netflowSlice = createSlice({
       state.errors = {};
     },
 
-    resetNetFlowState: () => initialState
+    resetNetFlowState: () => initialState,
   },
 
   extraReducers: (builder) => {
@@ -413,7 +390,7 @@ const netflowSlice = createSlice({
       state.loading.stats = false;
       state.loading.exporters = false;
       state.loading.alerts = false;
-      const error = action.error.message || 'Failed to fetch NetFlow data';
+      const error = action.error.message || "Failed to fetch NetFlow data";
       state.errors.records = error;
       state.errors.stats = error;
       state.errors.exporters = error;
@@ -432,7 +409,7 @@ const netflowSlice = createSlice({
     });
     builder.addCase(fetchNetFlowRecords.rejected, (state, action) => {
       state.loading.records = false;
-      state.errors.records = action.error.message || 'Failed to fetch NetFlow records';
+      state.errors.records = action.error.message || "Failed to fetch NetFlow records";
     });
 
     // fetchNetFlowStats
@@ -447,7 +424,7 @@ const netflowSlice = createSlice({
     });
     builder.addCase(fetchNetFlowStats.rejected, (state, action) => {
       state.loading.stats = false;
-      state.errors.stats = action.error.message || 'Failed to fetch NetFlow stats';
+      state.errors.stats = action.error.message || "Failed to fetch NetFlow stats";
     });
 
     // fetchNetFlowExporters
@@ -462,7 +439,7 @@ const netflowSlice = createSlice({
     });
     builder.addCase(fetchNetFlowExporters.rejected, (state, action) => {
       state.loading.exporters = false;
-      state.errors.exporters = action.error.message || 'Failed to fetch NetFlow exporters';
+      state.errors.exporters = action.error.message || "Failed to fetch NetFlow exporters";
     });
 
     // fetchNetFlowAlerts
@@ -477,7 +454,7 @@ const netflowSlice = createSlice({
     });
     builder.addCase(fetchNetFlowAlerts.rejected, (state, action) => {
       state.loading.alerts = false;
-      state.errors.alerts = action.error.message || 'Failed to fetch NetFlow alerts';
+      state.errors.alerts = action.error.message || "Failed to fetch NetFlow alerts";
     });
 
     // fetchNetFlowAnalysis
@@ -492,7 +469,7 @@ const netflowSlice = createSlice({
     });
     builder.addCase(fetchNetFlowAnalysis.rejected, (state, action) => {
       state.loading.analysis = false;
-      state.errors.analysis = action.error.message || 'Failed to fetch NetFlow analysis';
+      state.errors.analysis = action.error.message || "Failed to fetch NetFlow analysis";
     });
 
     // fetchNetFlowTimeSeries
@@ -507,7 +484,7 @@ const netflowSlice = createSlice({
     });
     builder.addCase(fetchNetFlowTimeSeries.rejected, (state, action) => {
       state.loading.timeSeries = false;
-      state.errors.timeSeries = action.error.message || 'Failed to fetch time series data';
+      state.errors.timeSeries = action.error.message || "Failed to fetch time series data";
     });
 
     // Collector config operations
@@ -521,15 +498,15 @@ const netflowSlice = createSlice({
     });
     builder.addCase(fetchNetFlowCollectorConfig.rejected, (state, action) => {
       state.loading.config = false;
-      state.errors.config = action.error.message || 'Failed to fetch collector config';
+      state.errors.config = action.error.message || "Failed to fetch collector config";
     });
 
     // Start/stop collector
     builder.addCase(startNetFlowCollector.fulfilled, (state) => {
-      state.collectorStatus = 'running';
+      state.collectorStatus = "running";
     });
     builder.addCase(stopNetFlowCollector.fulfilled, (state) => {
-      state.collectorStatus = 'stopped';
+      state.collectorStatus = "stopped";
       state.wsConnected = false;
       state.streamingEnabled = false;
     });
@@ -558,16 +535,16 @@ const netflowSlice = createSlice({
       state.alerts.push(action.payload);
     });
     builder.addCase(updateNetFlowAlert.fulfilled, (state, action) => {
-      const index = state.alerts.findIndex(a => a.id === action.payload.id);
+      const index = state.alerts.findIndex((a) => a.id === action.payload.id);
       if (index !== -1) {
         state.alerts[index] = action.payload;
       }
     });
     builder.addCase(deleteNetFlowAlert.fulfilled, (state, action) => {
-      state.alerts = state.alerts.filter(alert => alert.id !== action.payload);
+      state.alerts = state.alerts.filter((alert) => alert.id !== action.payload);
     });
     builder.addCase(testNetFlowAlert.fulfilled, (state, action) => {
-      const alert = state.alerts.find(a => a.id === action.payload.alertId);
+      const alert = state.alerts.find((a) => a.id === action.payload.alertId);
       if (alert) {
         alert.last_triggered = new Date().toISOString();
         alert.trigger_count++;
@@ -578,7 +555,7 @@ const netflowSlice = createSlice({
     builder.addCase(exportNetFlowData.fulfilled, (state, action) => {
       // Create download link
       const url = window.URL.createObjectURL(action.payload.blob);
-      const link = document.createElement('a');
+      const link = document.createElement("a");
       link.href = url;
       link.download = `netflow-data.${action.payload.format}`;
       document.body.appendChild(link);
@@ -602,7 +579,7 @@ const netflowSlice = createSlice({
       state.analysis = action.payload;
       state.lastUpdate = new Date().toISOString();
     });
-  }
+  },
 });
 
 // Export actions
@@ -619,7 +596,7 @@ export const {
   setMaxBufferSize,
   setPollInterval,
   clearErrors,
-  resetNetFlowState
+  resetNetFlowState,
 } = netflowSlice.actions;
 
 // Export reducer

@@ -11,10 +11,7 @@ test.describe.skip("Workspace Management", () => {
       localStorage.setItem("auth_id_token", "mock-id-token");
       localStorage.setItem("auth_refresh_token", "mock-refresh-token");
       localStorage.setItem("userEmail", "test@example.com");
-      localStorage.setItem(
-        "selectedWorkspace",
-        JSON.stringify({ id: 1, name: "Personal" }),
-      );
+      localStorage.setItem("selectedWorkspace", JSON.stringify({ id: 1, name: "Personal" }));
     });
     await page.goto("/links");
   });
@@ -23,18 +20,14 @@ test.describe.skip("Workspace Management", () => {
     await page.waitForLoadState("networkidle");
 
     // Look for workspace selector (usually in footer or header)
-    const workspaceSelector = page.locator(
-      'select:has-option, [role="combobox"]',
-    );
+    const workspaceSelector = page.locator('select:has-option, [role="combobox"]');
 
     if (await workspaceSelector.isVisible()) {
       // Get current workspace
       const currentValue = await workspaceSelector.inputValue();
 
       // Get all options
-      const options = await workspaceSelector
-        .locator("option")
-        .allTextContents();
+      const options = await workspaceSelector.locator("option").allTextContents();
 
       if (options.length > 1) {
         // Select a different workspace
@@ -58,16 +51,12 @@ test.describe.skip("Workspace Management", () => {
 
     // Look for add workspace button (might be in a dropdown or settings)
     const addWorkspaceButton = page
-      .locator(
-        'button:has-text("Add Workspace"), button:has-text("New Workspace"), button:has-text("+")',
-      )
+      .locator('button:has-text("Add Workspace"), button:has-text("New Workspace"), button:has-text("+")')
       .filter({ hasText: /workspace/i });
 
     // If not visible, try opening settings first
     if (!(await addWorkspaceButton.isVisible())) {
-      const settingsButton = page.locator(
-        'button:has-text("⚙️"), button:has-text("Settings")',
-      );
+      const settingsButton = page.locator('button:has-text("⚙️"), button:has-text("Settings")');
       if (await settingsButton.isVisible()) {
         await settingsButton.click();
         await page.waitForTimeout(500);
@@ -78,29 +67,21 @@ test.describe.skip("Workspace Management", () => {
       await addWorkspaceButton.click();
 
       // Should open workspace creation dialog
-      const dialog = page.locator(
-        '[role="dialog"]:has-text("workspace"), [class*="modal"]:has-text("workspace")',
-      );
+      const dialog = page.locator('[role="dialog"]:has-text("workspace"), [class*="modal"]:has-text("workspace")');
 
       if (await dialog.isVisible({ timeout: 5000 })) {
         // Fill in workspace details
-        const nameInput = page.locator(
-          'input[name="name"], input[placeholder*="name"]',
-        );
+        const nameInput = page.locator('input[name="name"], input[placeholder*="name"]');
         await nameInput.fill("New Test Workspace");
 
         // Select workspace type if available
-        const typeSelect = page.locator(
-          'select[name="type"], select[name="view"]',
-        );
+        const typeSelect = page.locator('select[name="type"], select[name="view"]');
         if (await typeSelect.isVisible()) {
           await typeSelect.selectOption("personal");
         }
 
         // Create the workspace
-        const createButton = page.locator(
-          'button:has-text("Create"), button:has-text("Add")',
-        );
+        const createButton = page.locator('button:has-text("Create"), button:has-text("Add")');
         await createButton.click();
 
         // Dialog should close
@@ -120,30 +101,22 @@ test.describe.skip("Workspace Management", () => {
     await page.waitForLoadState("networkidle");
 
     // This is usually in settings
-    const settingsButton = page.locator(
-      'button:has-text("⚙️"), button:has-text("Settings")',
-    );
+    const settingsButton = page.locator('button:has-text("⚙️"), button:has-text("Settings")');
 
     if (await settingsButton.isVisible()) {
       await settingsButton.click();
       await page.waitForTimeout(500);
 
       // Look for workspace management section
-      const deleteButton = page.locator(
-        'button:has-text("Delete"):near(:has-text("workspace"))',
-      );
+      const deleteButton = page.locator('button:has-text("Delete"):near(:has-text("workspace"))');
 
       if (await deleteButton.isVisible()) {
-        const workspaceCount = await page
-          .locator('[class*="workspace"]')
-          .count();
+        const workspaceCount = await page.locator('[class*="workspace"]').count();
 
         await deleteButton.click();
 
         // Confirm deletion
-        const confirmButton = page.locator(
-          'button:has-text("Confirm"), button:has-text("Yes")',
-        );
+        const confirmButton = page.locator('button:has-text("Confirm"), button:has-text("Yes")');
         if (await confirmButton.isVisible({ timeout: 2000 })) {
           await confirmButton.click();
 

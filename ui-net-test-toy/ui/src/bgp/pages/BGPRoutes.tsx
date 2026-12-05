@@ -1,12 +1,12 @@
-import React, { useState } from 'react';
-import type { AggregatedRoute } from '../../_common/services/multiClientBgpApi';
-import { useAppSelector } from '../../_common/store/hooks';
-import { selectEnabledDaemonsForSelectedClients } from '../../_common/store/connectionSelectors';
-import { useRoutes, useRouteOperations } from '../../_common/hooks';
-import { ActiveRoutesPane, RouteAdvertisementPane } from '../components/BGPRoutes';
-import { Alert, PageLayout } from '../../_common/components';
-import { ConfirmDeleteDialog } from '../../_common/components/dialogs';
-import { NavBarPageHeader } from '../../_common/components/layout';
+import React, { useState } from "react";
+import type { AggregatedRoute } from "../../_common/services/multiClientBgpApi";
+import { useAppSelector } from "../../_common/store/hooks";
+import { selectEnabledDaemonsForSelectedClients } from "../../_common/store/connectionSelectors";
+import { useRoutes, useRouteOperations } from "../../_common/hooks";
+import { ActiveRoutesPane, RouteAdvertisementPane } from "../components/BGPRoutes";
+import { Alert, PageLayout } from "../../_common/components";
+import { ConfirmDeleteDialog } from "../../_common/components/dialogs";
+import { NavBarPageHeader } from "../../_common/components/layout";
 
 const BGPRoutes: React.FC = () => {
   const targets = useAppSelector(selectEnabledDaemonsForSelectedClients);
@@ -14,7 +14,7 @@ const BGPRoutes: React.FC = () => {
   // Use hooks for data and operations - hook handles refetch internally
   const { routes, loading, error, refetch } = useRoutes(targets);
   const { withdrawRoute, withdrawError, withdrawSuccess, resetWithdraw } = useRouteOperations({
-    onRouteChanged: refetch
+    onRouteChanged: refetch,
   });
 
   // UI state only
@@ -36,17 +36,9 @@ const BGPRoutes: React.FC = () => {
       {withdrawError && <Alert type="error" message={withdrawError.message} onClose={resetWithdraw} />}
       {withdrawSuccess && <Alert type="success" message="Route withdrawn successfully" onClose={resetWithdraw} />}
 
-      <RouteAdvertisementPane
-        onRefresh={refetch}
-        onSuccess={refetch}
-        showEmptyAlert={targets.length === 0}
-      />
+      <RouteAdvertisementPane onRefresh={refetch} onSuccess={refetch} showEmptyAlert={targets.length === 0} />
 
-      <ActiveRoutesPane
-        routes={routes}
-        loading={loading}
-        onWithdraw={setWithdrawTarget}
-      />
+      <ActiveRoutesPane routes={routes} loading={loading} onWithdraw={setWithdrawTarget} />
 
       <ConfirmDeleteDialog
         open={withdrawTarget !== null}
@@ -56,7 +48,11 @@ const BGPRoutes: React.FC = () => {
             handleWithdraw(withdrawTarget);
           }
         }}
-        itemName={withdrawTarget ? `route ${withdrawTarget.prefix} from ${withdrawTarget.clientName} (${withdrawTarget.backend})` : ''}
+        itemName={
+          withdrawTarget
+            ? `route ${withdrawTarget.prefix} from ${withdrawTarget.clientName} (${withdrawTarget.backend})`
+            : ""
+        }
       />
     </PageLayout>
   );

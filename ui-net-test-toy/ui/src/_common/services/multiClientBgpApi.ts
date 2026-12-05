@@ -1,7 +1,7 @@
 // Multi-client BGP API service
-import { UnifiedClient, DaemonConfig } from '../store/connectionSlice';
-import { RouteAttributes, NeighborAttributes, FlowSpecRule } from './bgpApi';
-import { fetchWrapper } from '../utils/fetchWrapper';
+import { UnifiedClient, DaemonConfig } from "../store/connectionSlice";
+import { RouteAttributes, NeighborAttributes, FlowSpecRule } from "./bgpApi";
+import { fetchWrapper } from "../utils/fetchWrapper";
 
 export interface ClientDaemonPair {
   client: UnifiedClient;
@@ -21,7 +21,7 @@ export interface AggregatedNeighbor {
   // Metadata
   clientId: string;
   clientName: string;
-  backend: DaemonConfig['type'];
+  backend: DaemonConfig["type"];
 }
 
 export interface AggregatedRoute {
@@ -35,7 +35,7 @@ export interface AggregatedRoute {
   // Metadata
   clientId: string;
   clientName: string;
-  backend: DaemonConfig['type'];
+  backend: DaemonConfig["type"];
 }
 
 /**
@@ -44,25 +44,25 @@ export interface AggregatedRoute {
 function buildUrl(client: UnifiedClient, daemon: DaemonConfig, path: string): string {
   // For BGP daemons (gobgp, frr, exabgp), use the client's base URL directly
   // since the unified API handles all three backends on the same port
-  if (['gobgp', 'frr', 'exabgp'].includes(daemon.type)) {
+  if (["gobgp", "frr", "exabgp"].includes(daemon.type)) {
     return `${client.baseUrl}${path}`;
   }
 
   // For BMP and NetFlow, use the daemon-specific port
   const port = daemon.port || getDaemonDefaultPort(daemon.type);
-  const baseUrl = client.baseUrl.replace(/:\d+$/, ''); // Remove existing port if any
+  const baseUrl = client.baseUrl.replace(/:\d+$/, ""); // Remove existing port if any
   return `${baseUrl}:${port}${path}`;
 }
 
-function getDaemonDefaultPort(type: DaemonConfig['type']): number {
+function getDaemonDefaultPort(type: DaemonConfig["type"]): number {
   switch (type) {
-    case 'gobgp':
-    case 'frr':
-    case 'exabgp':
+    case "gobgp":
+    case "frr":
+    case "exabgp":
       return 5001;
-    case 'bmp':
+    case "bmp":
       return 5002;
-    case 'netflow':
+    case "netflow":
       return 5003;
     default:
       return 5001;
@@ -72,15 +72,11 @@ function getDaemonDefaultPort(type: DaemonConfig['type']): number {
 /**
  * Fetch neighbors from multiple client-daemon pairs
  */
-export async function fetchAggregatedNeighbors(
-  pairs: ClientDaemonPair[]
-): Promise<AggregatedNeighbor[]> {
+export async function fetchAggregatedNeighbors(pairs: ClientDaemonPair[]): Promise<AggregatedNeighbor[]> {
   const results: AggregatedNeighbor[] = [];
 
   // Filter to only BGP daemons (not BMP/NetFlow)
-  const bgpPairs = pairs.filter(p =>
-    ['gobgp', 'frr', 'exabgp'].includes(p.daemon.type)
-  );
+  const bgpPairs = pairs.filter((p) => ["gobgp", "frr", "exabgp"].includes(p.daemon.type));
 
   await Promise.allSettled(
     bgpPairs.map(async ({ client, daemon }) => {
@@ -94,13 +90,13 @@ export async function fetchAggregatedNeighbors(
             ...neighbor,
             clientId: client.id,
             clientName: client.name,
-            backend: daemon.type
+            backend: daemon.type,
           });
         });
       } catch (error) {
         console.error(`Error fetching neighbors from ${client.name} (${daemon.type}):`, error);
       }
-    })
+    }),
   );
 
   return results;
@@ -109,15 +105,11 @@ export async function fetchAggregatedNeighbors(
 /**
  * Fetch routes from multiple client-daemon pairs
  */
-export async function fetchAggregatedRoutes(
-  pairs: ClientDaemonPair[]
-): Promise<AggregatedRoute[]> {
+export async function fetchAggregatedRoutes(pairs: ClientDaemonPair[]): Promise<AggregatedRoute[]> {
   const results: AggregatedRoute[] = [];
 
   // Filter to only BGP daemons
-  const bgpPairs = pairs.filter(p =>
-    ['gobgp', 'frr', 'exabgp'].includes(p.daemon.type)
-  );
+  const bgpPairs = pairs.filter((p) => ["gobgp", "frr", "exabgp"].includes(p.daemon.type));
 
   await Promise.allSettled(
     bgpPairs.map(async ({ client, daemon }) => {
@@ -131,13 +123,13 @@ export async function fetchAggregatedRoutes(
             ...route,
             clientId: client.id,
             clientName: client.name,
-            backend: daemon.type
+            backend: daemon.type,
           });
         });
       } catch (error) {
         console.error(`Error fetching routes from ${client.name} (${daemon.type}):`, error);
       }
-    })
+    }),
   );
 
   return results;
@@ -150,7 +142,7 @@ export async function advertiseRouteToTargets(
   targets: ClientDaemonPair[],
   prefix: string,
   cidr: string,
-  attributes: RouteAttributes
+  attributes: RouteAttributes,
 ): Promise<{ success: number; failed: number; errors: string[] }> {
   let success = 0;
   let failed = 0;
@@ -161,15 +153,15 @@ export async function advertiseRouteToTargets(
       const url = buildUrl(client, daemon, `/route/${prefix}/${cidr}?backend=${daemon.type}`);
 
       return await fetchWrapper(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(attributes)
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(attributes),
       });
-    })
+    }),
   );
 
   results.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
+    if (result.status === "fulfilled") {
       success++;
     } else {
       failed++;
@@ -187,7 +179,7 @@ export async function advertiseRouteToTargets(
 export async function withdrawRouteFromTargets(
   targets: ClientDaemonPair[],
   prefix: string,
-  cidr: string
+  cidr: string,
 ): Promise<{ success: number; failed: number; errors: string[] }> {
   let success = 0;
   let failed = 0;
@@ -198,13 +190,13 @@ export async function withdrawRouteFromTargets(
       const url = buildUrl(client, daemon, `/route/${prefix}/${cidr}?backend=${daemon.type}`);
 
       return await fetchWrapper(url, {
-        method: 'DELETE'
+        method: "DELETE",
       });
-    })
+    }),
   );
 
   results.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
+    if (result.status === "fulfilled") {
       success++;
     } else {
       failed++;
@@ -222,7 +214,7 @@ export async function withdrawRouteFromTargets(
 export async function configureNeighborOnTargets(
   targets: ClientDaemonPair[],
   neighborIp: string,
-  attributes: NeighborAttributes
+  attributes: NeighborAttributes,
 ): Promise<{ success: number; failed: number; errors: string[] }> {
   let success = 0;
   let failed = 0;
@@ -233,15 +225,15 @@ export async function configureNeighborOnTargets(
       const url = buildUrl(client, daemon, `/neighbor/${neighborIp}?backend=${daemon.type}`);
 
       return await fetchWrapper(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(attributes)
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(attributes),
       });
-    })
+    }),
   );
 
   results.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
+    if (result.status === "fulfilled") {
       success++;
     } else {
       failed++;
@@ -258,7 +250,7 @@ export async function configureNeighborOnTargets(
  */
 export async function deleteNeighborFromTargets(
   targets: ClientDaemonPair[],
-  neighborIp: string
+  neighborIp: string,
 ): Promise<{ success: number; failed: number; errors: string[] }> {
   let success = 0;
   let failed = 0;
@@ -269,13 +261,13 @@ export async function deleteNeighborFromTargets(
       const url = buildUrl(client, daemon, `/neighbor/${neighborIp}?backend=${daemon.type}`);
 
       return await fetchWrapper(url, {
-        method: 'DELETE'
+        method: "DELETE",
       });
-    })
+    }),
   );
 
   results.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
+    if (result.status === "fulfilled") {
       success++;
     } else {
       failed++;
@@ -292,29 +284,29 @@ export async function deleteNeighborFromTargets(
  */
 export async function addFlowSpecRuleToTargets(
   targets: ClientDaemonPair[],
-  rule: FlowSpecRule
+  rule: FlowSpecRule,
 ): Promise<{ success: number; failed: number; errors: string[] }> {
   let success = 0;
   let failed = 0;
   const errors: string[] = [];
 
   // FlowSpec only works on GoBGP
-  const gobgpTargets = targets.filter(t => t.daemon.type === 'gobgp');
+  const gobgpTargets = targets.filter((t) => t.daemon.type === "gobgp");
 
   const results = await Promise.allSettled(
     gobgpTargets.map(async ({ client, daemon }) => {
       const url = buildUrl(client, daemon, `/flowspec?backend=${daemon.type}`);
 
       return await fetchWrapper(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(rule)
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(rule),
       });
-    })
+    }),
   );
 
   results.forEach((result, index) => {
-    if (result.status === 'fulfilled') {
+    if (result.status === "fulfilled") {
       success++;
     } else {
       failed++;

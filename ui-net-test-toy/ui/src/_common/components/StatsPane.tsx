@@ -1,6 +1,6 @@
-import React from 'react';
-import { DashboardPane } from './DashboardPane';
-import { StatCard } from './Card';
+import React from "react";
+import { DashboardPane } from "./DashboardPane";
+import { StatCard } from "./Card";
 
 export interface StatData {
   label: string;
@@ -31,21 +31,15 @@ export const StatsPane: React.FC<StatsPaneProps> = ({
   loading = false,
   actions,
   className,
-  width
+  width,
 }) => {
   return (
-    <DashboardPane
-      title={title}
-      loading={loading}
-      actions={actions}
-      className={className}
-      width={width}
-    >
+    <DashboardPane title={title} loading={loading} actions={actions} className={className} width={width}>
       <div
         style={{
-          display: 'grid',
+          display: "grid",
           gridTemplateColumns: `repeat(${columns}, 1fr)`,
-          gap: '1rem'
+          gap: "1rem",
         }}
       >
         {stats.map((stat, index) => (

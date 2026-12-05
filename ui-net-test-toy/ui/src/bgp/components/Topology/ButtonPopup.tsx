@@ -3,7 +3,7 @@
  * Reusable popup menu that appears above a button
  */
 
-import React, { ReactNode, CSSProperties } from 'react';
+import React, { ReactNode, CSSProperties } from "react";
 
 interface ButtonPopupProps {
   children: ReactNode;
@@ -12,31 +12,26 @@ interface ButtonPopupProps {
   onMouseLeave?: () => void;
 }
 
-export const ButtonPopup: React.FC<ButtonPopupProps> = ({
-  children,
-  visible = true,
-  style,
-  onMouseLeave
-}) => {
+export const ButtonPopup: React.FC<ButtonPopupProps> = ({ children, visible = true, style, onMouseLeave }) => {
   if (!visible) return null;
 
   return (
     <div
       style={{
-        position: 'absolute',
-        bottom: '100%',
+        position: "absolute",
+        bottom: "100%",
         left: 0,
-        marginBottom: '0.5rem',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.5rem',
+        marginBottom: "0.5rem",
+        display: "flex",
+        flexDirection: "column",
+        gap: "0.5rem",
         zIndex: 1000,
-        backgroundColor: 'var(--background-primary)',
-        border: '1px solid var(--border)',
-        borderRadius: '4px',
-        padding: '0.5rem',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-        ...style
+        backgroundColor: "var(--background-primary)",
+        border: "1px solid var(--border)",
+        borderRadius: "4px",
+        padding: "0.5rem",
+        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.15)",
+        ...style,
       }}
       onMouseLeave={onMouseLeave}
     >

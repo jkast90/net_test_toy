@@ -1,6 +1,6 @@
-import React from 'react';
-import styles from './EmptyState.module.css';
-import Button from './Button';
+import React from "react";
+import styles from "./EmptyState.module.css";
+import Button from "./Button";
 
 interface EmptyStateProps {
   // New API
@@ -19,7 +19,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   message,
   icon,
   action,
-  className = ''
+  className = "",
 }) => {
   // Support both legacy and new API
   const displayMessage = message || description;
@@ -32,7 +32,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       {displayMessage && <p className={styles.message}>{displayMessage}</p>}
       {action && (
         <div className={styles.action}>
-          {typeof action === 'object' && 'label' in action && 'onClick' in action ? (
+          {typeof action === "object" && "label" in action && "onClick" in action ? (
             <Button onClick={action.onClick}>{action.label}</Button>
           ) : (
             action

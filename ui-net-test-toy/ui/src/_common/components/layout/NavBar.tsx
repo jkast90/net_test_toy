@@ -26,53 +26,30 @@ export default function NavBar() {
         {banner && (
           <div
             className={`${styles.banner} ${
-              styles[
-                `banner${
-                  banner.type.charAt(0).toUpperCase() + banner.type.slice(1)
-                }`
-              ]
+              styles[`banner${banner.type.charAt(0).toUpperCase() + banner.type.slice(1)}`]
             }`}
           >
             <span>{banner.message}</span>
-            <button
-              className={styles.bannerClose}
-              onClick={closeBanner}
-              aria-label="Close banner"
-            >
+            <button className={styles.bannerClose} onClick={closeBanner} aria-label="Close banner">
               ✕
             </button>
           </div>
         )}
       </div>
       <div className={styles.navRight}>
-        <Link
-          to="/dashboard"
-          className={`${styles.link} ${pathname === "/dashboard" ? styles.active : ""}`}
-        >
+        <Link to="/dashboard" className={`${styles.link} ${pathname === "/dashboard" ? styles.active : ""}`}>
           Dashboard
         </Link>
-        <Link
-          to="/bmp"
-          className={`${styles.link} ${pathname === "/bmp" ? styles.active : ""}`}
-        >
+        <Link to="/bmp" className={`${styles.link} ${pathname === "/bmp" ? styles.active : ""}`}>
           BMP
         </Link>
-        <Link
-          to="/netflow"
-          className={`${styles.link} ${pathname === "//netflow" ? styles.active : ""}`}
-        >
+        <Link to="/netflow" className={`${styles.link} ${pathname === "//netflow" ? styles.active : ""}`}>
           NetFlow
         </Link>
-        <Link
-          to="/testing"
-          className={`${styles.link} ${pathname === "/testing" ? styles.active : ""}`}
-        >
+        <Link to="/testing" className={`${styles.link} ${pathname === "/testing" ? styles.active : ""}`}>
           Testing
         </Link>
-        <Link
-          to="/topology"
-          className={`${styles.link} ${pathname === "/topology" ? styles.active : ""}`}
-        >
+        <Link to="/topology" className={`${styles.link} ${pathname === "/topology" ? styles.active : ""}`}>
           Topology
         </Link>
         <ContainerManagerSelector />

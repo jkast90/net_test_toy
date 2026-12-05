@@ -1,5 +1,5 @@
-import { createSlice, PayloadAction, createAsyncThunk } from '@reduxjs/toolkit';
-import { labManagerService, type LabDaemon, type LabHost } from '../services/labManager/labManagerService';
+import { createSlice, PayloadAction, createAsyncThunk } from "@reduxjs/toolkit";
+import { labManagerService, type LabDaemon, type LabHost } from "../services/labManager/labManagerService";
 import {
   createDaemon,
   updateDaemon,
@@ -7,8 +7,8 @@ import {
   createLabHost,
   deleteLabHost,
   associateNetwork,
-  restoreLab
-} from '../services/labManager/labManagerMutations';
+  restoreLab,
+} from "../services/labManager/labManagerMutations";
 
 // Re-export types from service for backward compatibility
 export type { LabDaemon, LabHost };
@@ -18,14 +18,14 @@ export interface ManagedHost {
   name: string;
   url: string;
   enabled: boolean;
-  status: 'connected' | 'disconnected' | 'error';
+  status: "connected" | "disconnected" | "error";
   error?: string;
 }
 
 export interface LabManagerState {
   managedHosts: ManagedHost[];
   daemons: Record<string, LabDaemon[]>; // Keyed by managed host ID
-  hosts: Record<string, LabHost[]>;      // Keyed by managed host ID
+  hosts: Record<string, LabHost[]>; // Keyed by managed host ID
   selectedHostId: string;
   isLoading: boolean;
   error: string | null;
@@ -36,7 +36,7 @@ export interface LabManagerState {
   mutationError: string | null;
 }
 
-const STORAGE_KEY = 'managedHosts';
+const STORAGE_KEY = "managedHosts";
 
 // Load managed hosts from localStorage
 const loadManagedHosts = (): ManagedHost[] => {
@@ -46,7 +46,7 @@ const loadManagedHosts = (): ManagedHost[] => {
       return JSON.parse(saved);
     }
   } catch (error) {
-    console.error('Failed to load managed hosts:', error);
+    console.error("Failed to load managed hosts:", error);
   }
 
   // Return empty array - users must explicitly add their managed hosts
@@ -64,29 +64,26 @@ const initialState: LabManagerState = {
   isCreating: false,
   isUpdating: false,
   isDeleting: false,
-  mutationError: null
+  mutationError: null,
 };
 
 // Async thunk to fetch lab data from all managed hosts
-export const fetchLabData = createAsyncThunk(
-  'labManager/fetchLabData',
-  async (_, { getState }) => {
-    const state = getState() as any;
-    const managedHosts = state.labManager.managedHosts.filter((h: ManagedHost) => h.enabled);
+export const fetchLabData = createAsyncThunk("labManager/fetchLabData", async (_, { getState }) => {
+  const state = getState() as any;
+  const managedHosts = state.labManager.managedHosts.filter((h: ManagedHost) => h.enabled);
 
-    return labManagerService.getLabDataFromHosts(managedHosts);
-  }
-);
+  return labManagerService.getLabDataFromHosts(managedHosts);
+});
 
 // Async thunk to fetch data from a single managed host
 export const fetchSingleHostData = createAsyncThunk(
-  'labManager/fetchSingleHostData',
+  "labManager/fetchSingleHostData",
   async (hostId: string, { getState }) => {
     const state = getState() as any;
     const host = state.labManager.managedHosts.find((h: ManagedHost) => h.id === hostId);
 
     if (!host || !host.enabled) {
-      throw new Error('Host not found or not enabled');
+      throw new Error("Host not found or not enabled");
     }
 
     try {
@@ -95,52 +92,52 @@ export const fetchSingleHostData = createAsyncThunk(
         hostId: host.id,
         daemons: data.daemons,
         hosts: data.hosts,
-        status: 'connected' as const
+        status: "connected" as const,
       };
     } catch (error) {
       return {
         hostId: host.id,
         daemons: [],
         hosts: [],
-        status: 'error' as const,
-        error: error instanceof Error ? error.message : 'Unknown error'
+        status: "error" as const,
+        error: error instanceof Error ? error.message : "Unknown error",
       };
     }
-  }
+  },
 );
 
 const labManagerSlice = createSlice({
-  name: 'labManager',
+  name: "labManager",
   initialState,
   reducers: {
-    addManagedHost: (state, action: PayloadAction<Omit<ManagedHost, 'id' | 'status'>>) => {
+    addManagedHost: (state, action: PayloadAction<Omit<ManagedHost, "id" | "status">>) => {
       const newHost: ManagedHost = {
         ...action.payload,
         id: `host-${Date.now()}`,
-        status: 'disconnected'
+        status: "disconnected",
       };
       state.managedHosts.push(newHost);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.managedHosts));
     },
     updateManagedHost: (state, action: PayloadAction<ManagedHost>) => {
-      const index = state.managedHosts.findIndex(h => h.id === action.payload.id);
+      const index = state.managedHosts.findIndex((h) => h.id === action.payload.id);
       if (index !== -1) {
         state.managedHosts[index] = action.payload;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state.managedHosts));
       }
     },
     removeManagedHost: (state, action: PayloadAction<string>) => {
-      state.managedHosts = state.managedHosts.filter(h => h.id !== action.payload);
+      state.managedHosts = state.managedHosts.filter((h) => h.id !== action.payload);
       delete state.daemons[action.payload];
       delete state.hosts[action.payload];
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.managedHosts));
     },
     toggleManagedHost: (state, action: PayloadAction<string>) => {
-      const host = state.managedHosts.find(h => h.id === action.payload);
+      const host = state.managedHosts.find((h) => h.id === action.payload);
       if (host) {
         host.enabled = !host.enabled;
         if (!host.enabled) {
-          host.status = 'disconnected';
+          host.status = "disconnected";
           delete state.daemons[action.payload];
           delete state.hosts[action.payload];
         }
@@ -154,7 +151,7 @@ const labManagerSlice = createSlice({
       state.daemons = {};
       state.hosts = {};
       state.error = null;
-    }
+    },
   },
   extraReducers: (builder) => {
     builder
@@ -167,13 +164,13 @@ const labManagerSlice = createSlice({
         state.isLoading = false;
 
         // Update data and host statuses
-        action.payload.forEach(result => {
+        action.payload.forEach((result) => {
           state.daemons[result.hostId] = result.daemons;
           state.hosts[result.hostId] = result.hosts;
 
-          const host = state.managedHosts.find(h => h.id === result.hostId);
+          const host = state.managedHosts.find((h) => h.id === result.hostId);
           if (host) {
-            host.status = result.status === 'connected' ? 'connected' : 'error';
+            host.status = result.status === "connected" ? "connected" : "error";
             host.error = result.error;
           }
         });
@@ -182,7 +179,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(fetchLabData.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to fetch lab data';
+        state.error = action.error.message || "Failed to fetch lab data";
       })
       // Handle fetchSingleHostData
       .addCase(fetchSingleHostData.pending, (state) => {
@@ -196,9 +193,9 @@ const labManagerSlice = createSlice({
         state.daemons[result.hostId] = result.daemons;
         state.hosts[result.hostId] = result.hosts;
 
-        const host = state.managedHosts.find(h => h.id === result.hostId);
+        const host = state.managedHosts.find((h) => h.id === result.hostId);
         if (host) {
-          host.status = result.status === 'connected' ? 'connected' : 'error';
+          host.status = result.status === "connected" ? "connected" : "error";
           host.error = result.error;
         }
 
@@ -206,7 +203,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(fetchSingleHostData.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to fetch host data';
+        state.error = action.error.message || "Failed to fetch host data";
       })
       // Handle createDaemon
       .addCase(createDaemon.pending, (state) => {
@@ -218,7 +215,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(createDaemon.rejected, (state, action) => {
         state.isCreating = false;
-        state.mutationError = action.payload || 'Failed to create daemon';
+        state.mutationError = action.payload || "Failed to create daemon";
       })
       // Handle updateDaemon
       .addCase(updateDaemon.pending, (state) => {
@@ -230,7 +227,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(updateDaemon.rejected, (state, action) => {
         state.isUpdating = false;
-        state.mutationError = action.payload || 'Failed to update daemon';
+        state.mutationError = action.payload || "Failed to update daemon";
       })
       // Handle deleteDaemon
       .addCase(deleteDaemon.pending, (state) => {
@@ -242,7 +239,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(deleteDaemon.rejected, (state, action) => {
         state.isDeleting = false;
-        state.mutationError = action.payload || 'Failed to delete daemon';
+        state.mutationError = action.payload || "Failed to delete daemon";
       })
       // Handle createLabHost
       .addCase(createLabHost.pending, (state) => {
@@ -254,7 +251,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(createLabHost.rejected, (state, action) => {
         state.isCreating = false;
-        state.mutationError = action.payload || 'Failed to create host';
+        state.mutationError = action.payload || "Failed to create host";
       })
       // Handle deleteLabHost
       .addCase(deleteLabHost.pending, (state) => {
@@ -266,7 +263,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(deleteLabHost.rejected, (state, action) => {
         state.isDeleting = false;
-        state.mutationError = action.payload || 'Failed to delete host';
+        state.mutationError = action.payload || "Failed to delete host";
       })
       // Handle associateNetwork
       .addCase(associateNetwork.pending, (state) => {
@@ -278,7 +275,7 @@ const labManagerSlice = createSlice({
       })
       .addCase(associateNetwork.rejected, (state, action) => {
         state.isUpdating = false;
-        state.mutationError = action.payload || 'Failed to associate network';
+        state.mutationError = action.payload || "Failed to associate network";
       })
       // Handle restoreLab
       .addCase(restoreLab.pending, (state) => {
@@ -290,9 +287,9 @@ const labManagerSlice = createSlice({
       })
       .addCase(restoreLab.rejected, (state, action) => {
         state.isUpdating = false;
-        state.mutationError = action.payload || 'Failed to restore lab';
+        state.mutationError = action.payload || "Failed to restore lab";
       });
-  }
+  },
 });
 
 export const {
@@ -301,18 +298,10 @@ export const {
   removeManagedHost,
   toggleManagedHost,
   setSelectedHostId,
-  clearLabData
+  clearLabData,
 } = labManagerSlice.actions;
 
 // Re-export mutation thunks
-export {
-  createDaemon,
-  updateDaemon,
-  deleteDaemon,
-  createLabHost,
-  deleteLabHost,
-  associateNetwork,
-  restoreLab
-};
+export { createDaemon, updateDaemon, deleteDaemon, createLabHost, deleteLabHost, associateNetwork, restoreLab };
 
 export default labManagerSlice.reducer;

@@ -102,10 +102,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
     // For now, just log to console in a structured way
     if (process.env.NODE_ENV === "production") {
       // In production, you might want to send to an error tracking service
-      console.error(
-        "Production Error Report:",
-        JSON.stringify(errorDetails, null, 2),
-      );
+      console.error("Production Error Report:", JSON.stringify(errorDetails, null, 2));
     }
   }
 
@@ -126,9 +123,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
             boxShadow: "0 4px 12px var(--shadow-color)",
           }}
         >
-          <h2 style={{ color: "var(--btn-delete-bg, #d63031)", marginTop: 0 }}>
-            🚨 Something went wrong
-          </h2>
+          <h2 style={{ color: "var(--btn-delete-bg, #d63031)", marginTop: 0 }}>🚨 Something went wrong</h2>
 
           <details style={{ marginBottom: "16px", color: "var(--text)" }}>
             <summary
@@ -149,20 +144,16 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
               }}
             >
               <p>
-                <strong style={{ color: "var(--text)" }}>Function:</strong>{" "}
-                {this.state.errorDetails?.functionName}
+                <strong style={{ color: "var(--text)" }}>Function:</strong> {this.state.errorDetails?.functionName}
               </p>
               <p>
-                <strong style={{ color: "var(--text)" }}>Component:</strong>{" "}
-                {this.state.errorDetails?.componentName}
+                <strong style={{ color: "var(--text)" }}>Component:</strong> {this.state.errorDetails?.componentName}
               </p>
               <p>
-                <strong style={{ color: "var(--text)" }}>Message:</strong>{" "}
-                {this.state.error?.message}
+                <strong style={{ color: "var(--text)" }}>Message:</strong> {this.state.error?.message}
               </p>
               <p>
-                <strong style={{ color: "var(--text)" }}>Time:</strong>{" "}
-                {this.state.errorDetails?.timestamp}
+                <strong style={{ color: "var(--text)" }}>Time:</strong> {this.state.errorDetails?.timestamp}
               </p>
             </div>
           </details>
@@ -208,8 +199,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
               transition: "all 0.2s ease",
             }}
             onMouseOver={(e) => {
-              (e.target as HTMLButtonElement).style.backgroundColor =
-                "var(--btn-primary-hover, #0770c7)";
+              (e.target as HTMLButtonElement).style.backgroundColor = "var(--btn-primary-hover, #0770c7)";
             }}
             onMouseOut={(e) => {
               (e.target as HTMLButtonElement).style.backgroundColor = "var(--btn-primary-bg, #0984e3)";

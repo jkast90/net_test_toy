@@ -1,7 +1,7 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 
 export interface DaemonConfig {
-  type: 'gobgp' | 'frr' | 'exabgp' | 'bmp' | 'netflow';
+  type: "gobgp" | "frr" | "exabgp" | "bmp" | "netflow";
   name?: string;
   enabled: boolean;
   port?: number;
@@ -14,7 +14,7 @@ export interface UnifiedClient {
   daemons: DaemonConfig[];
   pollInterval: number; // in seconds, min 1, max 60
   enabled: boolean;
-  status: 'connected' | 'disconnected' | 'error';
+  status: "connected" | "disconnected" | "error";
   lastPoll?: string;
   error?: string;
   isLocal?: boolean; // True if auto-discovered from local Lab Manager
@@ -27,7 +27,7 @@ export interface ConnectionState {
   globalPollInterval: number;
 }
 
-const STORAGE_KEY = 'route-herald-connections';
+const STORAGE_KEY = "route-herald-connections";
 
 // Load initial state from localStorage
 const loadFromStorage = (): ConnectionState => {
@@ -40,7 +40,7 @@ const loadFromStorage = (): ConnectionState => {
       // These will be re-discovered with correct localhost URLs
       if (parsed.clients && Array.isArray(parsed.clients)) {
         const hasOldContainerIPs = parsed.clients.some(
-          (c: UnifiedClient) => c.isLocal && c.baseUrl.includes('192.168.70.')
+          (c: UnifiedClient) => c.isLocal && c.baseUrl.includes("192.168.70."),
         );
 
         if (hasOldContainerIPs) {
@@ -48,15 +48,15 @@ const loadFromStorage = (): ConnectionState => {
           // Remove all local clients - they'll be re-discovered with correct URLs
           parsed.clients = parsed.clients.filter((c: UnifiedClient) => !c.isLocal);
           // Clear selectedClientIds that reference removed clients
-          parsed.selectedClientIds = parsed.selectedClientIds.filter(
-            (id: string) => parsed.clients.some((c: UnifiedClient) => c.id === id)
+          parsed.selectedClientIds = parsed.selectedClientIds.filter((id: string) =>
+            parsed.clients.some((c: UnifiedClient) => c.id === id),
           );
           // Save the migrated state back to localStorage
           try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
             // console.log('[connectionSlice] Migration saved to localStorage');
           } catch (e) {
-            console.error('[connectionSlice] Failed to save migration:', e);
+            console.error("[connectionSlice] Failed to save migration:", e);
           }
         }
       }
@@ -64,7 +64,7 @@ const loadFromStorage = (): ConnectionState => {
       return parsed;
     }
   } catch (error) {
-    console.error('Failed to load connections from localStorage:', error);
+    console.error("Failed to load connections from localStorage:", error);
   }
 
   // Default state - no hardcoded clients
@@ -72,28 +72,28 @@ const loadFromStorage = (): ConnectionState => {
   return {
     clients: [],
     selectedClientIds: [],
-    globalPollInterval: 5
+    globalPollInterval: 5,
   };
 };
 
 const initialState: ConnectionState = loadFromStorage();
 
 const connectionSlice = createSlice({
-  name: 'connections',
+  name: "connections",
   initialState,
   reducers: {
-    addClient: (state, action: PayloadAction<Omit<UnifiedClient, 'id' | 'status'>>) => {
+    addClient: (state, action: PayloadAction<Omit<UnifiedClient, "id" | "status">>) => {
       const newClient: UnifiedClient = {
         ...action.payload,
         id: `client-${Date.now()}`,
-        status: 'disconnected'
+        status: "disconnected",
       };
       state.clients.push(newClient);
       saveToStorage(state);
     },
 
     updateClient: (state, action: PayloadAction<{ id: string; updates: Partial<UnifiedClient> }>) => {
-      const client = state.clients.find(c => c.id === action.payload.id);
+      const client = state.clients.find((c) => c.id === action.payload.id);
       if (client) {
         Object.assign(client, action.payload.updates);
         saveToStorage(state);
@@ -101,8 +101,8 @@ const connectionSlice = createSlice({
     },
 
     removeClient: (state, action: PayloadAction<string>) => {
-      state.clients = state.clients.filter(c => c.id !== action.payload);
-      state.selectedClientIds = state.selectedClientIds.filter(id => id !== action.payload);
+      state.clients = state.clients.filter((c) => c.id !== action.payload);
+      state.selectedClientIds = state.selectedClientIds.filter((id) => id !== action.payload);
       if (state.selectedClientIds.length === 0 && state.clients.length > 0) {
         state.selectedClientIds = [state.clients[0].id];
       }
@@ -110,17 +110,17 @@ const connectionSlice = createSlice({
     },
 
     toggleClientEnabled: (state, action: PayloadAction<string>) => {
-      const client = state.clients.find(c => c.id === action.payload);
+      const client = state.clients.find((c) => c.id === action.payload);
       if (client) {
         client.enabled = !client.enabled;
         saveToStorage(state);
       }
     },
 
-    toggleDaemon: (state, action: PayloadAction<{ clientId: string; daemonType: DaemonConfig['type'] }>) => {
-      const client = state.clients.find(c => c.id === action.payload.clientId);
+    toggleDaemon: (state, action: PayloadAction<{ clientId: string; daemonType: DaemonConfig["type"] }>) => {
+      const client = state.clients.find((c) => c.id === action.payload.clientId);
       if (client) {
-        const daemon = client.daemons.find(d => d.type === action.payload.daemonType);
+        const daemon = client.daemons.find((d) => d.type === action.payload.daemonType);
         if (daemon) {
           daemon.enabled = !daemon.enabled;
           saveToStorage(state);
@@ -128,8 +128,11 @@ const connectionSlice = createSlice({
       }
     },
 
-    setClientStatus: (state, action: PayloadAction<{ id: string; status: UnifiedClient['status']; error?: string }>) => {
-      const client = state.clients.find(c => c.id === action.payload.id);
+    setClientStatus: (
+      state,
+      action: PayloadAction<{ id: string; status: UnifiedClient["status"]; error?: string }>,
+    ) => {
+      const client = state.clients.find((c) => c.id === action.payload.id);
       if (client) {
         client.status = action.payload.status;
         client.error = action.payload.error;
@@ -145,7 +148,7 @@ const connectionSlice = createSlice({
     toggleSelectedClient: (state, action: PayloadAction<string>) => {
       const index = state.selectedClientIds.indexOf(action.payload);
       if (index >= 0) {
-        state.selectedClientIds = state.selectedClientIds.filter(id => id !== action.payload);
+        state.selectedClientIds = state.selectedClientIds.filter((id) => id !== action.payload);
       } else {
         state.selectedClientIds.push(action.payload);
       }
@@ -159,7 +162,7 @@ const connectionSlice = createSlice({
     },
 
     setClientPollInterval: (state, action: PayloadAction<{ id: string; interval: number }>) => {
-      const client = state.clients.find(c => c.id === action.payload.id);
+      const client = state.clients.find((c) => c.id === action.payload.id);
       if (client) {
         client.pollInterval = Math.max(1, Math.min(60, action.payload.interval));
         saveToStorage(state);
@@ -167,22 +170,25 @@ const connectionSlice = createSlice({
     },
 
     // Sync local daemons from Lab Manager
-    syncLocalDaemons: (state, action: PayloadAction<Array<{
-      name: string;
-      daemon_type: string;
-      ip_address: string;
-      api_port: string;
-      status: string;
-    }>>) => {
+    syncLocalDaemons: (
+      state,
+      action: PayloadAction<
+        Array<{
+          name: string;
+          daemon_type: string;
+          ip_address: string;
+          api_port: string;
+          status: string;
+        }>
+      >,
+    ) => {
       const localDaemons = action.payload;
-      const existingLocalClientIds = new Set(
-        state.clients.filter(c => c.isLocal).map(c => c.id)
-      );
+      const existingLocalClientIds = new Set(state.clients.filter((c) => c.isLocal).map((c) => c.id));
 
       // Add or update local daemons
-      localDaemons.forEach(daemon => {
+      localDaemons.forEach((daemon) => {
         const clientId = `local-${daemon.name}`;
-        const existingClient = state.clients.find(c => c.id === clientId);
+        const existingClient = state.clients.find((c) => c.id === clientId);
 
         const baseUrl = `http://${daemon.ip_address}:${daemon.api_port}`;
 
@@ -195,9 +201,9 @@ const connectionSlice = createSlice({
 
         // Determine enabled daemons based on daemon_type
         const enabledDaemons: DaemonConfig[] = [
-          { type: 'gobgp', enabled: daemon.daemon_type === 'gobgp' },
-          { type: 'frr', enabled: daemon.daemon_type === 'frr' },
-          { type: 'exabgp', enabled: daemon.daemon_type === 'exabgp' },
+          { type: "gobgp", enabled: daemon.daemon_type === "gobgp" },
+          { type: "frr", enabled: daemon.daemon_type === "frr" },
+          { type: "exabgp", enabled: daemon.daemon_type === "exabgp" },
         ];
 
         if (existingClient) {
@@ -216,9 +222,9 @@ const connectionSlice = createSlice({
             daemons: enabledDaemons,
             pollInterval: 5,
             enabled: true,
-            status: 'disconnected', // Start as disconnected, let connection poller verify
+            status: "disconnected", // Start as disconnected, let connection poller verify
             isLocal: true,
-            daemonName: daemon.name
+            daemonName: daemon.name,
           };
           state.clients.push(newClient);
         }
@@ -227,9 +233,9 @@ const connectionSlice = createSlice({
       });
 
       // Remove local daemons that no longer exist
-      existingLocalClientIds.forEach(id => {
-        state.clients = state.clients.filter(c => c.id !== id);
-        state.selectedClientIds = state.selectedClientIds.filter(sid => sid !== id);
+      existingLocalClientIds.forEach((id) => {
+        state.clients = state.clients.filter((c) => c.id !== id);
+        state.selectedClientIds = state.selectedClientIds.filter((sid) => sid !== id);
       });
 
       // Ensure at least one client is selected
@@ -238,8 +244,8 @@ const connectionSlice = createSlice({
       }
 
       saveToStorage(state);
-    }
-  }
+    },
+  },
 });
 
 // Helper to save to localStorage
@@ -247,7 +253,7 @@ function saveToStorage(state: ConnectionState) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (error) {
-    console.error('Failed to save connections to localStorage:', error);
+    console.error("Failed to save connections to localStorage:", error);
   }
 }
 
@@ -262,7 +268,7 @@ export const {
   toggleSelectedClient,
   setGlobalPollInterval,
   setClientPollInterval,
-  syncLocalDaemons
+  syncLocalDaemons,
 } = connectionSlice.actions;
 
 export default connectionSlice.reducer;

@@ -26,7 +26,7 @@ export {
   type FormRowProps,
   type FormGroupProps,
   type FormSectionProps,
-  type FormActionsProps
+  type FormActionsProps,
 } from "./FormLayout.tsx";
 
 // Network interface selector
@@ -34,5 +34,5 @@ export {
   NetworkInterfaceSelector,
   type NetworkInterface,
   type NodeData,
-  type NetworkInterfaceSelectorProps
+  type NetworkInterfaceSelectorProps,
 } from "./NetworkInterfaceSelector.tsx";

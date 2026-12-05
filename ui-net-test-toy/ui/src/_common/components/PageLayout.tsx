@@ -1,7 +1,7 @@
-import React from 'react';
-import { DashboardGrid } from './DashboardGrid';
-import { PageHeader } from './PageHeader';
-import styles from './PageLayout.module.css';
+import React from "react";
+import { DashboardGrid } from "./DashboardGrid";
+import { PageHeader } from "./PageHeader";
+import styles from "./PageLayout.module.css";
 
 interface PageLayoutProps {
   title?: string;
@@ -17,28 +17,14 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   subtitle,
   actions,
   children,
-  className = '',
-  useDashboardGrid = true
+  className = "",
+  useDashboardGrid = true,
 }) => {
   return (
     <div className={`${styles.container} ${className}`}>
-      {title && (
-        <PageHeader
-          title={title}
-          subtitle={subtitle}
-          actions={actions}
-        />
-      )}
+      {title && <PageHeader title={title} subtitle={subtitle} actions={actions} />}
 
-      {useDashboardGrid ? (
-        <DashboardGrid>
-          {children}
-        </DashboardGrid>
-      ) : (
-        <div>
-          {children}
-        </div>
-      )}
+      {useDashboardGrid ? <DashboardGrid>{children}</DashboardGrid> : <div>{children}</div>}
     </div>
   );
 };

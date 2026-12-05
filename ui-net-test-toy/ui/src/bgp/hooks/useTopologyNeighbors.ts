@@ -3,8 +3,8 @@
  * Manages loading and refreshing neighbor data for BGP session status
  */
 
-import { useEffect, useCallback } from 'react';
-import { useNeighborOperations, useNeighbors } from '../../_common/hooks/useNeighbors';
+import { useEffect, useCallback } from "react";
+import { useNeighborOperations, useNeighbors } from "../../_common/hooks/useNeighbors";
 
 export interface UseTopologyNeighborsOptions {
   containerManagerUrl: string;
@@ -22,7 +22,7 @@ export const useTopologyNeighbors = (options: UseTopologyNeighborsOptions) => {
       return [];
     }
 
-    const runningDaemons = daemons.filter((d: any) => d.status === 'running');
+    const runningDaemons = daemons.filter((d: any) => d.status === "running");
 
     return runningDaemons.map((d: any) => {
       // Use container manager proxy: /proxy/{daemon_name}/...
@@ -36,13 +36,13 @@ export const useTopologyNeighbors = (options: UseTopologyNeighborsOptions) => {
           daemons: [],
           pollInterval: 5,
           enabled: true,
-          status: 'connected' as const,
-          isLocal: true
+          status: "connected" as const,
+          isLocal: true,
         },
         daemon: {
-          type: d.type || 'gobgp',
-          enabled: true
-        }
+          type: d.type || "gobgp",
+          enabled: true,
+        },
       };
     });
   }, [daemons, containerManagerUrl]);
@@ -53,7 +53,7 @@ export const useTopologyNeighbors = (options: UseTopologyNeighborsOptions) => {
     const targets = buildTargets();
 
     if (targets.length > 0) {
-      console.log('[useTopologyNeighbors] Loading neighbors for', targets.length, 'targets');
+      console.log("[useTopologyNeighbors] Loading neighbors for", targets.length, "targets");
       loadNeighbors(targets);
     }
     // Note: Polling removed to prevent connection exhaustion when daemon APIs are slow/unresponsive
@@ -64,6 +64,6 @@ export const useTopologyNeighbors = (options: UseTopologyNeighborsOptions) => {
     neighbors,
     isLoading: loading,
     error,
-    loadNeighbors
+    loadNeighbors,
   };
 };

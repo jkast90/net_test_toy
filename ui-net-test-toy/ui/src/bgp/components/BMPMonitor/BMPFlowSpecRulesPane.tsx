@@ -1,9 +1,9 @@
-import React, { useState } from 'react';
-import { DashboardPane, Button } from '../../../_common/components';
-import DataTable from '../../../_common/components/DataTable';
-import type { Column } from '../../../_common/components/DataTable';
-import { FlowSpecRuleForm } from '../../components';
-import buttonCss from '../../../_common/styles/Button.module.css';
+import React, { useState } from "react";
+import { DashboardPane, Button } from "../../../_common/components";
+import DataTable from "../../../_common/components/DataTable";
+import type { Column } from "../../../_common/components/DataTable";
+import { FlowSpecRuleForm } from "../../components";
+import buttonCss from "../../../_common/styles/Button.module.css";
 
 interface FlowSpecRule {
   id?: string;
@@ -32,7 +32,7 @@ const BMPFlowSpecRulesPane: React.FC<BMPFlowSpecRulesPaneProps> = ({
   flowSpecRules,
   isDeletingRule,
   onDeleteRule,
-  onRuleAdded
+  onRuleAdded,
 }) => {
   const [showForm, setShowForm] = useState(false);
 
@@ -41,8 +41,8 @@ const BMPFlowSpecRulesPane: React.FC<BMPFlowSpecRulesPaneProps> = ({
 
   const flowspecColumns: Column<FlowSpecRule>[] = [
     {
-      key: 'match',
-      header: 'Match Criteria',
+      key: "match",
+      header: "Match Criteria",
       render: (rule) => {
         const parts = [];
         if (rule.match.source) parts.push(`Src: ${rule.match.source}`);
@@ -50,26 +50,26 @@ const BMPFlowSpecRulesPane: React.FC<BMPFlowSpecRulesPaneProps> = ({
         if (rule.match.protocol) parts.push(`Proto: ${rule.match.protocol}`);
         if (rule.match.source_port) parts.push(`SPort: ${rule.match.source_port}`);
         if (rule.match.destination_port) parts.push(`DPort: ${rule.match.destination_port}`);
-        return parts.join(', ');
-      }
+        return parts.join(", ");
+      },
     },
     {
-      key: 'actions',
-      header: 'Action',
+      key: "actions",
+      header: "Action",
       render: (rule) => {
         let action = rule.actions.action;
         if (rule.actions.rate) action += ` (${rule.actions.rate}Mbps)`;
         return action;
-      }
+      },
     },
     {
-      key: 'timestamp',
-      header: 'First Seen',
-      render: (rule) => new Date(rule.timestamp).toLocaleString()
+      key: "timestamp",
+      header: "First Seen",
+      render: (rule) => new Date(rule.timestamp).toLocaleString(),
     },
     {
-      key: 'actions_btn',
-      header: 'Actions',
+      key: "actions_btn",
+      header: "Actions",
       render: (rule) => {
         const isDeleting = rule.id ? isDeletingRule === rule.id : false;
         return (
@@ -78,27 +78,24 @@ const BMPFlowSpecRulesPane: React.FC<BMPFlowSpecRulesPaneProps> = ({
             disabled={isDeleting || !rule.id}
             className={buttonCss.buttonDelete}
           >
-            {isDeleting ? 'Canceling...' : 'Cancel'}
+            {isDeleting ? "Canceling..." : "Cancel"}
           </Button>
         );
-      }
-    }
+      },
+    },
   ];
 
   return (
     <DashboardPane
       title={`FlowSpec Rules (${rules.length})`}
       actions={
-        <Button
-          onClick={() => setShowForm(!showForm)}
-          className={buttonCss.buttonPrimary}
-        >
-          {showForm ? 'Hide Form' : 'Add Rule'}
+        <Button onClick={() => setShowForm(!showForm)} className={buttonCss.buttonPrimary}>
+          {showForm ? "Hide Form" : "Add Rule"}
         </Button>
       }
     >
       {showForm && (
-        <div style={{ marginBottom: '1rem' }}>
+        <div style={{ marginBottom: "1rem" }}>
           <FlowSpecRuleForm
             backend="gobgp"
             onSuccess={() => {
@@ -110,11 +107,7 @@ const BMPFlowSpecRulesPane: React.FC<BMPFlowSpecRulesPaneProps> = ({
         </div>
       )}
 
-      <DataTable
-        data={rules}
-        columns={flowspecColumns}
-        emptyMessage="No FlowSpec rules configured"
-      />
+      <DataTable data={rules} columns={flowspecColumns} emptyMessage="No FlowSpec rules configured" />
     </DashboardPane>
   );
 };

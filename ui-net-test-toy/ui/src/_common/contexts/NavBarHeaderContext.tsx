@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode } from 'react';
+import React, { createContext, useContext, useState, ReactNode } from "react";
 
 interface NavBarHeaderContextType {
   headerContent: ReactNode | null;
@@ -11,16 +11,14 @@ export function NavBarHeaderProvider({ children }: { children: ReactNode }) {
   const [headerContent, setHeaderContent] = useState<ReactNode | null>(null);
 
   return (
-    <NavBarHeaderContext.Provider value={{ headerContent, setHeaderContent }}>
-      {children}
-    </NavBarHeaderContext.Provider>
+    <NavBarHeaderContext.Provider value={{ headerContent, setHeaderContent }}>{children}</NavBarHeaderContext.Provider>
   );
 }
 
 export function useNavBarHeader() {
   const context = useContext(NavBarHeaderContext);
   if (context === undefined) {
-    throw new Error('useNavBarHeader must be used within a NavBarHeaderProvider');
+    throw new Error("useNavBarHeader must be used within a NavBarHeaderProvider");
   }
   return context;
 }

@@ -3,9 +3,9 @@
  * Manages nodes, links, networks, and canvas interactions
  */
 
-import { useState, useCallback } from 'react';
-import { TopologyNode, TopologyLink, TopologyNetwork, InteractionMode } from '../types/topology';
-import { isDuplicateNode } from '../utils/topologyUtils';
+import { useState, useCallback } from "react";
+import { TopologyNode, TopologyLink, TopologyNetwork, InteractionMode } from "../types/topology";
+import { isDuplicateNode } from "../utils/topologyUtils";
 
 export const useTopologyCanvas = () => {
   // Canvas state
@@ -20,49 +20,54 @@ export const useTopologyCanvas = () => {
   const [hoveredLink, setHoveredLink] = useState<string | null>(null);
 
   // Interaction state
-  const [interactionMode, setInteractionMode] = useState<InteractionMode>('select');
+  const [interactionMode, setInteractionMode] = useState<InteractionMode>("select");
   const [firstSelectedForLink, setFirstSelectedForLink] = useState<string | null>(null);
 
   // Node operations
-  const addNode = useCallback((node: TopologyNode) => {
-    if (isDuplicateNode(nodes, node.type, node.data)) {
-      return { success: false, error: `This ${node.type} is already on the topology. Cannot add duplicates.` };
-    }
-    setNodes(prev => [...prev, node]);
-    return { success: true };
-  }, [nodes]);
+  const addNode = useCallback(
+    (node: TopologyNode) => {
+      if (isDuplicateNode(nodes, node.type, node.data)) {
+        return { success: false, error: `This ${node.type} is already on the topology. Cannot add duplicates.` };
+      }
+      setNodes((prev) => [...prev, node]);
+      return { success: true };
+    },
+    [nodes],
+  );
 
-  const deleteNode = useCallback((nodeId: string) => {
-    setNodes(prev => prev.filter(n => n.id !== nodeId));
-    setLinks(prev => prev.filter(l => l.source !== nodeId && l.target !== nodeId));
-    if (selectedNode === nodeId) setSelectedNode(null);
-  }, [selectedNode]);
+  const deleteNode = useCallback(
+    (nodeId: string) => {
+      setNodes((prev) => prev.filter((n) => n.id !== nodeId));
+      setLinks((prev) => prev.filter((l) => l.source !== nodeId && l.target !== nodeId));
+      if (selectedNode === nodeId) setSelectedNode(null);
+    },
+    [selectedNode],
+  );
 
   const updateNodePosition = useCallback((nodeId: string, position: { x: number; y: number }) => {
-    setNodes(prev => prev.map(node =>
-      node.id === nodeId ? { ...node, position } : node
-    ));
+    setNodes((prev) => prev.map((node) => (node.id === nodeId ? { ...node, position } : node)));
   }, []);
 
   // Link operations
   const addLink = useCallback((link: TopologyLink) => {
-    setLinks(prev => [...prev, link]);
+    setLinks((prev) => [...prev, link]);
   }, []);
 
-  const deleteLink = useCallback((linkId: string) => {
-    setLinks(prev => prev.filter(l => l.id !== linkId));
-    if (selectedLink === linkId) setSelectedLink(null);
-  }, [selectedLink]);
+  const deleteLink = useCallback(
+    (linkId: string) => {
+      setLinks((prev) => prev.filter((l) => l.id !== linkId));
+      if (selectedLink === linkId) setSelectedLink(null);
+    },
+    [selectedLink],
+  );
 
   const updateLinkArc = useCallback((linkId: string, arc: number) => {
-    setLinks(prev => prev.map(link =>
-      link.id === linkId ? { ...link, arc } : link
-    ));
+    setLinks((prev) => prev.map((link) => (link.id === linkId ? { ...link, arc } : link)));
   }, []);
 
   // Network operations
   const addNetwork = useCallback((network: TopologyNetwork) => {
-    setNetworks(prev => [...prev, network]);
+    setNetworks((prev) => [...prev, network]);
   }, []);
 
   // Clear all
@@ -83,15 +88,18 @@ export const useTopologyCanvas = () => {
   }, []);
 
   // Save/Load operations
-  const saveTopologyToStorage = useCallback((name: string) => {
-    const topology = {
-      nodes,
-      links,
-      networks,
-      timestamp: new Date().toISOString()
-    };
-    localStorage.setItem(`topology-${name}`, JSON.stringify(topology));
-  }, [nodes, links, networks]);
+  const saveTopologyToStorage = useCallback(
+    (name: string) => {
+      const topology = {
+        nodes,
+        links,
+        networks,
+        timestamp: new Date().toISOString(),
+      };
+      localStorage.setItem(`topology-${name}`, JSON.stringify(topology));
+    },
+    [nodes, links, networks],
+  );
 
   const loadTopologyFromStorage = useCallback((name: string) => {
     const saved = localStorage.getItem(`topology-${name}`);
@@ -109,8 +117,8 @@ export const useTopologyCanvas = () => {
     const saved: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key?.startsWith('topology-')) {
-        saved.push(key.replace('topology-', ''));
+      if (key?.startsWith("topology-")) {
+        saved.push(key.replace("topology-", ""));
       }
     }
     return saved;
@@ -121,13 +129,19 @@ export const useTopologyCanvas = () => {
   }, []);
 
   // Find node/link helpers
-  const findNode = useCallback((nodeId: string) => {
-    return nodes.find(n => n.id === nodeId);
-  }, [nodes]);
+  const findNode = useCallback(
+    (nodeId: string) => {
+      return nodes.find((n) => n.id === nodeId);
+    },
+    [nodes],
+  );
 
-  const findLink = useCallback((linkId: string) => {
-    return links.find(l => l.id === linkId);
-  }, [links]);
+  const findLink = useCallback(
+    (linkId: string) => {
+      return links.find((l) => l.id === linkId);
+    },
+    [links],
+  );
 
   return {
     // State
@@ -170,6 +184,6 @@ export const useTopologyCanvas = () => {
 
     // Helpers
     findNode,
-    findLink
+    findLink,
   };
 };

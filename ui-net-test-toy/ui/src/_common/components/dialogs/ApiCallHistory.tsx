@@ -1,10 +1,5 @@
 import { useState, useEffect } from "react";
-import {
-  getApiCallHistory,
-  clearApiCallHistory,
-  downloadApiCallHistory,
-  getApiCallStats,
-} from "../../utils/apiLogger";
+import { getApiCallHistory, clearApiCallHistory, downloadApiCallHistory, getApiCallStats } from "../../utils/apiLogger";
 import { DialogActions, Button } from "../ui";
 import styles from "./ApiCallHistory.module.css";
 
@@ -13,10 +8,7 @@ interface ApiCallHistoryProps {
   onClose: () => void;
 }
 
-export default function ApiCallHistory({
-  isOpen,
-  onClose,
-}: ApiCallHistoryProps) {
+export default function ApiCallHistory({ isOpen, onClose }: ApiCallHistoryProps) {
   const [history, setHistory] = useState(getApiCallHistory());
   const [stats, setStats] = useState(getApiCallStats());
   const [filter, setFilter] = useState<"all" | "success" | "error">("all");
@@ -52,9 +44,7 @@ export default function ApiCallHistory({
   };
 
   const handleClearHistory = () => {
-    if (
-      window.confirm("Are you sure you want to clear all API call history?")
-    ) {
+    if (window.confirm("Are you sure you want to clear all API call history?")) {
       clearApiCallHistory();
       refreshData();
     }
@@ -115,16 +105,12 @@ export default function ApiCallHistory({
             <span>Failed:</span> <strong>{stats.failedCalls || 0}</strong>
           </div>
           <div className={styles.statItem}>
-            <span>Avg:</span>{" "}
-            <strong>{formatDuration(stats.averageDuration)}</strong>
+            <span>Avg:</span> <strong>{formatDuration(stats.averageDuration)}</strong>
           </div>
         </div>
 
         <div className={styles.controls}>
-          <select
-            value={filter}
-            onChange={(e) => setFilter(e.target.value as any)}
-          >
+          <select value={filter} onChange={(e) => setFilter(e.target.value as any)}>
             <option value="all">All Calls</option>
             <option value="success">Successful Only</option>
             <option value="error">Errors Only</option>
@@ -144,25 +130,13 @@ export default function ApiCallHistory({
               filteredHistory.map((call) => (
                 <div
                   key={call.id}
-                  className={`${styles.historyItem} ${
-                    selectedCall?.id === call.id ? styles.selected : ""
-                  }`}
+                  className={`${styles.historyItem} ${selectedCall?.id === call.id ? styles.selected : ""}`}
                   onClick={() => setSelectedCall(call)}
                 >
                   <div className={styles.itemHeader}>
-                    <span
-                      className={`${styles.method} ${
-                        styles[call.method?.toLowerCase()]
-                      }`}
-                    >
-                      {call.method}
-                    </span>
+                    <span className={`${styles.method} ${styles[call.method?.toLowerCase()]}`}>{call.method}</span>
                     <span className={styles.endpoint}>{call.endpoint}</span>
-                    <span
-                      className={`${styles.status} ${
-                        styles[getStatusColor(call.status)]
-                      }`}
-                    >
+                    <span className={`${styles.status} ${styles[getStatusColor(call.status)]}`}>
                       {call.status || "N/A"}
                     </span>
                   </div>
@@ -182,8 +156,7 @@ export default function ApiCallHistory({
                 <strong>URL:</strong> {selectedCall.url}
               </div>
               <div className={styles.detailSection}>
-                <strong>Status:</strong> {selectedCall.status}{" "}
-                {selectedCall.statusText}
+                <strong>Status:</strong> {selectedCall.status} {selectedCall.statusText}
               </div>
               {selectedCall.body && (
                 <div className={styles.detailSection}>
@@ -206,12 +179,7 @@ export default function ApiCallHistory({
             </div>
           )}
         </div>
-        <DialogActions
-          onCancel={() => {}}
-          onSubmit={onClose}
-          cancelText=""
-          submitText="Close"
-        />
+        <DialogActions onCancel={() => {}} onSubmit={onClose} cancelText="" submitText="Close" />
       </div>
     </div>
   );
