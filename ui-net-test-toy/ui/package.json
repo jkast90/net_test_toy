@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.1",
   "type": "module",
+  "packageManager": "yarn@4.19.0",
   "prettier": "./kast-config/prettier.js",
   "scripts": {
     "dev": "vite",
@@ -14,9 +15,9 @@
     "test:watch": "vitest",
     "format": "prettier --write \"./**/*.{js,jsx,mjs,cjs,ts,tsx,json,css}\"",
     "format:check": "prettier --check \"./**/*.{js,jsx,mjs,cjs,ts,tsx,json,css}\"",
-    "check": "npm run typecheck && npm run lint && npm run test && npm run build",
+    "check": "yarn typecheck && yarn lint && yarn test && yarn build",
     "e2e": "playwright test",
-    "e2e:install": "playwright install"
+    "e2e:install": "playwright install chromium"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.9.0",
@@ -25,11 +26,12 @@
     "react-dom": "^19.3.1",
     "react-masonry-css": "^1.0.16",
     "react-redux": "^9.2.0",
-    "react-router-dom": "^6.30.0"
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.1",
+    "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.1.0",
     "@testing-library/user-event": "^14.5.2",
@@ -48,7 +50,7 @@
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   },
-  "overrides": {
+  "resolutions": {
     "minimatch": "^11.0.1"
   }
 }

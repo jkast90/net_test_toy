@@ -63,7 +63,13 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       sourcemap: true,
-      minify: mode === "production" ? "esbuild" : false,
+      minify: mode === "production",
+      rolldownOptions: {
+        output: {
+          // The libraries (React, Redux, the router) change far less often than the app: their own cached chunk
+          codeSplitting: { groups: [{ name: "vendor", test: /node_modules/ }] },
+        },
+      },
     },
     // Unit tests (npm test): Vitest in jsdom, with Testing Library's DOM matchers. e2e/ is Playwright's.
     test: vitestDefaults({ setupFiles: ["./src/tests/setup.ts"], include: ["src/**/*.test.{ts,tsx}"] }),

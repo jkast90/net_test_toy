@@ -8,8 +8,8 @@
 # two-line header naming the version and path it came from. Check out the
 # release tag you want in the kast-config clone first (git checkout v0.12.1);
 # the version written to ui/kast-config/VERSION is that checkout's package.json.
-# After a sync, run `npm install` (the presets' packages are devDependencies
-# here, kept in step with kast-config's `dependencies`) and `npm run check`.
+# After a sync, run `yarn install` (the presets' packages are devDependencies
+# here, kept in step with kast-config's `dependencies`) and `yarn check`.
 set -euo pipefail
 
 src="${1:?usage: scripts/sync-kast-config.sh /path/to/kast-config}"
