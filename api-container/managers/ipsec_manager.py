@@ -306,7 +306,32 @@ secrets {{
             topology_name=topology_name,
             bring_up=True,
         )
+        if second.get("sa_established"):
+            # the daemons applied their tunnel neighbors before the SA existed and sit in connect-retry (120 s in FRR)
+            self.reset_tunnel_neighbor(container1, tunnel_ip2)
+            self.reset_tunnel_neighbor(container2, tunnel_ip1)
         return first, second
+
+    def reset_tunnel_neighbor(self, container_name: str, neighbor_ip: str) -> bool:
+        """The SA is up: restart the BGP session to a tunnel address now, rather than at the daemon's next connect
+        retry. A session that is already Established is left alone; a node without that neighbor is not an error.
+        True when a reset was sent."""
+        daemon = self.db.get_daemon(container_name)
+        scripts = {
+            "frr": 'vtysh -c "show bgp neighbors $1" | grep -qi "state = established" || vtysh -c "clear bgp $1"',
+            "gobgp": 'gobgp neighbor "$1" | grep -qi "state = established" || gobgp neighbor "$1" reset',
+        }
+        script = scripts.get(str(daemon.get("daemon_type", "")) if daemon else "")
+        if script is None:
+            return False
+        try:
+            container = self.client.containers.get(container_name)
+            exit_code, output = self._sh(container, script, neighbor_ip)
+        except Exception as e:
+            logger.warning(f"[IPsecManager] Could not reset the BGP neighbor {neighbor_ip} on '{container_name}': {e}")
+            return False
+        logger.info(f"[IPsecManager] Reset BGP neighbor {neighbor_ip} on '{container_name}' (exit {exit_code})")
+        return exit_code == 0
 
     def remove_link(self, container1: str, container2: str) -> None:
         """Delete both ends of a link, whichever name an older version gave the tunnel. A missing tunnel or node is
