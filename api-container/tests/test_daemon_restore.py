@@ -112,7 +112,12 @@ def test_softflowd_expires_ended_flows_in_seconds_not_minutes() -> None:
     """A plain TCP transfer between two nodes reached the collector 5 minutes after it ended (softflowd's default)."""
     command = load("managers.daemon_manager").softflowd_command("eth1", "192.168.70.20", 2055)
     assert command.startswith("softflowd -i eth1 -n 192.168.70.20:2055 -v 5 ")
-    assert "-t tcp.fin=10" in command and "-t tcp.rst=10" in command and "-t maxlife=60" in command
+    assert (
+        "-t tcp.fin=10" in command
+        and "-t tcp.rst=10" in command
+        and "-t maxlife=60" in command
+        and "-t expint=10" in command
+    )
     assert command.endswith(" -d")
 
 

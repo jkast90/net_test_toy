@@ -15,8 +15,9 @@ logger = logging.getLogger("container-api")
 
 
 # softflowd exports a flow only when it expires, and by default a TCP flow that ended with a FIN waits 300 s and an ICMP
-# or UDP flow 300 s, so a transfer first showed in the collector five minutes later. A lab wants them in seconds.
-SOFTFLOWD_TIMEOUTS = "-t maxlife=60 -t tcp.fin=10 -t tcp.rst=10 -t icmp=30 -t udp=30 -t general=30"
+# or UDP flow 300 s, and expired flows go out only every `expint` (60 s), so a transfer first showed in the collector
+# five minutes later. A lab wants them in seconds.
+SOFTFLOWD_TIMEOUTS = "-t maxlife=60 -t expint=10 -t tcp.fin=10 -t tcp.rst=10 -t icmp=30 -t udp=30 -t general=30"
 
 
 # Stop every softflowd in the node by reading /proc: the GoBGP image has no killall or pkill, and a start that cannot
