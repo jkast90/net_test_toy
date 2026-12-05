@@ -120,7 +120,7 @@ export const NetworkAssociationDialog: React.FC<NetworkAssociationDialogProps> =
                       type="text"
                       value={networkIpAddresses[network.name] || ""}
                       onChange={(e) => onNetworkIpChange({ ...networkIpAddresses, [network.name]: e.target.value })}
-                      onFocus={(e) => {
+                      onFocus={() => {
                         // Auto-fill network prefix if field is empty
                         if (!networkIpAddresses[network.name] && network.subnet) {
                           const parts = network.subnet.split("/")[0].split(".");

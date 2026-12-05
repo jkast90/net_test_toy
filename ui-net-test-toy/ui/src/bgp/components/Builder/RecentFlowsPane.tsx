@@ -1,6 +1,5 @@
 import React, { useMemo } from "react";
 import DataTable from "../../../_common/components/DataTable";
-import type { Flow } from "./builderTypes";
 import type { NetFlowRecord } from "../../../_common/services/netflow/types";
 import { PROTOCOL_NAMES, formatBytes, formatDecimal } from "../../../_common/utils/networkUtils";
 

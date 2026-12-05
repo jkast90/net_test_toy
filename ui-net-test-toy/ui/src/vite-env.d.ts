@@ -26,3 +26,7 @@ interface RuntimeConfig {
 interface Window {
   RUNTIME_CONFIG?: RuntimeConfig;
 }
+
+interface WindowEventMap {
+  themeChanged: CustomEvent<{ theme: import("./_common/utils/themeManager").ThemeName }>;
+}

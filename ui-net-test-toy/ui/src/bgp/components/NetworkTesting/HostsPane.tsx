@@ -4,10 +4,11 @@
  */
 
 import React from "react";
+import type { HostConfig } from "../../../_common/services/configService";
 import Card from "../../../_common/components/Card";
 
 interface HostsPaneProps {
-  hosts: any[]; // Using any to accept LabHost type from parent
+  hosts: HostConfig[];
 }
 
 export const HostsPane: React.FC<HostsPaneProps> = ({ hosts }) => {

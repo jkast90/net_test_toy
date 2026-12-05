@@ -3,6 +3,19 @@ import { createPortal } from "react-dom";
 import buttonCss from "../../styles/Button.module.css";
 import styles from "./DialogActions.module.css";
 
+interface DialogActionsProps {
+  onCancel: () => void;
+  onSubmit?: () => void;
+  cancelText?: string;
+  submitText?: string;
+  submitDisabled?: boolean;
+  cancelDisabled?: boolean;
+  isLoading?: boolean;
+  loadingText?: string;
+  sticky?: boolean;
+  "data-testid"?: string;
+}
+
 export default function DialogActions({
   onCancel,
   onSubmit,
@@ -12,10 +25,9 @@ export default function DialogActions({
   cancelDisabled = false,
   isLoading = false,
   loadingText = "Saving...",
-  additionalActions = [],
   sticky = false,
   "data-testid": testId = undefined,
-}) {
+}: DialogActionsProps) {
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
@@ -30,17 +42,6 @@ export default function DialogActions({
 
   const buttonContainer = (
     <div className={buttonCss.prompt}>
-      {additionalActions.map((action, index) => (
-        <button
-          key={index}
-          type="button"
-          className={buttonCss.button}
-          onClick={action.onClick}
-          disabled={action.disabled}
-        >
-          {action.text}
-        </button>
-      ))}
       {cancelText && (
         <button type="button" className={buttonCss.button} onClick={onCancel} disabled={cancelDisabled}>
           {cancelText}

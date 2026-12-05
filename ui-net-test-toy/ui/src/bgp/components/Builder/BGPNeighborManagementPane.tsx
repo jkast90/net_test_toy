@@ -7,10 +7,7 @@ interface BGPNeighborManagementPaneProps {
   showEmptyAlert?: boolean;
 }
 
-const BGPNeighborManagementPane: React.FC<BGPNeighborManagementPaneProps> = ({
-  onAddSession,
-  showEmptyAlert = false,
-}) => {
+const BGPNeighborManagementPane: React.FC<BGPNeighborManagementPaneProps> = ({ showEmptyAlert = false }) => {
   return (
     <>
       <TargetSelector label="View Neighbors From:" showDaemonFilter />

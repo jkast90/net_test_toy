@@ -4,7 +4,8 @@
  * Supports expandable view to show networks and IPs
  */
 
-import React, { ReactNode, useState } from "react";
+import React, { type ComponentProps, type ReactNode, useState } from "react";
+import type { NetworkInterface } from "../../../_common/services/topology/types";
 import { ActionsPopup } from "../../../_common/components";
 import buttonCss from "../../../_common/styles/Button.module.css";
 
@@ -17,13 +18,13 @@ interface MapItemProps {
   isSelected: boolean;
   tooltip: string;
   statusIndicator?: ReactNode;
-  onSelect: () => void;
   onDeploy?: () => void;
   onStop?: () => void;
-  onEdit?: (data: any) => void;
+  onEdit?: () => void;
   onDelete?: () => void;
   onCopyInfo?: () => void;
-  data: any;
+  /** Interfaces of the item, shown as an expandable networks & IPs list. */
+  interfaces?: NetworkInterface[];
 }
 
 export const MapItem: React.FC<MapItemProps> = ({
@@ -35,18 +36,17 @@ export const MapItem: React.FC<MapItemProps> = ({
   isSelected,
   tooltip,
   statusIndicator,
-  onSelect,
   onDeploy,
   onStop,
   onEdit,
   onDelete,
   onCopyInfo,
-  data,
+  interfaces,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
   // Build actions array
-  const actions = [];
+  const actions: ComponentProps<typeof ActionsPopup>["actions"] = [];
   if (onCopyInfo) {
     actions.push({
       label: "Copy Info",
@@ -75,7 +75,7 @@ export const MapItem: React.FC<MapItemProps> = ({
     actions.push({
       label: "Edit",
       icon: "✏️",
-      onClick: () => onEdit(data),
+      onClick: onEdit,
       variant: "secondary" as const,
     });
   }
@@ -92,9 +92,9 @@ export const MapItem: React.FC<MapItemProps> = ({
   // Add opacity to color
   const rgbaColor = color.startsWith("#") ? `${color}CC` : color;
 
-  // Extract networks and IPs from data
+  // Group interface IPs by network
   const networks =
-    data?.interfaces?.reduce((acc: any[], iface: any) => {
+    interfaces?.reduce<Array<{ name: string; ips: string[] }>>((acc, iface) => {
       if (iface.network && iface.ipv4) {
         const existingNetwork = acc.find((n) => n.name === iface.network);
         if (existingNetwork) {
@@ -109,7 +109,7 @@ export const MapItem: React.FC<MapItemProps> = ({
         }
       }
       return acc;
-    }, []) || [];
+    }, []) ?? [];
 
   const hasNetworks = networks.length > 0;
 
@@ -191,10 +191,10 @@ export const MapItem: React.FC<MapItemProps> = ({
             }}
           >
             <div style={{ fontWeight: 600, marginBottom: "0.25rem", opacity: 0.8 }}>NETWORKS & IPs:</div>
-            {networks.map((network: any, idx: number) => (
+            {networks.map((network, idx) => (
               <div key={idx} style={{ marginBottom: "0.5rem", paddingLeft: "0.5rem" }}>
                 <div style={{ fontWeight: 500, opacity: 0.9 }}>🌐 {network.name}</div>
-                {network.ips.map((ip: string, ipIdx: number) => (
+                {network.ips.map((ip, ipIdx) => (
                   <div key={ipIdx} style={{ paddingLeft: "1rem", opacity: 0.8 }}>
                     • {ip}
                   </div>

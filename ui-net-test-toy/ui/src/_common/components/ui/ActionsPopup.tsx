@@ -3,7 +3,7 @@
  * Reusable popup menu that appears above a button using a portal
  */
 
-import React, { ReactNode, useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
 import Button from "./Button";
 import buttonCss from "../../styles/Button.module.css";

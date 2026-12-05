@@ -1,6 +1,5 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { EmptyState } from "../../../_common/components";
-import type { Flow } from "./builderTypes";
 import type { NetFlowRecord } from "../../../_common/services/netflow/types";
 import { PROTOCOL_NAMES, formatDecimal } from "../../../_common/utils/networkUtils";
 
@@ -10,7 +9,7 @@ interface TopBandwidthFlowsPaneProps {
 
 const TopBandwidthFlowsPane: React.FC<TopBandwidthFlowsPaneProps> = ({ records }) => {
   // Manage limit state with localStorage persistence
-  const [topFlowsLimit, setTopFlowsLimit] = useState(() => {
+  const [topFlowsLimit] = useState(() => {
     const saved = localStorage.getItem("topFlowsLimit");
     return saved ? parseInt(saved) : 10;
   });

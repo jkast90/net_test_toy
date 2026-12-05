@@ -3,7 +3,7 @@ import { ClientDaemonPair, configureNeighborOnTargets } from "../../_common/serv
 import { Button } from "../../_common/components/ui";
 import buttonCss from "../../_common/styles/Button.module.css";
 import styles from "./Forms.module.css";
-import { bgpApi } from "../../_common/services/bgpApi";
+import { containerManagerService } from "../../_common/services/containerManager/containerManagerService";
 
 interface AddExternalNeighborFormProps {
   targets: ClientDaemonPair[];
@@ -26,7 +26,7 @@ const AddExternalNeighborForm: React.FC<AddExternalNeighborFormProps> = ({ targe
       if (!selectedTarget) return;
 
       try {
-        const data = await bgpApi.getBackends(selectedTarget.client.baseUrl);
+        const data = await containerManagerService.getBackends(selectedTarget.client.baseUrl);
         const backendInfo = data.backends[selectedTarget.daemon.type];
         if (backendInfo && backendInfo.asn) {
           setLocalAsn(backendInfo.asn.toString());

@@ -8,7 +8,7 @@ interface ErrorBoundaryProps {
 interface ErrorDetails {
   message: string;
   stack?: string;
-  componentStack?: string;
+  componentStack?: string | null;
   timestamp: string;
   userAgent: string;
   url: string;
@@ -39,7 +39,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 
   componentDidCatch(error: Error, errorInfo: ErrorInfo): void {
     // Enhanced error logging with more context
-    const errorDetails = {
+    const errorDetails: ErrorDetails = {
       message: error.message,
       stack: error.stack,
       componentStack: errorInfo.componentStack,
@@ -87,7 +87,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
     return altMatch && altMatch[1] ? altMatch[1] : "Anonymous";
   }
 
-  extractComponentName(componentStack: string | undefined): string {
+  extractComponentName(componentStack: string | null | undefined): string {
     if (!componentStack) return "Unknown";
 
     // Extract the first component from the component stack

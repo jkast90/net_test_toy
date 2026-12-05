@@ -8,6 +8,7 @@ import Card from "../../../_common/components/Card";
 import { Button, ButtonGroup } from "../../../_common/components/ui";
 import styles from "../../pages/NetworkTesting.module.css";
 import buttonCss from "../../../_common/styles/Button.module.css";
+import type { HostConfig } from "../../../_common/services/configService";
 import { getAllIPs } from "../../../_common/utils/networkUtils";
 
 type OutputMode = "clean" | "raw" | "parsed";
@@ -24,21 +25,26 @@ interface NodeData {
   interfaces: NetworkInterface[];
 }
 
+// Strip timestamp from line (format: [2025-11-23T00:32:58.094472+00:00] )
+const stripTimestamp = (line: string): string => {
+  return line.replace(/^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+[+-]\d{2}:\d{2}\]\s*/, "");
+};
+
 type TestType = "ping" | "traceroute" | "iperf" | "hping" | "curl";
 
 interface TestOutputPaneProps {
   output: string[];
-  viewingTestId?: string;
+  viewingTestId?: string | null;
   onDisconnect?: () => void;
   isRunning?: boolean;
-  currentTestId?: string;
+  currentTestId?: string | null;
   error?: string;
   mini?: boolean;
   onClose?: () => void;
   onStop?: () => void;
   sourceNode?: NodeData;
   targetNode?: NodeData;
-  labHosts?: any[];
+  labHosts?: HostConfig[];
   onStartTest?: (srcIp: string, dstIp: string, testType: TestType) => void;
 }
 
@@ -58,26 +64,16 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
   const outputRef = useRef<HTMLDivElement | null>(null);
   const [outputMode, setOutputMode] = useState<OutputMode>(mini ? "parsed" : "clean");
   const [isMinimized, setIsMinimized] = useState(false);
-  const [srcIp, setSrcIp] = useState("");
-  const [dstIp, setDstIp] = useState("");
+  const [selectedSrcIp, setSrcIp] = useState("");
+  const [selectedDstIp, setDstIp] = useState("");
   const [testType, setTestType] = useState<TestType>("ping");
 
-  // Auto-select first interface when labHosts are available
-  useEffect(() => {
-    if (labHosts && labHosts.length > 0) {
-      const firstHost = labHosts[0];
-      const firstIPs = getAllIPs(firstHost);
-      if (firstIPs.length > 0 && !srcIp) {
-        setSrcIp(firstIPs[0].ip);
-      }
-
-      const secondHost = labHosts.length > 1 ? labHosts[1] : labHosts[0];
-      const secondIPs = getAllIPs(secondHost);
-      if (secondIPs.length > 0 && !dstIp) {
-        setDstIp(secondIPs[0].ip);
-      }
-    }
-  }, [labHosts]);
+  // Default to the first interface of the first host (source) and second host (destination)
+  const defaultSrcIp = labHosts.length > 0 ? (getAllIPs(labHosts[0])[0]?.ip ?? "") : "";
+  const defaultDstIp =
+    labHosts.length > 0 ? (getAllIPs(labHosts.length > 1 ? labHosts[1] : labHosts[0])[0]?.ip ?? "") : "";
+  const srcIp = selectedSrcIp || defaultSrcIp;
+  const dstIp = selectedDstIp || defaultDstIp;
 
   // Dragging and resizing state for mini mode
   const [position, setPosition] = useState({ x: 20, y: 20 }); // Start bottom-right (will be calculated from bottom/right)
@@ -165,11 +161,6 @@ export const TestOutputPane: React.FC<TestOutputPaneProps> = ({
       });
       setIsDragging(true);
     }
-  };
-
-  // Strip timestamp from line (format: [2025-11-23T00:32:58.094472+00:00] )
-  const stripTimestamp = (line: string): string => {
-    return line.replace(/^\[\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d+[+-]\d{2}:\d{2}\]\s*/, "");
   };
 
   // Parse line into simplified format

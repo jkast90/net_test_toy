@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import type { TelemetryEvent } from "../../utils/telemetry";
 import {
   getTelemetryHistory,
   clearTelemetryHistory,
@@ -13,35 +14,27 @@ interface TelemetryViewerProps {
   onClose: () => void;
 }
 
-export default function TelemetryViewer({ isOpen, onClose }: TelemetryViewerProps) {
+function TelemetryViewerDialog({ onClose }: Pick<TelemetryViewerProps, "onClose">) {
   const [history, setHistory] = useState(getTelemetryHistory());
   const [stats, setStats] = useState(getTelemetryStats());
   const [filter, setFilter] = useState<string>("all");
-  const [selectedEvent, setSelectedEvent] = useState<any>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      refreshData();
-    }
-  }, [isOpen]);
+  const [selectedEvent, setSelectedEvent] = useState<TelemetryEvent | null>(null);
 
   useEffect(() => {
     const handleEscKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isOpen) {
+      if (event.key === "Escape") {
         onClose();
       }
     };
 
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscKey);
-      document.body.style.overflow = "hidden";
-    }
+    document.addEventListener("keydown", handleEscKey);
+    document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", handleEscKey);
       document.body.style.overflow = "unset";
     };
-  }, [isOpen, onClose]);
+  }, [onClose]);
 
   const refreshData = () => {
     setHistory(getTelemetryHistory());
@@ -72,8 +65,6 @@ export default function TelemetryViewer({ isOpen, onClose }: TelemetryViewerProp
     if (eventType.includes("performance")) return "⚡";
     return "📊";
   };
-
-  if (!isOpen) return null;
 
   const handleBackdropClick = (event: React.MouseEvent) => {
     if (event.target === event.currentTarget) {
@@ -196,4 +187,10 @@ export default function TelemetryViewer({ isOpen, onClose }: TelemetryViewerProp
       </div>
     </div>
   );
+}
+
+/** The dialog mounts fresh on every open, so it reads current data each time it opens. */
+export default function TelemetryViewer({ isOpen, onClose }: TelemetryViewerProps) {
+  if (!isOpen) return null;
+  return <TelemetryViewerDialog onClose={onClose} />;
 }

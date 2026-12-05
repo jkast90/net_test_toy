@@ -26,7 +26,7 @@ const formatRate = (bps: number): string => {
 
 export const TopTalkersOverlay: React.FC<TopTalkersOverlayProps> = ({ isOpen, onClose }) => {
   const [count, setCount] = useState(10);
-  const [currentTime, setCurrentTime] = useState(Date.now());
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
 
   // Create selector based on count
   const selectTopTalkers = useMemo(() => makeSelectTopTalkers(count), [count]);

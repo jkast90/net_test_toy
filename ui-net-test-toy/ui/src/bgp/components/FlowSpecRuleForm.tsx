@@ -188,7 +188,12 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({ onSuccess, onCancel
 
       <div className={styles.formGroup}>
         <label htmlFor="action">Action Type</label>
-        <select id="action" value={action} onChange={(e) => setAction(e.target.value as any)} className={styles.input}>
+        <select
+          id="action"
+          value={action}
+          onChange={(e) => setAction(e.target.value as typeof action)}
+          className={styles.input}
+        >
           <option value="discard">Discard (Drop traffic)</option>
           <option value="accept">Accept (Allow traffic)</option>
           <option value="rate-limit">Rate Limit</option>

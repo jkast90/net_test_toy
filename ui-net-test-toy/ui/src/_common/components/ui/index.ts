@@ -14,7 +14,7 @@ export { Toast, ToastContainer, type ToastMessage } from "./Toast.tsx";
 // Dialog components
 export { default as BaseDialog } from "./BaseDialog.tsx";
 export { default as DialogActions } from "./DialogActions.tsx";
-export { InputField, SelectField, CheckboxField } from "./FormField.tsx";
+export { InputField, SelectField } from "./FormField.tsx";
 export { default as TooltipWrapper } from "./TooltipWrapper.tsx";
 
 // Form layout components

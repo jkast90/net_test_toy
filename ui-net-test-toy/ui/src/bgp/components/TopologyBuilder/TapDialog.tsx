@@ -3,23 +3,105 @@
  * Create NetFlow taps on container interfaces
  */
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "../../../_common/components";
 import BaseDialog from "../../../_common/components/ui/BaseDialog";
 import buttonCss from "../../../_common/styles/Button.module.css";
 import formCss from "../../../_common/styles/forms.module.css";
+import type { TopologyDetails } from "../../../_common/services/topology/types";
 import { tapService, TapInfo } from "../../services/tapService";
+
+/** An interface as the topology data or the app config lists it. */
+interface InterfaceLike {
+  name?: string;
+  network?: string;
+}
+
+/** A running container (daemon or host) as the app config lists it. */
+interface ContainerConfig {
+  name: string;
+  status: string;
+  type?: string;
+  interfaces?: InterfaceLike[];
+  networks?: Array<{ name: string } | string>;
+}
 
 interface TapDialogProps {
   isOpen: boolean;
   onClose: () => void;
   containerManagerUrl: string;
-  appConfig: any;
-  topologyDetails?: any;
+  appConfig: { daemons?: ContainerConfig[]; hosts?: ContainerConfig[] } | null;
+  topologyDetails?: TopologyDetails | null;
   topologyName?: string | null;
   onTapCreated?: () => void;
   preselectedContainer?: string | null;
 }
+
+interface InterfaceOption {
+  containerInterface: string;
+  displayName: string;
+}
+
+const toInterfaceOptions = (interfaces: InterfaceLike[]): InterfaceOption[] =>
+  interfaces
+    .map((iface, index) => ({
+      containerInterface: iface.name || `eth${index}`,
+      displayName: iface.network || iface.name || `eth${index}`,
+    }))
+    .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== "");
+
+/**
+ * Interfaces of a container: from the topology data first (preferred source), then the app config,
+ * finally inferred from the container's networks.
+ */
+const findInterfaces = (
+  container: string,
+  topologyDetails: TopologyDetails | null | undefined,
+  allContainers: ContainerConfig[],
+): InterfaceOption[] => {
+  let interfaces: InterfaceOption[] = [];
+
+  if (topologyDetails) {
+    // Check if it's a daemon
+    const daemon = topologyDetails.daemons?.find((d) => d.name === container);
+    if (daemon && Array.isArray(daemon.interfaces)) {
+      interfaces = toInterfaceOptions(daemon.interfaces);
+    }
+
+    // If not found in daemons, check hosts
+    if (interfaces.length === 0) {
+      const host = topologyDetails.hosts?.find((h) => h.name === container);
+      if (host && Array.isArray(host.interfaces)) {
+        interfaces = toInterfaceOptions(host.interfaces);
+      }
+    }
+  }
+
+  // Fallback to appConfig if topology data doesn't have interfaces
+  if (interfaces.length === 0) {
+    const containerInfo = allContainers.find((c) => c.name === container);
+    if (containerInfo) {
+      if (Array.isArray(containerInfo.interfaces)) {
+        interfaces = toInterfaceOptions(containerInfo.interfaces);
+      }
+
+      // Final fallback: infer from networks array
+      if (interfaces.length === 0 && Array.isArray(containerInfo.networks)) {
+        interfaces = containerInfo.networks.map((network, index) => ({
+          containerInterface: `eth${index}`,
+          displayName: typeof network === "string" ? network : network.name || `eth${index}`,
+        }));
+      }
+    }
+  }
+
+  return interfaces;
+};
+
+const fetchTaps = async (containerManagerUrl: string): Promise<TapInfo[] | null> => {
+  const result = await tapService.listTaps(containerManagerUrl);
+  return result.success && result.taps ? result.taps : null;
+};
 
 export const TapDialog: React.FC<TapDialogProps> = ({
   isOpen,
@@ -32,108 +114,64 @@ export const TapDialog: React.FC<TapDialogProps> = ({
   preselectedContainer,
 }) => {
   const [containerName, setContainerName] = useState("");
-  const [interface_, setInterface] = useState("");
+  const [selectedInterface, setInterface] = useState("");
   const [netflowVersion, setNetflowVersion] = useState(5);
   const [existingTaps, setExistingTaps] = useState<TapInfo[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [availableInterfaces, setAvailableInterfaces] = useState<
-    Array<{ containerInterface: string; displayName: string }>
-  >([]);
 
   // Get list of all running containers (daemons + hosts)
-  const allContainers = [
-    ...(appConfig?.daemons || []).filter((d: any) => d.status === "running"),
-    ...(appConfig?.hosts || []).filter((h: any) => h.status === "running"),
-  ];
+  const allContainers = useMemo(
+    () => [
+      ...(appConfig?.daemons || []).filter((d) => d.status === "running"),
+      ...(appConfig?.hosts || []).filter((h) => h.status === "running"),
+    ],
+    [appConfig],
+  );
 
-  // Load existing taps and set preselected container
+  // Interfaces of the selected container
+  const availableInterfaces = useMemo(
+    () => (containerName ? findInterfaces(containerName, topologyDetails, allContainers) : []),
+    [containerName, topologyDetails, allContainers],
+  );
+
+  // The chosen interface, falling back to the first one available (auto-select)
+  const interface_ = availableInterfaces.some((iface) => iface.containerInterface === selectedInterface)
+    ? selectedInterface
+    : (availableInterfaces[0]?.containerInterface ?? "");
+
+  // Select the preselected container whenever the dialog opens (or the preselection changes while open)
+  const [seenOpen, setSeenOpen] = useState(false);
+  const [seenPreselected, setSeenPreselected] = useState<string | null | undefined>(undefined);
+  if (isOpen && (!seenOpen || seenPreselected !== preselectedContainer)) {
+    setSeenOpen(true);
+    setSeenPreselected(preselectedContainer);
+    if (preselectedContainer) {
+      setContainerName(preselectedContainer);
+    }
+  } else if (!isOpen && seenOpen) {
+    setSeenOpen(false);
+  }
+
+  const loadTaps = useCallback(async () => {
+    const taps = await fetchTaps(containerManagerUrl);
+    if (taps) {
+      setExistingTaps(taps);
+    }
+  }, [containerManagerUrl]);
+
+  // Load existing taps whenever the dialog opens
   useEffect(() => {
-    if (isOpen) {
-      loadTaps();
-      // Set preselected container if provided
-      if (preselectedContainer) {
-        setContainerName(preselectedContainer);
+    if (!isOpen) return;
+    let cancelled = false;
+    fetchTaps(containerManagerUrl).then((taps) => {
+      if (!cancelled && taps) {
+        setExistingTaps(taps);
       }
-    }
-  }, [isOpen, preselectedContainer]);
-
-  // Update available interfaces when container changes
-  useEffect(() => {
-    if (containerName) {
-      loadInterfaces(containerName);
-    } else {
-      setAvailableInterfaces([]);
-      setInterface("");
-    }
-  }, [containerName]);
-
-  const loadTaps = async () => {
-    const result = await tapService.listTaps(containerManagerUrl);
-    if (result.success && result.taps) {
-      setExistingTaps(result.taps);
-    }
-  };
-
-  const loadInterfaces = async (container: string) => {
-    // Get interfaces from topology data first (preferred source)
-    let interfaces: Array<{ containerInterface: string; displayName: string }> = [];
-
-    if (topologyDetails) {
-      // Check if it's a daemon
-      const daemon = topologyDetails.daemons?.find((d: any) => d.name === container);
-      if (daemon && daemon.interfaces && Array.isArray(daemon.interfaces)) {
-        interfaces = daemon.interfaces
-          .map((iface: any, index: number) => ({
-            containerInterface: iface.name || `eth${index}`,
-            displayName: iface.network || iface.name || `eth${index}`,
-          }))
-          .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== "");
-      }
-
-      // If not found in daemons, check hosts
-      if (interfaces.length === 0) {
-        const host = topologyDetails.hosts?.find((h: any) => h.name === container);
-        if (host && host.interfaces && Array.isArray(host.interfaces)) {
-          interfaces = host.interfaces
-            .map((iface: any, index: number) => ({
-              containerInterface: iface.name || `eth${index}`,
-              displayName: iface.network || iface.name || `eth${index}`,
-            }))
-            .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== "");
-        }
-      }
-    }
-
-    // Fallback to appConfig if topology data doesn't have interfaces
-    if (interfaces.length === 0) {
-      const containerInfo = allContainers.find((c: any) => c.name === container);
-      if (containerInfo) {
-        if (containerInfo.interfaces && Array.isArray(containerInfo.interfaces)) {
-          interfaces = containerInfo.interfaces
-            .map((iface: any, index: number) => ({
-              containerInterface: iface.name || `eth${index}`,
-              displayName: iface.network || iface.name || `eth${index}`,
-            }))
-            .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== "");
-        }
-
-        // Final fallback: infer from networks array
-        if (interfaces.length === 0 && containerInfo.networks && Array.isArray(containerInfo.networks)) {
-          interfaces = containerInfo.networks.map((network: any, index: number) => ({
-            containerInterface: `eth${index}`,
-            displayName: typeof network === "string" ? network : network.name || `eth${index}`,
-          }));
-        }
-      }
-    }
-
-    setAvailableInterfaces(interfaces);
-
-    // Auto-select first interface if available
-    if (interfaces.length > 0 && !interface_) {
-      setInterface(interfaces[0].containerInterface);
-    }
-  };
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, containerManagerUrl]);
 
   const handleCreate = async () => {
     if (!containerName || !interface_) {
@@ -206,7 +244,7 @@ export const TapDialog: React.FC<TapDialogProps> = ({
                 disabled={isLoading}
               >
                 <option value="">Select container...</option>
-                {allContainers.map((container: any) => (
+                {allContainers.map((container) => (
                   <option key={container.name} value={container.name}>
                     {container.name} ({container.type || "host"})
                   </option>

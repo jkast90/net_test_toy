@@ -23,39 +23,6 @@ interface TopologyLinkProps {
   onArcDragEnd?: (linkId: string, finalArc: number) => void;
 }
 
-// Helper function to calculate link midpoint (exported for use in tooltip layer)
-export const calculateLinkMidpoint = (
-  sourceNode: TopologyNode,
-  targetNode: TopologyNode,
-  offset: number = 0,
-): { midX: number; midY: number } => {
-  const x1 = sourceNode.position.x;
-  const y1 = sourceNode.position.y;
-  const x2 = targetNode.position.x;
-  const y2 = targetNode.position.y;
-
-  const dx = x2 - x1;
-  const dy = y2 - y1;
-  const length = Math.sqrt(dx * dx + dy * dy);
-
-  const perpX = -dy / length;
-  const perpY = dx / length;
-
-  const offsetX = perpX * offset;
-  const offsetY = perpY * offset;
-
-  const controlX = (x1 + x2) / 2 + offsetX;
-  const controlY = (y1 + y2) / 2 + offsetY;
-
-  // Calculate actual midpoint on the curve (not the control point)
-  // For quadratic Bezier at t=0.5: P(0.5) = 0.25*P0 + 0.5*P1 + 0.25*P2
-  const t = 0.5;
-  const midX = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * controlX + t * t * x2;
-  const midY = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * controlY + t * t * y2;
-
-  return { midX, midY };
-};
-
 export const TopologyLink: React.FC<TopologyLinkProps> = ({
   link,
   sourceNode,
@@ -72,32 +39,29 @@ export const TopologyLink: React.FC<TopologyLinkProps> = ({
   onArcDragEnd,
 }) => {
   const [isDraggingArc, setIsDraggingArc] = React.useState(false);
-  const [showArcHandle, setShowArcHandle] = React.useState(false);
   const dragStartRef = React.useRef<{ x: number; y: number; initialArc: number } | null>(null);
-  const hideTimeoutRef = React.useRef<NodeJS.Timeout | null>(null);
+
+  // Use hover delete hook
+  const { showDeleteButton, deleteButtonProps } = useHoverDelete({
+    isHovered,
+    isSelected,
+    enabled: true,
+  });
 
   // Show arc handle immediately on hover, hide with 1s delay
+  const arcHandleActive = isHovered || isSelected || isDraggingArc;
+  const [arcHandleExpired, setArcHandleExpired] = React.useState(true);
+  const [prevArcHandleActive, setPrevArcHandleActive] = React.useState(arcHandleActive);
+  if (arcHandleActive !== prevArcHandleActive) {
+    setPrevArcHandleActive(arcHandleActive);
+    if (arcHandleActive) setArcHandleExpired(false);
+  }
   React.useEffect(() => {
-    if (isHovered || isSelected || isDraggingArc) {
-      // Clear any pending hide timeout
-      if (hideTimeoutRef.current) {
-        clearTimeout(hideTimeoutRef.current);
-        hideTimeoutRef.current = null;
-      }
-      setShowArcHandle(true);
-    } else {
-      // Delay hiding by 1 second
-      hideTimeoutRef.current = setTimeout(() => {
-        setShowArcHandle(false);
-      }, 1000);
-    }
-
-    return () => {
-      if (hideTimeoutRef.current) {
-        clearTimeout(hideTimeoutRef.current);
-      }
-    };
-  }, [isHovered, isSelected, isDraggingArc]);
+    if (arcHandleActive) return;
+    const timeout = setTimeout(() => setArcHandleExpired(true), 1000);
+    return () => clearTimeout(timeout);
+  }, [arcHandleActive]);
+  const showArcHandle = arcHandleActive || !arcHandleExpired;
 
   if (!sourceNode || !targetNode) return null;
 
@@ -143,13 +107,6 @@ export const TopologyLink: React.FC<TopologyLinkProps> = ({
   const t = 0.5;
   const midX = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * controlX + t * t * x2;
   const midY = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * controlY + t * t * y2;
-
-  // Use hover delete hook
-  const { showDeleteButton, deleteButtonProps } = useHoverDelete({
-    isHovered,
-    isSelected,
-    enabled: true,
-  });
 
   // Create path string for quadratic curve
   const pathData = `M ${x1} ${y1} Q ${controlX} ${controlY} ${x2} ${y2}`;

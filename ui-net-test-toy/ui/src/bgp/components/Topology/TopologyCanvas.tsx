@@ -7,8 +7,10 @@
 import React, { forwardRef } from "react";
 import { DashboardPane } from "../../../_common/components";
 import { TopologyNode as TopologyNodeComponent } from "./TopologyNode";
-import { TopologyLink as TopologyLinkComponent, calculateLinkMidpoint } from "./TopologyLink";
+import { TopologyLink as TopologyLinkComponent } from "./TopologyLink";
+import { calculateLinkMidpoint } from "./linkGeometry";
 import { TopologyNode, TopologyLink, InteractionMode, Position } from "../../types/topology";
+import type { TopologyTap } from "../../../_common/services/topology/types";
 import { useTopologyDragDrop } from "../../hooks/useTopologyDragDrop";
 
 interface TopologyCanvasProps {
@@ -21,7 +23,7 @@ interface TopologyCanvasProps {
   hoveredLink: string | null;
   interactionMode: InteractionMode;
   firstSelectedForLink: string | null;
-  taps?: any[]; // List of taps from topology details
+  taps?: TopologyTap[]; // List of taps from topology details
   children?: React.ReactNode; // Allow rendering overlays inside canvas
 
   // Node operations (for drag and drop)
@@ -101,13 +103,13 @@ export const TopologyCanvas = forwardRef<HTMLDivElement, TopologyCanvasProps>(
         onNodeDragEnd,
       });
     // Helper function to get taps for a node
-    const getTapsForNode = (nodeName: string): any[] => {
+    const getTapsForNode = (nodeName: string): TopologyTap[] => {
       if (!taps || taps.length === 0) return [];
-      return taps.filter((tap) => tap.target_container === nodeName || tap.container_name === nodeName);
+      return taps.filter((tap) => tap.container_name === nodeName);
     };
 
     // Calculate link offsets for links between the same nodes
-    const getLinkOffset = (link: TopologyLink, index: number): number => {
+    const getLinkOffset = (link: TopologyLink): number => {
       // For BGP or GRE links with custom arc value, use that instead of auto-calculation
       if ((link.type === "bgp" || link.type === "gre") && link.arc !== undefined && link.arc !== 0) {
         return link.arc;
@@ -225,7 +227,7 @@ export const TopologyCanvas = forwardRef<HTMLDivElement, TopologyCanvasProps>(
               }}
               onClick={() => onLinkClick("")}
             >
-              {links.map((link, index) => (
+              {links.map((link) => (
                 <TopologyLinkComponent
                   key={link.id}
                   link={link}
@@ -233,7 +235,7 @@ export const TopologyCanvas = forwardRef<HTMLDivElement, TopologyCanvasProps>(
                   targetNode={nodes.find((n) => n.id === link.target)}
                   isHovered={hoveredLink === link.id}
                   isSelected={selectedLink === link.id}
-                  offset={getLinkOffset(link, index)}
+                  offset={getLinkOffset(link)}
                   onMouseEnter={onLinkMouseEnter}
                   onMouseLeave={onLinkMouseLeave}
                   onClick={onLinkClick}
@@ -273,7 +275,7 @@ export const TopologyCanvas = forwardRef<HTMLDivElement, TopologyCanvasProps>(
                 const targetNode = nodes.find((n) => n.id === activeLink.target);
                 if (!sourceNode || !targetNode) return null;
 
-                const offset = getLinkOffset(activeLink, links.indexOf(activeLink));
+                const offset = getLinkOffset(activeLink);
                 const { midX, midY } = calculateLinkMidpoint(sourceNode, targetNode, offset);
 
                 return (

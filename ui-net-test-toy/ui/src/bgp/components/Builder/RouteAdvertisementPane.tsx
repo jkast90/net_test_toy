@@ -11,7 +11,7 @@ interface RouteAdvertisementPaneProps {
   onAdvertiseRoute: () => void;
 }
 
-const RouteAdvertisementPane: React.FC<RouteAdvertisementPaneProps> = ({ targetCount, onAdvertiseRoute }) => {
+const RouteAdvertisementPane: React.FC<RouteAdvertisementPaneProps> = ({ targetCount }) => {
   return (
     <>
       {targetCount === 0 ? (

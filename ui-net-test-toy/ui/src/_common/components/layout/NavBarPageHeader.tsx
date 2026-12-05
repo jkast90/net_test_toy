@@ -1,8 +1,8 @@
 // Packages
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 
 // Contexts
-import { useNavBarHeader } from "../../contexts/NavBarHeaderContext";
+import { useNavBarHeader } from "../../contexts/navBarHeaderContextValue";
 
 // Styling
 import styles from "./NavBarPageHeader.module.css";

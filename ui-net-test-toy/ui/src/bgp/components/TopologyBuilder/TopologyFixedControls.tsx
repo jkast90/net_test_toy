@@ -4,12 +4,13 @@
  */
 
 import React from "react";
-import { Button, ButtonGroup, FixedControls, ActionsPopup } from "../../../_common/components";
+import { Button, FixedControls, ActionsPopup } from "../../../_common/components";
+import type { Topology } from "../../../_common/services/topology/types";
 import buttonCss from "../../../_common/styles/Button.module.css";
 
 interface TopologyFixedControlsProps {
   // Topology selection
-  topologies: any[];
+  topologies: Topology[];
   selectedTopologyName: string | null;
   onSelectTopology: (name: string) => void;
   onOpenCreateTopologyDialog: () => void;
@@ -35,7 +36,6 @@ interface TopologyFixedControlsProps {
   // Export
   onExportJSON: () => void;
   onExportPNG: () => void;
-  onExportSVG: () => void;
 }
 
 export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
@@ -61,7 +61,6 @@ export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
 
   onExportJSON,
   onExportPNG,
-  onExportSVG,
 }) => {
   // Build actions arrays
   const nodeActions = [

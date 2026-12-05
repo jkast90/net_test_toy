@@ -10,6 +10,8 @@ import type { Column } from "../../../_common/components/DataTable";
 import { BMPRoute } from "../../../_common/types/bmp";
 import buttonCss from "../../../_common/styles/Button.module.css";
 
+type RouteWithPeer = BMPRoute & { peer: string };
+
 interface BMPRoutesPaneProps {
   routes: Record<string, { advertised: BMPRoute[]; received: BMPRoute[] }> | undefined;
   loading?: boolean;
@@ -21,7 +23,7 @@ export const BMPRoutesPane: React.FC<BMPRoutesPaneProps> = ({ routes, loading = 
   const [selectedPeer, setSelectedPeer] = useState<string | null>(null);
 
   // Get all routes of the selected type - handle undefined/null routes
-  const allRoutes: BMPRoute[] = routes
+  const allRoutes: RouteWithPeer[] = routes
     ? Object.entries(routes).flatMap(([peer, data]) => data[routeType].map((route) => ({ ...route, peer })))
     : [];
 
@@ -30,10 +32,10 @@ export const BMPRoutesPane: React.FC<BMPRoutesPaneProps> = ({ routes, loading = 
 
   // Filter by selected peer if one is selected
   const filteredRoutes = selectedPeer
-    ? displayedRoutes.filter((route: any) => route.peer === selectedPeer)
+    ? displayedRoutes.filter((route) => route.peer === selectedPeer)
     : displayedRoutes;
 
-  const routeColumns: Column<BMPRoute>[] = [
+  const routeColumns: Column<RouteWithPeer>[] = [
     {
       key: "prefix",
       header: "Prefix",

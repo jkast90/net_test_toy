@@ -1,9 +1,11 @@
 // src/components/SettingsDialog.jsx
 // Packages
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import type { ChangeEvent } from "react";
 
 // Utils
 import { THEMES, getCurrentTheme, applyTheme } from "../../utils/themeManager";
+import type { ThemeName } from "../../utils/themeManager";
 import { getDeploymentConfig } from "../../deploymentConfig";
 
 // Contexts
@@ -11,26 +13,35 @@ import { useBanner } from "../../hooks/useReduxBanner.ts";
 
 // Components
 import { DialogBanner, DialogActions } from "../ui";
-import { useAuth } from "@auth/hooks/useReduxAuth";
-import { useMobile } from "../../hooks/useReduxMobile.js";
-import { usersApi } from "../../services/netstreamApi";
+import { useMobile } from "../../hooks/useReduxMobile";
 
 // Styling
-import buttonCss from "../../styles/Button.module.css";
 import dialogCss from "../../styles/Dialog.module.css";
 import utilsCss from "../../styles/utilities.module.css";
 import styles from "./Form.module.css";
 
-export default function SettingsDialog({ open, onClose }) {
+interface SettingsDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function SettingsDialogContent({ onClose }: Pick<SettingsDialogProps, "onClose">) {
   // Initialize state for user settings
   const [currentTheme, setCurrentTheme] = useState(() => getCurrentTheme());
-  const [userEmail, setUserEmail] = useState("");
-  const [emailValid, setEmailValid] = useState(false);
+  const [userEmail, setUserEmail] = useState(() => localStorage.getItem("userEmail") ?? "");
+  const [emailValid, setEmailValid] = useState(() =>
+    EMAIL_PATTERN.test((localStorage.getItem("userEmail") ?? "").trim()),
+  );
 
   // Hooks
   const { forceFixedWidth, fixedWidthValue, setForceFixedWidth, setFixedWidthValue } = useMobile();
-  const { isAuthenticated } = useAuth();
-  const { banner, showBanner } = useBanner();
+  const { showBanner } = useBanner();
 
   // Auto-dismiss banners setting
   const [autoDismissBanners, setAutoDismissBanners] = useState(() => {
@@ -56,30 +67,12 @@ export default function SettingsDialog({ open, onClose }) {
   // Get deployment config for auto-detected values
   const deploymentConfig = getDeploymentConfig();
 
-  // Load user email
-  useEffect(() => {
-    const storedEmail = localStorage.getItem("userEmail");
-    if (storedEmail) {
-      setUserEmail(storedEmail);
-      setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(storedEmail.trim()));
-    }
-  }, [open]);
-
   // Theme change handler
-  const handleThemeChange = (e) => {
-    const theme = e.target.value;
+  const handleThemeChange = (e: ChangeEvent<HTMLSelectElement>) => {
+    const theme = (Object.keys(THEMES) as ThemeName[]).find((name) => name === e.target.value);
+    if (!theme) return;
     setCurrentTheme(theme);
     applyTheme(theme);
-  };
-
-  // Send verification email
-  const sendVerificationEmail = async () => {
-    try {
-      const response = await usersApi.sendVerificationEmail();
-      showBanner(response.message || "Verification email sent!");
-    } catch (err) {
-      showBanner(`Failed to send verification email: ${err.message}`);
-    }
   };
 
   // Save settings
@@ -113,11 +106,9 @@ export default function SettingsDialog({ open, onClose }) {
       showBanner("Settings saved successfully");
       onClose();
     } catch (err) {
-      showBanner(`Failed to save settings: ${err.message}`);
+      showBanner(`Failed to save settings: ${errorMessage(err)}`);
     }
   };
-
-  if (!open) return null;
 
   return (
     <div className={dialogCss.overlay}>
@@ -151,7 +142,7 @@ export default function SettingsDialog({ open, onClose }) {
               value={userEmail}
               onChange={(e) => {
                 setUserEmail(e.target.value);
-                setEmailValid(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e.target.value.trim()));
+                setEmailValid(EMAIL_PATTERN.test(e.target.value.trim()));
               }}
               placeholder="your@email.com"
               className={dialogCss.input}
@@ -161,16 +152,6 @@ export default function SettingsDialog({ open, onClose }) {
               <div style={{ color: "red", fontSize: "0.85em", marginTop: "0.25rem" }}>
                 Please enter a valid email address.
               </div>
-            )}
-            {isAuthenticated && (
-              <button
-                type="button"
-                onClick={sendVerificationEmail}
-                className={buttonCss.button}
-                style={{ marginTop: "0.5rem" }}
-              >
-                Send Email Verification
-              </button>
             )}
           </div>
         </div>
@@ -289,4 +270,10 @@ export default function SettingsDialog({ open, onClose }) {
       </div>
     </div>
   );
+}
+
+/** The dialog mounts fresh on every open, so it reads the stored settings each time it opens. */
+export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
+  if (!open) return null;
+  return <SettingsDialogContent onClose={onClose} />;
 }

@@ -9,14 +9,13 @@ interface ActiveRoutesPaneProps {
   routes: AggregatedRoute[];
   loading: boolean;
   viewMode: "count" | "list";
-  targets: any[];
+  targets: unknown[];
   onViewModeChange: (mode: "count" | "list") => void;
   onRefresh: () => void;
 }
 
 const ActiveRoutesPane: React.FC<ActiveRoutesPaneProps> = ({
   routes,
-  loading,
   viewMode,
   targets,
   onViewModeChange,

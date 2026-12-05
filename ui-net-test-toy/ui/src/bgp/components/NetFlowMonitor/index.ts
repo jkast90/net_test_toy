@@ -3,6 +3,7 @@
  */
 
 export { ProtocolDistributionPane } from "./ProtocolDistributionPane";
-export { TopTalkersPane, TopConversationsPane, useTopTalkersLimit, useTopConversationsLimit } from "./TopTalkersPane";
-export { RecentFlowsPane, useRecentFlowsLimit } from "./RecentFlowsPane";
+export { TopTalkersPane, TopConversationsPane } from "./TopTalkersPane";
+export { RecentFlowsPane } from "./RecentFlowsPane";
+export { useTopTalkersLimit, useTopConversationsLimit, useRecentFlowsLimit } from "./netflowLimits";
 export { NetFlowConfigureButton } from "./NetFlowConfigureButton";

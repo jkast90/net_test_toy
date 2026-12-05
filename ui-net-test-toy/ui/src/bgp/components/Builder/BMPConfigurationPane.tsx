@@ -5,7 +5,7 @@ interface BMPConfigurationPaneProps {
   onEnableBMP: () => void;
 }
 
-const BMPConfigurationPane: React.FC<BMPConfigurationPaneProps> = ({ onEnableBMP }) => {
+const BMPConfigurationPane: React.FC<BMPConfigurationPaneProps> = () => {
   return (
     <>
       <TargetSelector label="Configure BMP On:" showDaemonFilter />

@@ -5,15 +5,9 @@
 
 import React from "react";
 import { TopologyNode as TopologyNodeType, InteractionMode } from "../../types/topology";
+import type { TopologyTap } from "../../../_common/services/topology/types";
 import { getNodeStyle } from "../../utils/topologyUtils";
 import { useHoverDelete } from "../../hooks/useHoverDelete";
-
-interface TapInfo {
-  tap_name: string;
-  target_container: string;
-  target_interface: string;
-  status: string;
-}
 
 interface TopologyNodeProps {
   node: TopologyNodeType;
@@ -26,7 +20,7 @@ interface TopologyNodeProps {
   onMouseLeave: () => void;
   onDoubleClick: (nodeId: string) => void;
   onDelete: (nodeId: string) => void;
-  taps?: TapInfo[]; // Taps configured on this node's interfaces
+  taps?: TopologyTap[]; // Taps configured on this node's interfaces
 }
 
 export const TopologyNode: React.FC<TopologyNodeProps> = ({
@@ -92,8 +86,7 @@ export const TopologyNode: React.FC<TopologyNodeProps> = ({
           const totalTaps = taps.length;
           const spacing = 60 / (totalTaps + 1); // Distribute within 60px height
           const yOffset = spacing * (index + 1) - 30; // Center around 0
-          // Handle both naming conventions from different API sources
-          const interfaceName = (tap as any).interface_name || tap.target_interface || "unknown";
+          const interfaceName = tap.interface_name || "unknown";
 
           return (
             <div

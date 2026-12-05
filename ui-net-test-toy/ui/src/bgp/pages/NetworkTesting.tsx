@@ -20,7 +20,6 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
     selectedTool,
     selectedSourceHost,
     selectedSourceIP,
-    selectedTargetHost,
     selectedTargetIP,
     activeTab,
     isRunning,
@@ -63,10 +62,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
   // Monitor active tests for the first host on mount
   useEffect(() => {
     if (labHosts.length > 0) {
-      const firstHost = labHosts[0];
-      if (firstHost.api_port) {
-        monitorActiveTests(firstHost.api_port);
-      }
+      monitorActiveTests();
     }
 
     return () => {
@@ -112,8 +108,8 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
   };
 
   // Handler for stopping a test
-  const handleStopTest = (testId: string, hostPort: string) => {
-    stopTest(hostPort, testId);
+  const handleStopTest = (testId: string) => {
+    stopTest(testId);
   };
 
   // Computed values for display
@@ -179,7 +175,7 @@ const NetworkTesting: React.FC<NetworkTestingProps> = ({ showAsPane = true }) =>
               setCurlParams={setCurlParams}
               onSourceIPChange={handleSourceIPChange}
               onTargetIPChange={handleTargetIPChange}
-              onToolChange={(tool) => selectTool(tool as any)}
+              onToolChange={(tool) => selectTool(tool)}
               onRunTest={handleRunTest}
               onStopTest={stopCurrentTest}
               onPresetApply={applyPreset}

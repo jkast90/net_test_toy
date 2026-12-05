@@ -7,7 +7,7 @@ import { logTelemetryEvent, TELEMETRY_EVENTS } from "../utils/telemetry";
 export default function RouteTracker() {
   const location = useLocation();
   const { isAuthenticated, isLoading } = useAuth();
-  const pageStartTime = useRef<number>(Date.now());
+  const pageStartTime = useRef<number | null>(null);
   const previousPath = useRef<string>("");
 
   useEffect(() => {
@@ -15,7 +15,8 @@ export default function RouteTracker() {
 
     // Track time spent on previous page when route changes
     if (previousPath.current && previousPath.current !== currentPath) {
-      const timeSpent = Date.now() - pageStartTime.current;
+      const now = Date.now();
+      const timeSpent = now - (pageStartTime.current ?? now);
 
       logTelemetryEvent(TELEMETRY_EVENTS.PAGE_VIEW, {
         category: "navigation",
@@ -93,24 +94,6 @@ export default function RouteTracker() {
       // );
     }
   }, [location.pathname, location.search, isAuthenticated, isLoading]);
-
-  useEffect(() => {
-    // Clear saved route when user logs out
-    // Only clear if user was previously authenticated (don't clear during initial load/OAuth flow)
-    if (!isAuthenticated && !isLoading) {
-      const wasAuthenticated = localStorage.getItem("auth_access_token");
-      if (!wasAuthenticated) {
-        // User was never authenticated, don't clear saved route (might be OAuth flow)
-        // console.log(
-        //   "[RouteTracker] Not clearing route - user was never authenticated (OAuth flow)",
-        // );
-      } else {
-        // User had tokens but now doesn't - real logout
-        // console.log("[RouteTracker] User logged out, clearing saved route");
-        // localStorage.removeItem("lastVisitedRoute");
-      }
-    }
-  }, [isAuthenticated, isLoading]);
 
   return null; // This component doesn't render anything
 }

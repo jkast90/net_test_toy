@@ -97,7 +97,6 @@ const BMPFlowSpecRulesPane: React.FC<BMPFlowSpecRulesPaneProps> = ({
       {showForm && (
         <div style={{ marginBottom: "1rem" }}>
           <FlowSpecRuleForm
-            backend="gobgp"
             onSuccess={() => {
               setShowForm(false);
               onRuleAdded();

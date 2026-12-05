@@ -3,7 +3,7 @@
  * Form for creating GRE tunnels between daemons, hosts, or external nodes
  */
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState } from "react";
 import { Button } from "../../_common/components/ui";
 import buttonCss from "../../_common/styles/Button.module.css";
 import styles from "./Forms.module.css";
@@ -24,7 +24,6 @@ interface NodeInfo {
 interface GRETunnelFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
-  saveToTopologyOnly?: boolean;
   topologyHostUrl?: string;
   topologyName?: string; // Topology name for topology-level operations
   initialSource?: {
@@ -40,63 +39,42 @@ interface GRETunnelFormProps {
   availableNodes?: NodeInfo[];
 }
 
+/** Random tunnel IPs with a random 3rd octet (1-254). */
+const generateTunnelIPs = (): { a: string; b: string } => {
+  const randomOctet = Math.floor(Math.random() * 254) + 1;
+  return { a: `10.255.${randomOctet}.1`, b: `10.255.${randomOctet}.2` };
+};
+
+/** First interface of a pre-selected node, as the "network:ip" value the interface select uses. */
+const initialInterface = (node: GRETunnelFormProps["initialSource"]): string => {
+  const first = node?.interfaces?.[0];
+  return first ? `${first.network}:${first.ipv4}` : "";
+};
+
 const GRETunnelForm: React.FC<GRETunnelFormProps> = ({
   onSuccess,
   onCancel,
-  saveToTopologyOnly = false,
   topologyHostUrl,
   topologyName = "default",
   initialSource,
   initialTarget,
   availableNodes = [],
 }) => {
-  const [selectedNodeA, setSelectedNodeA] = useState<string>("");
-  const [selectedInterfaceA, setSelectedInterfaceA] = useState<string>("");
-  const [selectedNodeB, setSelectedNodeB] = useState<string>("");
-  const [selectedInterfaceB, setSelectedInterfaceB] = useState<string>("");
+  const [selectedNodeA, setSelectedNodeA] = useState<string>(initialSource?.name ?? "");
+  const [selectedInterfaceA, setSelectedInterfaceA] = useState<string>(() => initialInterface(initialSource));
+  const [selectedNodeB, setSelectedNodeB] = useState<string>(initialTarget?.name ?? "");
+  const [selectedInterfaceB, setSelectedInterfaceB] = useState<string>(() => initialInterface(initialTarget));
   const [tunnelName, setTunnelName] = useState<string>("gre0");
-  const [tunnelIpA, setTunnelIpA] = useState<string>("");
-  const [tunnelIpB, setTunnelIpB] = useState<string>("");
+  // Random tunnel IPs with a random 3rd octet, generated once on mount
+  const [tunnelIps] = useState(generateTunnelIPs);
+  const [tunnelIpA, setTunnelIpA] = useState<string>(tunnelIps.a);
+  const [tunnelIpB, setTunnelIpB] = useState<string>(tunnelIps.b);
   const [tunnelNetwork, setTunnelNetwork] = useState<string>("30");
   const [greKey, setGreKey] = useState<string>("");
   const [ttl, setTtl] = useState<string>("64");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
-
-  // Generate random tunnel IPs with random 3rd octet
-  const generateTunnelIPs = useCallback(() => {
-    const randomOctet = Math.floor(Math.random() * 254) + 1; // 1-254
-    setTunnelIpA(`10.255.${randomOctet}.1`);
-    setTunnelIpB(`10.255.${randomOctet}.2`);
-  }, []);
-
-  // Auto-populate from initial values
-  useEffect(() => {
-    if (initialSource) {
-      setSelectedNodeA(initialSource.name);
-      if (initialSource.interfaces && initialSource.interfaces.length > 0) {
-        setSelectedInterfaceA(`${initialSource.interfaces[0].network}:${initialSource.interfaces[0].ipv4}`);
-      }
-    }
-    if (initialTarget) {
-      setSelectedNodeB(initialTarget.name);
-      if (initialTarget.interfaces && initialTarget.interfaces.length > 0) {
-        setSelectedInterfaceB(`${initialTarget.interfaces[0].network}:${initialTarget.interfaces[0].ipv4}`);
-      }
-    }
-    // Generate tunnel IPs when nodes are pre-selected
-    if (initialSource && initialTarget) {
-      generateTunnelIPs();
-    }
-  }, [initialSource, initialTarget, generateTunnelIPs]);
-
-  // Generate tunnel IPs on mount if not pre-filled
-  useEffect(() => {
-    if (!tunnelIpA && !tunnelIpB) {
-      generateTunnelIPs();
-    }
-  }, [tunnelIpA, tunnelIpB, generateTunnelIPs]);
 
   const getNodeByName = (nodeName: string): NodeInfo | undefined => {
     return availableNodes.find((n) => n.name === nodeName);
@@ -185,9 +163,9 @@ const GRETunnelForm: React.FC<GRETunnelFormProps> = ({
       if (onSuccess) {
         setTimeout(() => onSuccess(), 1500);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error("[GRETunnelForm] Error creating GRE tunnel:", err);
-      setError(err.message || "Failed to create GRE tunnel");
+      setError((err instanceof Error && err.message) || "Failed to create GRE tunnel");
     } finally {
       setLoading(false);
     }
@@ -295,7 +273,11 @@ const GRETunnelForm: React.FC<GRETunnelFormProps> = ({
             />
             <Button
               type="button"
-              onClick={generateTunnelIPs}
+              onClick={() => {
+                const ips = generateTunnelIPs();
+                setTunnelIpA(ips.a);
+                setTunnelIpB(ips.b);
+              }}
               className={buttonCss.buttonSecondary}
               style={{ padding: "0.5rem", fontSize: "0.75rem", whiteSpace: "nowrap" }}
               title="Generate new random tunnel IPs"
