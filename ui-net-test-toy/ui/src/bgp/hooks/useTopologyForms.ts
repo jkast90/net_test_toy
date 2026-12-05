@@ -4,6 +4,7 @@
  */
 
 import { useCallback, useState } from "react";
+import { fetchWrapper } from "../../_common/utils/fetchWrapper";
 import type { Trigger } from "../../_common/types/netflow";
 import type { Topology } from "../../_common/services/topology/types";
 import type { TopologyNodeData, FlatTrigger } from "../types/topology";
@@ -58,10 +59,11 @@ const DEFAULT_HOST_FORM: HostForm = {
 export interface UseTopologyFormsOptions {
   topologies: Topology[];
   selectedTopologyName: string | null;
+  containerManagerUrl: string;
 }
 
 export const useTopologyForms = (options: UseTopologyFormsOptions) => {
-  const { topologies, selectedTopologyName } = options;
+  const { topologies, selectedTopologyName, containerManagerUrl } = options;
 
   // Dialog visibility state
   const [showCreateDaemon, setShowCreateDaemon] = useState(false);
@@ -95,14 +97,30 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
   }, [topologies, selectedTopologyName]);
 
   // Daemon dialog handlers
-  const openCreateDaemonDialog = useCallback(() => {
+  const openCreateDaemonDialog = useCallback(async () => {
     setEditingDaemonName(null);
     setNewDaemon({
       ...DEFAULT_DAEMON_FORM,
       network: getManagementNetwork(),
     });
     setShowCreateDaemon(true);
-  }, [getManagementNetwork]);
+
+    // The dialog promises an auto-suggested ASN and address: the manager knows the next free ones
+    if (!containerManagerUrl) return;
+    try {
+      const suggestion = await fetchWrapper<{ asn: number; ip_address: string }>(
+        `${containerManagerUrl}/network/suggested-daemon-config`,
+      );
+      setNewDaemon((prev) => ({
+        ...prev,
+        asn: prev.asn || String(suggestion.asn),
+        router_id: prev.router_id || suggestion.ip_address,
+        ip_address: prev.ip_address || suggestion.ip_address,
+      }));
+    } catch {
+      // The failure is logged by fetchWrapper; the fields stay empty for the user to fill in
+    }
+  }, [getManagementNetwork, containerManagerUrl]);
 
   const closeCreateDaemonDialog = useCallback(() => {
     setShowCreateDaemon(false);
@@ -128,14 +146,25 @@ export const useTopologyForms = (options: UseTopologyFormsOptions) => {
   }, []);
 
   // Host dialog handlers
-  const openCreateHostDialog = useCallback(() => {
+  const openCreateHostDialog = useCallback(async () => {
     setEditingHostName(null);
     setNewHostForm({
       ...DEFAULT_HOST_FORM,
       network: getManagementNetwork(),
     });
     setShowCreateHost(true);
-  }, [getManagementNetwork]);
+
+    // The dialog promises an auto-suggested container address: the manager knows the next free one
+    if (!containerManagerUrl) return;
+    try {
+      const suggestion = await fetchWrapper<{ container_ip: string }>(
+        `${containerManagerUrl}/network/suggested-host-config`,
+      );
+      setNewHostForm((prev) => ({ ...prev, container_ip: prev.container_ip || suggestion.container_ip }));
+    } catch {
+      // The failure is logged by fetchWrapper; the field stays empty for the user to fill in
+    }
+  }, [getManagementNetwork, containerManagerUrl]);
 
   const closeCreateHostDialog = useCallback(() => {
     setShowCreateHost(false);

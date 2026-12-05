@@ -5,6 +5,7 @@ import {
   getCommonNetworks,
   getNodeNetworks,
   isDuplicateNode,
+  nextFreeAddress,
 } from "./topologyUtils";
 import type { TopologyNode } from "../types/topology";
 
@@ -85,5 +86,18 @@ describe("autoLayoutNodes", () => {
     expect(byId.d).toEqual({ x: 500, y: 400 });
     expect(byId.h).toEqual({ x: 500, y: 650 });
     expect(byId.e).toEqual({ x: 850, y: 150 });
+  });
+});
+
+describe("nextFreeAddress", () => {
+  it("starts at .10 and skips the addresses in use", () => {
+    expect(nextFreeAddress("10.79.1.0/24", [])).toBe("10.79.1.10");
+    expect(nextFreeAddress("10.79.1.0/24", ["10.79.1.10", "10.79.1.11"])).toBe("10.79.1.12");
+  });
+
+  it("returns undefined for a subnet that is not a dotted quad or is full", () => {
+    expect(nextFreeAddress("fd00::/64", [])).toBeUndefined();
+    const all = Array.from({ length: 245 }, (_, i) => `10.0.0.${i + 10}`);
+    expect(nextFreeAddress("10.0.0.0/24", all)).toBeUndefined();
   });
 });

@@ -24,9 +24,10 @@ export interface TopologyDetails {
   nodes: UnifiedNode[];
   bgp_sessions: BGPSession[];
   gre_links: GRELink[];
-  // Legacy - kept for backward compatibility
-  daemons: Daemon[];
-  hosts: Host[];
+  // The manager fills these (the containerlab backend keeps daemons and hosts in its own tables); `nodes` is only
+  // filled for nodes made through the unified-model routes. getTopologyDetails merges them into `nodes`.
+  daemons: DetailsDaemon[];
+  hosts: DetailsHost[];
   external_nodes: ExternalNode[];
   connections: Connection[];
   bgp_peers: BGPPeer[];
@@ -34,6 +35,33 @@ export interface TopologyDetails {
   gre_tunnels: GRETunnel[];
   taps: TopologyTap[];
   triggers: TopologyTrigger[];
+}
+
+/** A daemon as GET /topologies/{name}/details lists it. */
+export interface DetailsDaemon {
+  name: string;
+  type: "gobgp" | "frr" | "exabgp";
+  asn: number;
+  router_id: string;
+  ip_address: string;
+  networks?: string[];
+  interfaces?: NetworkInterface[];
+  map_x?: number | null;
+  map_y?: number | null;
+  color?: string | null;
+}
+
+/** A host as GET /topologies/{name}/details lists it. */
+export interface DetailsHost {
+  name: string;
+  gateway_daemon: string;
+  gateway_ip: string;
+  loopback_ip: string;
+  loopback_network?: string;
+  interfaces?: NetworkInterface[];
+  map_x?: number | null;
+  map_y?: number | null;
+  color?: string | null;
 }
 
 // Unified node model - combines daemons, hosts, and external nodes

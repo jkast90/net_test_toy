@@ -199,3 +199,18 @@ export const isDuplicateNode = (
     (node) => node.type === nodeType && node.data.id === nodeData.id && node.data.name === nodeData.name,
   );
 };
+
+/**
+ * The first address of a /24-style subnet, from .10 up, that no node uses yet (the lower addresses are left for the
+ * gateway). Returns undefined when the subnet is full.
+ */
+export const nextFreeAddress = (subnet: string, used: Iterable<string>, first = 10): string | undefined => {
+  const base = subnet.split("/")[0]?.split(".") ?? [];
+  if (base.length !== 4) return undefined;
+  const taken = new Set(used);
+  for (let suffix = first; suffix < 255; suffix++) {
+    const candidate = [...base.slice(0, 3), String(suffix)].join(".");
+    if (!taken.has(candidate)) return candidate;
+  }
+  return undefined;
+};

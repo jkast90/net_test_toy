@@ -122,21 +122,22 @@ export const useTopologyManager = (options: UseTopologyManagerOptions) => {
     dispatch(resetTopologyState());
   }, [dispatch]);
 
-  // Initial load
+  // Initial load, once the Container Manager is known (a request with no host would go to the page's own server)
   useEffect(() => {
+    if (!hostUrl) return;
     loadTopologies();
-  }, [loadTopologies]);
+  }, [hostUrl, loadTopologies]);
 
   // Auto-refresh
   useEffect(() => {
-    if (!autoRefresh) return;
+    if (!autoRefresh || !hostUrl) return;
 
     const interval = setInterval(() => {
       loadTopologies(true); // Suppress logs for polling
     }, refreshInterval);
 
     return () => clearInterval(interval);
-  }, [autoRefresh, refreshInterval, loadTopologies]);
+  }, [autoRefresh, hostUrl, refreshInterval, loadTopologies]);
 
   // Auto-clear messages after 5 seconds
   useEffect(() => {

@@ -25,6 +25,59 @@ import {
   LabTopologyResponse,
 } from "./types";
 
+/**
+ * The canvas draws `nodes`. The manager lists daemons, hosts and external nodes under their own keys and leaves
+ * `nodes` empty for the ones it created itself (POST /daemons, /hosts), so they are folded in here; a node that is in
+ * both is taken from `nodes`.
+ */
+export const mergeDetailsNodes = (details: TopologyDetails): UnifiedNode[] => {
+  const nodes = [...(details.nodes ?? [])];
+  const known = new Set(nodes.map((n) => n.name));
+  const optional = <T>(value: T | null | undefined): T | undefined => value ?? undefined;
+  for (const daemon of details.daemons ?? []) {
+    if (known.has(daemon.name)) continue;
+    nodes.push({
+      name: daemon.name,
+      node_type: "daemon",
+      daemon_type: daemon.type,
+      asn: daemon.asn,
+      router_id: daemon.router_id,
+      ip_address: daemon.ip_address,
+      map_x: optional(daemon.map_x),
+      map_y: optional(daemon.map_y),
+      color: optional(daemon.color),
+      networks: daemon.networks,
+      interfaces: daemon.interfaces,
+    });
+  }
+  for (const host of details.hosts ?? []) {
+    if (known.has(host.name)) continue;
+    nodes.push({
+      name: host.name,
+      node_type: "host",
+      gateway_node: host.gateway_daemon,
+      gateway_ip: host.gateway_ip,
+      loopback_ip: host.loopback_ip,
+      loopback_network: host.loopback_network,
+      map_x: optional(host.map_x),
+      map_y: optional(host.map_y),
+      color: optional(host.color),
+      interfaces: host.interfaces,
+    });
+  }
+  for (const external of details.external_nodes ?? []) {
+    if (known.has(external.name)) continue;
+    nodes.push({
+      name: external.name,
+      node_type: "external",
+      map_x: external.map_x,
+      map_y: external.map_y,
+      color: external.color,
+    });
+  }
+  return nodes;
+};
+
 class TopologyService {
   private baseUrl: string;
 
@@ -45,7 +98,8 @@ class TopologyService {
   }
 
   async getTopologyDetails(name: string, hostUrl?: string): Promise<TopologyDetails> {
-    return fetchWrapper<TopologyDetails>(this.getUrl(`/topologies/${name}/details`, hostUrl));
+    const details = await fetchWrapper<TopologyDetails>(this.getUrl(`/topologies/${name}/details`, hostUrl));
+    return { ...details, nodes: mergeDetailsNodes(details) };
   }
 
   async getActiveTopology(hostUrl?: string): Promise<Topology | null> {
