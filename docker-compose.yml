@@ -160,13 +160,13 @@ services:
     restart: unless-stopped
 
 networks:
+  # The lab's management network. `make network-create` owns it (make up runs
+  # that first); compose and containerlab both reuse it as it is. Declared
+  # compose-owned, compose refused a network that already existed without its
+  # labels, which is how containerlab or an earlier run leaves it.
   lab_network:
     name: netstream_lab_builder_network
-    driver: bridge
-    ipam:
-      config:
-        - subnet: 192.168.70.0/24
-          gateway: 192.168.70.1
+    external: true
 
 volumes:
   container_manager_data:
