@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState, useCallback, useEffect } from "react";
 import { DashboardBuilder } from "../../_common/components";
 import { useAppSelector } from "../../_common/store/hooks";
 import { selectAllEnabledDaemons, selectAllClients } from "../../_common/store/connectionSelectors";
@@ -6,6 +6,7 @@ import { useFlowSpec } from "../../_common/hooks/useFlowSpec";
 import { useBMP } from "../../_common/hooks/useBMP";
 import { useNetFlow } from "../../_common/hooks/useNetFlow";
 import { useBGP } from "../../_common/hooks/useBGP";
+import { useNeighbors, useNeighborOperations } from "../../_common/hooks/useNeighbors";
 import { useLabManager } from "../../_common/hooks/useLabManager";
 import { useDockerNetworks } from "../../_common/hooks/useDockerNetworks";
 import CreateNetworkDialog from "../components/CreateNetworkDialog";
@@ -14,6 +15,8 @@ import { useBuilderPaneConfigs } from "../hooks/useBuilderPaneConfigs";
 import type { TriggeredEvent } from "../components/Builder";
 import styles from "./SharedBGPPages.module.css";
 import { NavBarPageHeader } from "../../_common/components/layout";
+
+const NEIGHBOR_REFRESH_MS = 10_000;
 
 const Builder: React.FC = () => {
   const targets = useAppSelector(selectAllEnabledDaemons);
@@ -25,8 +28,18 @@ const Builder: React.FC = () => {
   // Use hooks to access NetFlow data from Redux instead of local state
   const { stats: netflowStatsFromHook, records: netflowRecordsFromHook } = useNetFlow();
 
-  // Use BGP hook for routes and neighbors
-  const { neighbors, routes, loadRoutes, isLoadingRoutes, isLoadingNeighbors } = useBGP();
+  // Use BGP hook for routes
+  const { routes, loadRoutes, isLoadingRoutes } = useBGP();
+
+  // The neighbors of every enabled daemon, refreshed while the page is open
+  const { neighbors, loading: isLoadingNeighbors } = useNeighbors();
+  const { loadNeighbors } = useNeighborOperations();
+  useEffect(() => {
+    if (targets.length === 0) return;
+    loadNeighbors(targets);
+    const timer = setInterval(() => loadNeighbors(targets), NEIGHBOR_REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [targets, loadNeighbors]);
 
   // Use lab manager hook for managed hosts
   const { selectedHostId } = useLabManager();
