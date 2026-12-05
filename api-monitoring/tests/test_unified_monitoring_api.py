@@ -101,3 +101,17 @@ def test_mounted_netflow_routes(client: TestClient) -> None:
 def test_cors_headers(client: TestClient) -> None:
     response = client.get("/health", headers={"Origin": "http://example.test"})
     assert response.headers["access-control-allow-origin"] == "http://example.test"
+
+
+def test_bmp_stats_is_served_under_the_bmp_mount(client: TestClient) -> None:
+    bmp_server.bmp_peers["192.0.2.1_65001"] = {"address": "192.0.2.1", "as": 65001}
+    body = client.get("/bmp/stats").json()
+    assert body["total_peers"] == 1 and body["active_peers"] == 1
+    assert set(body) == {
+        "total_peers",
+        "active_peers",
+        "total_routes",
+        "total_prefixes",
+        "messages_per_second",
+        "last_update",
+    }

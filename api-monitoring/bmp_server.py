@@ -9,7 +9,8 @@ import logging
 import os
 import struct
 import sys
-from collections import defaultdict
+import time
+from collections import defaultdict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
@@ -40,6 +41,19 @@ bmp_routes: defaultdict[str, dict[str, list[dict[str, Any]]]] = defaultdict(
 bmp_stats: defaultdict[str, dict[str, Any]] = defaultdict(dict)  # peer_key -> stats
 flowspec_timestamps: dict[str, str] = {}  # flowspec_key -> timestamp
 peer_sources: dict[str, set[str]] = {}  # peer_key -> the BMP connections that reported it
+RATE_WINDOW_SECONDS = 60.0
+message_times: deque[float] = deque()  # time.monotonic() of each BMP message received in the rate window
+last_message_at: datetime | None = None  # when the last BMP message arrived
+
+
+def note_message() -> None:
+    """Count a BMP message received, for the messages-per-second figure of /stats."""
+    global last_message_at
+    now = time.monotonic()
+    message_times.append(now)
+    while message_times and message_times[0] < now - RATE_WINDOW_SECONDS:
+        message_times.popleft()
+    last_message_at = datetime.now()
 
 
 def note_peer(peer_key: str, peer_info: dict[str, Any], client_addr: str) -> None:
@@ -642,6 +656,7 @@ async def handle_bmp_message(data: bytes, client_addr: str) -> None:
             logger.warning(f"[BMP] Invalid BMP header from {client_addr}")
             return
 
+        note_message()
         msg_type = header["type"]
         payload = header["payload"]
 
@@ -766,6 +781,23 @@ async def get_peer_routes(peer_address: str) -> dict[str, Any]:
 
     peer_key = matching_keys[0]
     return {"peer": peer_address, "routes": bmp_routes[peer_key]}
+
+
+@app.get("/stats")
+async def get_stats() -> dict[str, Any]:
+    """Summary of what the server holds, in the shape the UI's BMPStats expects (the BMP page's statistics pane shows
+    every field)."""
+    now = time.monotonic()
+    recent = sum(1 for t in message_times if t >= now - RATE_WINDOW_SECONDS)
+    directions = [direction for routes in bmp_routes.values() for direction in routes.values()]
+    return {
+        "total_peers": len(bmp_peers),
+        "active_peers": len(bmp_peers),  # a peer that went down is dropped, so every listed peer is up
+        "total_routes": sum(len(routes) for routes in directions),
+        "total_prefixes": len({r.get("prefix", "") for routes in directions for r in routes}),
+        "messages_per_second": round(recent / RATE_WINDOW_SECONDS, 2),
+        "last_update": (last_message_at or datetime.now()).isoformat(),
+    }
 
 
 @app.get("/health")
