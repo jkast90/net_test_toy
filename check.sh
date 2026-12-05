@@ -22,7 +22,7 @@ area api-monitoring "^(api-monitoring/|$PY_DEPS)"
 area netstream-common "^(netstream-common/|$PY_DEPS)"
 area netknight "^(api-netknight/netknight/|api-netknight/pyproject\.toml|api-netknight/tests/|$PY_DEPS)"
 area routing "^(api-routing/|docker_base/frr-unified/flowspec_enforcer\.py|configs/|$PY_DEPS)"
-area images '^(docker_base/|netflow-tap/|api-[a-z]+/([Dd]ockerfile|\.dockerignore|entrypoint\.sh)|docker-compose\.yml|docker-bake\.hcl|\.hadolint\.yaml)'
+area images '^(docker_base/|netflow-tap/|api-[a-z]+/([Dd]ockerfile|\.dockerignore|entrypoint\.sh)|docker-compose(\.containerlab)?\.yml|docker-bake\.hcl|\.hadolint\.yaml)'
 area shell '^(scripts/|build\.sh|install-hooks\.sh|check\.sh|Makefile|\.github/(hooks|kast-config)/)'
 area ansible '^ansible/'
 
@@ -155,6 +155,7 @@ check_images() {
   dockerfiles | xargs hadolint
   git ls-files 'docker_base/*.sh' 'netflow-tap/*.sh' 'api-netknight/*.sh' | xargs shellcheck -x
   docker compose config -q
+  docker compose -f docker-compose.yml -f docker-compose.containerlab.yml config -q
   docker buildx bake --print >/dev/null
 }
 

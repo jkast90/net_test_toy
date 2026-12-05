@@ -2,8 +2,16 @@
 # Makefile for managing the NetStream environment
 
 # Auto-detect docker compose vs docker-compose
-DOCKER_COMPOSE := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; else echo "docker-compose"; fi)
+COMPOSE_BIN := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; else echo "docker-compose"; fi)
 COMPOSE_FILE := docker-compose.yml
+# TOPOLOGY_BACKEND=containerlab adds the override that mounts the lab directory and selects the backend
+TOPOLOGY_BACKEND ?= docker
+ifeq ($(TOPOLOGY_BACKEND),containerlab)
+COMPOSE_FILES := -f docker-compose.yml -f docker-compose.containerlab.yml
+else
+COMPOSE_FILES := -f docker-compose.yml
+endif
+DOCKER_COMPOSE := $(COMPOSE_BIN) $(COMPOSE_FILES)
 
 # Container names
 CONTAINER_MANAGER := container-manager
@@ -18,7 +26,7 @@ UI_URL := http://localhost:3000
 .PHONY: help up down restart logs build rebuild clean \
         build-images build-base build-daemons build-hosts \
         ps status health \
-        test test-apis test-live test-write check lab-host \
+        test test-apis test-live test-write check lab-host clab-doctor \
         network-create network-delete \
         logs-container logs-monitoring logs-ui \
         shell-container shell-monitoring shell-ui \
@@ -49,7 +57,7 @@ help:
 	@echo "🏗️  Image Building:"
 	@echo "  make build              Build all images"
 	@echo "  make build-base         Build base images (python, bullseye)"
-	@echo "  make build-daemons      Build daemon images (FRR, GoBGP, ExaBGP)"
+	@echo "  make build-daemons      Build daemon images (FRR, GoBGP, ExaBGP) and the NetFlow tap"
 	@echo "  make build-hosts        Build host images (NetKnight)"
 	@echo "  make build-images       Build base + daemon + host images"
 	@echo ""
@@ -78,6 +86,7 @@ help:
 	@echo ""
 	@echo "✅ Checks:"
 	@echo "  make check              Run ./check.sh (every area)"
+	@echo "  make clab-doctor        Check this host can run the containerlab backend (TOPOLOGY_BACKEND=containerlab)"
 	@echo "  make lab-host           Set up the Linux lab host with Ansible"
 	@echo ""
 	@echo "🧹 Cleanup:"
@@ -175,7 +184,7 @@ build-daemons: build-base
 	@if docker buildx bake --help >/dev/null 2>&1; then \
 		docker buildx bake daemons; \
 	else \
-		$(DOCKER_COMPOSE) build _frr-unified _gobgp-unified _exabgp-unified; \
+		$(DOCKER_COMPOSE) build _frr-unified _gobgp-unified _exabgp-unified _netflow-tap; \
 	fi
 
 build-hosts: build-base
@@ -282,6 +291,9 @@ clean:
 	@echo "🧹 Cleaning up containers and volumes..."
 	$(DOCKER_COMPOSE) down -v
 
+clab-doctor:
+	@scripts/clab-doctor.sh
+
 clean-containers:
 	@echo "🧹 Removing all lab daemon and host containers..."
 	@echo "⚠️  This will remove all GoBGP, FRR, ExaBGP, and Host containers!"
@@ -289,6 +301,7 @@ clean-containers:
 	echo; \
 	if [[ $$REPLY =~ ^[Yy]$$ ]]; then \
 		docker ps -a --filter "name=gobgp" --filter "name=frr" --filter "name=exabgp" --filter "name=host" -q | xargs -r docker rm -f; \
+		docker ps -a --filter "label=containerlab" -q | xargs -r docker rm -f; \
 		echo "✅ Lab containers removed"; \
 	else \
 		echo "❌ Cancelled"; \

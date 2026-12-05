@@ -20,6 +20,9 @@
       - tcpdump
       - net-tools
       - iptables
+      # `docker buildx bake` (make build-images) and `docker compose` (make up); the host had neither plugin
+      - docker-buildx
+      - docker-compose-v2
     # Open vSwitch is optional.
     lab_install_openvswitch: false
 
