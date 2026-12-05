@@ -11,12 +11,9 @@ import {
   Daemon,
   Host,
   BGPPeer,
-  GRETunnel,
   ManagedHost,
-  TopologyTemplate,
   TopologyLayout,
   CreateTopologyRequest,
-  TopologyStats,
   TopologyMutationResult,
   UnifiedNode,
   BGPSession,
@@ -45,10 +42,6 @@ class TopologyService {
   async getTopologies(hostUrl?: string): Promise<Topology[]> {
     const response = await fetchWrapper<{ topologies: Topology[] }>(this.getUrl("/topologies", hostUrl));
     return response.topologies || [];
-  }
-
-  async getTopology(name: string, hostUrl?: string): Promise<Topology> {
-    return fetchWrapper<Topology>(this.getUrl(`/topologies/${name}`, hostUrl));
   }
 
   async getTopologyDetails(name: string, hostUrl?: string): Promise<TopologyDetails> {
@@ -444,10 +437,6 @@ class TopologyService {
   }
 
   // GRE Tunnel management
-  async getGreTunnels(hostUrl?: string): Promise<GRETunnel[]> {
-    return fetchWrapper<GRETunnel[]>(this.getUrl("/gre-tunnels", hostUrl));
-  }
-
   /**
    * Create a GRE tunnel (single side) - saves to DB only
    * This is for individual container operations, not topology-wide
@@ -543,23 +532,6 @@ class TopologyService {
     }
   }
 
-  async deleteGreTunnel(id: number, hostUrl?: string): Promise<TopologyMutationResult> {
-    try {
-      await fetchWrapper(this.getUrl(`/gre-tunnels/${id}`, hostUrl), { method: "DELETE" });
-
-      return {
-        success: true,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to delete GRE tunnel",
-        timestamp: new Date().toISOString(),
-      };
-    }
-  }
-
   async deleteGreTunnelByName(
     containerName: string,
     tunnelName: string,
@@ -578,24 +550,6 @@ class TopologyService {
       return {
         success: false,
         error: error instanceof Error ? error.message : "Failed to delete GRE tunnel",
-        timestamp: new Date().toISOString(),
-      };
-    }
-  }
-
-  async testGreTunnel(id: number, hostUrl?: string): Promise<TopologyMutationResult> {
-    try {
-      const result = await fetchWrapper<unknown>(this.getUrl(`/gre-tunnels/${id}/test`, hostUrl), { method: "POST" });
-
-      return {
-        success: true,
-        data: result,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to test GRE tunnel",
         timestamp: new Date().toISOString(),
       };
     }
@@ -1409,67 +1363,6 @@ class TopologyService {
         timestamp: new Date().toISOString(),
       };
     }
-  }
-
-  // Template management
-  async getTemplates(hostUrl?: string): Promise<TopologyTemplate[]> {
-    return fetchWrapper<TopologyTemplate[]>(this.getUrl("/topology-templates", hostUrl));
-  }
-
-  async createTemplate(
-    template: Omit<TopologyTemplate, "id">,
-    hostUrl?: string,
-  ): Promise<TopologyMutationResult<TopologyTemplate>> {
-    try {
-      const result = await fetchWrapper<TopologyTemplate>(this.getUrl("/topology-templates", hostUrl), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(template),
-      });
-
-      return {
-        success: true,
-        data: result,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to create template",
-        timestamp: new Date().toISOString(),
-      };
-    }
-  }
-
-  async applyTemplate(
-    templateId: string,
-    topologyName: string,
-    hostUrl?: string,
-  ): Promise<TopologyMutationResult<Topology>> {
-    try {
-      const result = await fetchWrapper<Topology>(this.getUrl(`/topology-templates/${templateId}/apply`, hostUrl), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topology_name: topologyName }),
-      });
-
-      return {
-        success: true,
-        data: result,
-        timestamp: new Date().toISOString(),
-      };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to apply template",
-        timestamp: new Date().toISOString(),
-      };
-    }
-  }
-
-  // Statistics
-  async getTopologyStats(name: string, hostUrl?: string): Promise<TopologyStats> {
-    return fetchWrapper<TopologyStats>(this.getUrl(`/topologies/${name}/stats`, hostUrl));
   }
 
   // Route advertisements

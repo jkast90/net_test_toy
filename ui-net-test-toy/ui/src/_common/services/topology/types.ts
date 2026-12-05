@@ -299,20 +299,6 @@ export interface TopologyMutationResult<T = unknown> {
   timestamp: string;
 }
 
-export interface TopologyTemplate {
-  id: string;
-  name: string;
-  description: string;
-  networks: Partial<Network>[];
-  daemons: Partial<Daemon>[];
-  hosts: Partial<Host>[];
-  bgp_config?: {
-    peers: Partial<BGPPeer>[];
-    routes: Partial<BGPRoute>[];
-  };
-  tags?: string[];
-}
-
 // Visualization data
 export interface TopologyNode {
   id: string;
@@ -372,23 +358,6 @@ export interface CreateTopologyRequest {
     networks: string[];
   }>;
   metadata?: Record<string, unknown>;
-}
-
-// Topology statistics
-export interface TopologyStats {
-  network_count: number;
-  daemon_count: number;
-  host_count: number;
-  peer_count: number;
-  route_count: number;
-  tunnel_count: number;
-  total_containers: number;
-  running_containers: number;
-  resource_usage?: {
-    cpu_percent: number;
-    memory_mb: number;
-    disk_mb: number;
-  };
 }
 
 // Alias for TopologyLayout string type used in UI
