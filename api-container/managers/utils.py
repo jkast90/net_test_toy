@@ -9,7 +9,12 @@ from typing import Any
 import docker
 from fastapi import HTTPException
 
+from ..core.database import Database
 from .base import BaseManager
+from .daemon_manager import DaemonManager
+from .host_manager import HostManager
+from .network_manager import NetworkManager
+from .sync_manager import SyncManager
 
 logger = logging.getLogger("container-manager")
 
@@ -46,6 +51,30 @@ def get_daemon_api_host() -> str:
 
 class ContainerUtils(BaseManager):
     """Utility methods for container management operations"""
+
+    def __init__(
+        self,
+        client: docker.DockerClient | None = None,
+        db: Database | None = None,
+        *,
+        daemon_manager: DaemonManager | None = None,
+        host_manager: HostManager | None = None,
+        network_manager: NetworkManager | None = None,
+        sync_manager: SyncManager | None = None,
+    ) -> None:
+        """The restore and sync helpers call the specialised managers; pass the facade's own, or they are built here."""
+        super().__init__(client, db)
+        self.daemon_manager = daemon_manager or DaemonManager(self.client, self.db)
+        self.host_manager = host_manager or HostManager(self.client, self.db)
+        self.network_manager = network_manager or NetworkManager(self.client, self.db)
+        self.sync_manager = sync_manager or SyncManager(self.client, self.db)
+
+    def _container_exists(self, name: str) -> bool:
+        try:
+            self.client.containers.get(name)
+        except docker.errors.NotFound:
+            return False
+        return True
 
     # ============================================================================
     # Utility Methods
@@ -194,20 +223,17 @@ class ContainerUtils(BaseManager):
             networks = self.db.list_networks()
             for network in networks:
                 try:
-                    # Check if network already exists
-                    existing = self.get_network(network["name"])
-                    if existing:
-                        logger.info(f"Network '{network['name']}' already exists, skipping")
-                        results["networks"]["skipped"].append(network["name"])
-                        continue
-
-                    # Create the network
-                    self.create_network(
+                    # create_network is idempotent and says "exists" for a network that matches
+                    created = self.network_manager.create_network(
                         name=network["name"],
                         subnet=network["subnet"],
                         gateway=network["gateway"],
                         driver=network.get("driver", "bridge"),
                     )
+                    if created.get("status") == "exists":
+                        logger.info(f"Network '{network['name']}' already exists, skipping")
+                        results["networks"]["skipped"].append(network["name"])
+                        continue
                     results["networks"]["created"].append(network["name"])
                     logger.info(f"Restored network: {network['name']}")
                 except Exception as e:
@@ -219,22 +245,19 @@ class ContainerUtils(BaseManager):
             daemons = self.db.list_daemons()
             for daemon in daemons:
                 try:
-                    # Check if daemon already exists
-                    existing = self.get_daemon(daemon["name"])
-                    if existing:
+                    if self._container_exists(daemon["name"]):
                         logger.info(f"Daemon '{daemon['name']}' already exists, skipping")
                         results["daemons"]["skipped"].append(daemon["name"])
                         continue
 
                     # Create the daemon
-                    self.create_daemon(
+                    self.daemon_manager.create_daemon(
                         name=daemon["name"],
                         daemon_type=daemon["daemon_type"],
                         asn=daemon["asn"],
                         router_id=daemon["router_id"],
                         ip_address=daemon["ip_address"],
                         api_port=daemon["api_port"],
-                        location=daemon.get("location", "Local"),
                     )
                     results["daemons"]["created"].append(daemon["name"])
                     logger.info(f"Restored daemon: {daemon['name']}")
@@ -253,7 +276,7 @@ class ContainerUtils(BaseManager):
                             if dn["name"] == "netstream_lab_builder_network":
                                 continue
 
-                            self.connect_container_to_network(
+                            self.network_manager.connect_container_to_network(
                                 container_name=daemon["name"],
                                 network_name=dn["name"],
                                 ipv4_address=dn.get("ipv4_address"),
@@ -275,21 +298,20 @@ class ContainerUtils(BaseManager):
             hosts = self.db.list_hosts()
             for host in hosts:
                 try:
-                    # Check if host already exists
-                    existing = self.get_host(host["name"])
-                    if existing:
+                    if self._container_exists(host["name"]):
                         logger.info(f"Host '{host['name']}' already exists, skipping")
                         results["hosts"]["skipped"].append(host["name"])
                         continue
 
                     # Create the host
-                    self.create_host(
+                    self.host_manager.create_host(
                         name=host["name"],
                         gateway_daemon=host["gateway_daemon"],
                         gateway_ip=host["gateway_ip"],
                         container_ip=host["container_ip"],
                         loopback_ip=host["loopback_ip"],
                         loopback_network=host.get("loopback_network", "24"),
+                        get_next_available_port_func=self.get_next_available_port,
                     )
                     results["hosts"]["created"].append(host["name"])
                     logger.info(f"Restored host: {host['name']}")
@@ -534,7 +556,7 @@ class ContainerUtils(BaseManager):
         Now calls the comprehensive sync_all_daemons method.
         """
         logger.info("[ContainerUtils] Syncing daemons from Docker to database...")
-        synced: dict[str, Any] = self.sync_all_daemons(topology_name=topology_name)
+        synced: dict[str, Any] = self.sync_manager.sync_all_daemons(topology_name=topology_name)
         return synced
 
     def sync_hosts_to_db(self) -> dict[str, Any]:
@@ -544,7 +566,7 @@ class ContainerUtils(BaseManager):
         Now calls the comprehensive sync_all_hosts method.
         """
         logger.info("[ContainerUtils] Syncing hosts from Docker to database...")
-        synced: dict[str, Any] = self.sync_all_hosts(topology_name="default")
+        synced: dict[str, Any] = self.sync_manager.sync_all_hosts(topology_name="default")
         return synced
 
     def sync_networks_to_db(self, topology_name: str = "default") -> dict[str, Any]:

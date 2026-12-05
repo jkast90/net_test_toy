@@ -89,7 +89,7 @@ def setup_tap_routes(
             # Save to topology database if topology_name provided
             if request.topology_name and database:
                 try:
-                    database.tap.create(
+                    database.create_topology_tap(
                         tap_name=result.get("tap_name", f"tap-{request.container_name}-{request.network_name}"),
                         topology_name=request.topology_name,
                         container_name=request.container_name,
@@ -129,7 +129,7 @@ def setup_tap_routes(
                 try:
                     active_topology = database.get_active_topology()
                     if active_topology:
-                        database.tap.delete(active_topology["name"], container_name, network_name)
+                        database.delete_topology_tap(active_topology["name"], container_name, network_name)
                 except Exception as e:
                     logger.warning(f"Failed to delete tap from database: {e}")
 

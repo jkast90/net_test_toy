@@ -52,7 +52,14 @@ class ContainerManager:
                 ipsec_manager=self.ipsec_manager,
             )
             self.sync_manager = SyncManager(self.client, self.db)
-            self.utils = ContainerUtils(self.client, self.db)
+            self.utils = ContainerUtils(
+                self.client,
+                self.db,
+                daemon_manager=self.daemon_manager,
+                host_manager=self.host_manager,
+                network_manager=self.network_manager,
+                sync_manager=self.sync_manager,
+            )
 
             logger.info("[ContainerManager] Initialized with modular architecture")
             logger.info("[ContainerManager] Docker client initialized")

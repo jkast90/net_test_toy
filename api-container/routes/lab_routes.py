@@ -4,7 +4,7 @@ Handles lab restore, sync, BGP peer, and topology operations
 """
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 import docker
 from fastapi import APIRouter, Body, FastAPI, HTTPException
@@ -243,7 +243,7 @@ def setup_lab_routes(app: FastAPI, container_manager: "ContainerManager") -> Any
 
         # Step 3: Deploy to daemon container via its API
         try:
-            daemon_container = container_manager.docker_client.containers.get(peer.local_daemon)
+            daemon_container = container_manager.client.containers.get(peer.local_daemon)
 
             # Use container manager's exec to call daemon API
             configure_cmd = f"""python3 -c "
@@ -265,8 +265,9 @@ except Exception as e:
 """
             result = daemon_container.exec_run(["sh", "-c", configure_cmd], demux=True)
 
-            stdout = result.output[0].decode("utf-8") if result.output[0] else ""
-            stderr = result.output[1].decode("utf-8") if result.output[1] else ""
+            out, err = cast(tuple[bytes | None, bytes | None], result.output)  # demux=True returns (stdout, stderr)
+            stdout = out.decode("utf-8") if out else ""
+            stderr = err.decode("utf-8") if err else ""
 
             if result.exit_code == 0:
                 logger.info(f"Successfully configured BGP peer {peer.peer_ip} on daemon '{peer.local_daemon}'")

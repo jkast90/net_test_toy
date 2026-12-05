@@ -65,25 +65,6 @@ pretty = false
 # Each carries a comment saying why and is listed in the PR/report; none is
 # an inline "type: ignore".
 
-# --- api-container ---
-[[tool.mypy.overrides]]
-# These modules call methods that do not exist on the object they are called
-# on (Database.tap, Database.update_daemon, Database.delete_daemon_networks,
-# ContainerManager.docker_client, and the ContainerUtils calls to methods that
-# live on other managers): leftovers of the manager split that fail with
-# AttributeError if reached. Only attr-defined is relaxed, so everything else
-# in these modules is still checked. Fixing them changes behaviour, so it is
-# left for its own change.
-module = [
-    "api_container.managers.utils",
-    "api_container.managers.tap_manager",
-    "api_container.managers.daemon_manager",
-    "api_container.routes.tap_routes",
-    "api_container.routes.lab_routes",
-]
-disable_error_code = ["attr-defined"]
-# --- end api-container ---
-
 # --- api-netknight ---
 [[tool.mypy.overrides]]
 # Dead module: nothing imports it, it needs the traffic_tester package (not in
