@@ -194,7 +194,16 @@ class TopologyManager(BaseManager):
                     try:
                         # Deploy peer via daemon's unified API
                         api_url = f"http://{daemon['name']}:5000/neighbor/{peer['peer_ip']}"
-                        payload = {"remote_asn": peer["peer_asn"], "local_asn": peer["local_asn"]}
+                        # Rows the daemons saved themselves carry no ASN or address: take them from the daemon and
+                        # the session (the same values reset_networking sends)
+                        row_asn, row_ip = self.db.resolve_peer_local(daemon["name"], peer["peer_ip"])
+                        payload: dict[str, Any] = {
+                            "remote_asn": peer["peer_asn"],
+                            "local_asn": peer.get("local_asn") or row_asn or daemon["asn"],
+                        }
+                        local_address = peer.get("local_ip") or row_ip
+                        if local_address:
+                            payload["local_address"] = local_address
 
                         response = requests.post(api_url, json=payload, timeout=10)
 
