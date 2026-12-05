@@ -17,8 +17,8 @@ const SUBNET = "10.79.1.0/24";
 const GATEWAY = "10.79.1.1";
 const MANAGER = "http://localhost:5010";
 
-// Where the first run of this spec found a defect that is the manager's, not the UI's, the step is
-// `test.fixme` with the PARITY.md reference. None today.
+// Where a run of this spec finds a defect that is the manager's, not the UI's, the step is `test.fixme` with the
+// PARITY.md reference. None today.
 
 test.skip(!process.env.LIVE_LAB, "needs the live lab: LIVE_LAB=1 (see e2e/README.md)");
 test.describe.configure({ mode: "serial", timeout: 420_000 });
@@ -278,25 +278,31 @@ test("network testing: a ping between two hosts", async ({}, testInfo) => {
   await shot(testInfo, "06-testing-ping");
 });
 
-test("stop the topology and delete it through the UI", async ({}, testInfo) => {
+test("stop the topology, then bring it back", async ({}, testInfo) => {
   await open("/topology");
-  // Stop first: the manager's DELETE of an active topology leaves its nodes running (PARITY.md F-9)
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect.poll(() => dialogs.some((d) => d.includes("stopped successfully")), { timeout: 120_000 }).toBe(true);
+  // a stopped topology has no containers
+  await expect.poll(async () => (await (await page.request.get(`${MANAGER}/daemons`)).json()) as unknown[]).toEqual([]);
+  // The UI gives a request 30 s and bringing the lab back from a stop takes longer, so this one goes to the API
+  const activated = await page.request.post(`${MANAGER}/topologies/${TOPOLOGY}/activate`, { timeout: 240_000 });
+  expect(activated.ok()).toBe(true);
+  expect(((await (await page.request.get(`${MANAGER}/daemons`)).json()) as unknown[]).length).toBe(3);
+  await shot(testInfo, "07-stopped-and-back");
+});
+
+// PARITY.md F-9: the manager answered 200 to DELETE of the active topology and left its daemons and hosts running
+test("delete the running topology through the UI removes its nodes", async ({}, testInfo) => {
+  await open("/topology");
   await page.getByRole("button", { name: "Topologies", exact: true }).click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.locator("select:has(option[value=__add_new__]) option", { hasText: TOPOLOGY })).toHaveCount(0);
-  await shot(testInfo, "07-topology-deleted");
+  await shot(testInfo, "08-topology-deleted");
   const topologies = (await (await page.request.get(`${MANAGER}/topologies`)).json()) as {
     topologies: unknown[];
   };
   expect(topologies.topologies).toEqual([]);
   // nothing of the lab is left: no node, no host
-  expect(await (await page.request.get(`${MANAGER}/daemons`)).json()).toEqual([]);
+  await expect.poll(async () => (await (await page.request.get(`${MANAGER}/daemons`)).json()) as unknown[]).toEqual([]);
   expect(await (await page.request.get(`${MANAGER}/hosts`)).json()).toEqual([]);
 });
-
-// The manager answers 200 to DELETE /topologies/{name} of the active topology and leaves its daemons and hosts
-// running, listed by /daemons and /hosts. See PARITY.md F-9 for the request and the answer; the manager's fix
-// removes the fixme.
-test.fixme("deleting the active topology through the UI removes its nodes (PARITY.md F-9)", () => {});
