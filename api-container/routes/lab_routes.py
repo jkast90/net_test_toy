@@ -203,13 +203,18 @@ def setup_lab_routes(app: FastAPI, container_manager: "ContainerManager") -> Any
 
     @app.post("/bgp/peers")
     def save_bgp_peer(peer: BGPPeerCreate = Body(...)) -> dict[str, Any]:
-        """Save a BGP peer configuration to the database (without configuring on daemon)"""
+        """Save a BGP peer configuration to the database (without configuring on daemon).
+
+        The daemons call this from their own API when a neighbor is configured, and they send neither their ASN nor
+        the address they peer from; the row is completed from the daemon and its BGP session, so activate and the
+        daemons' restore have both."""
+        session_asn, session_ip = container_manager.db.resolve_peer_local(peer.local_daemon, peer.peer_ip)
         container_manager.db.create_bgp_peer(
             local_daemon=peer.local_daemon,
             peer_ip=peer.peer_ip,
             peer_asn=peer.peer_asn,
-            local_asn=peer.local_asn,
-            local_ip=peer.local_ip,
+            local_asn=peer.local_asn or session_asn,
+            local_ip=peer.local_ip or session_ip,
             peer_router_id=peer.peer_router_id,
             address_families=peer.address_families,
             auth_key=peer.auth_key,

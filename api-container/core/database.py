@@ -284,6 +284,19 @@ class Database(BaseRepository):
     def get_daemon_peers(self, daemon_name: str) -> list[dict[str, Any]]:
         return self._bgp_repo.get_daemon_peers(daemon_name)
 
+    def resolve_peer_local(self, daemon_name: str, peer_ip: str) -> tuple[int | None, str | None]:
+        """The local ASN and local address a peer row should carry: the daemon's own ASN, and the address the
+        daemon uses in the BGP session with that peer (the session knows it; the daemon's callback does not send it)."""
+        daemon = self.get_daemon(daemon_name)
+        local_asn = daemon.get("asn") if daemon else None
+        local_ip: str | None = None
+        for session in self.list_bgp_sessions(daemon_name=daemon_name):
+            if session["daemon1"] == daemon_name and session["daemon2_ip"] == peer_ip:
+                local_ip = session["daemon1_ip"]
+            elif session["daemon2"] == daemon_name and session["daemon1_ip"] == peer_ip:
+                local_ip = session["daemon2_ip"]
+        return local_asn, local_ip
+
     def delete_bgp_peer(self, local_daemon: str, peer_ip: str | None) -> None:
         return self._bgp_repo.delete_peer(local_daemon, peer_ip)
 
