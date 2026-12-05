@@ -17,9 +17,7 @@ import { AppProviders } from "./_common/components/AppProviders.tsx";
 import { Auth } from "./auth";
 import { NavBar, Footer } from "./_common/components";
 import { GlobalNotifications } from "./_common/components/GlobalNotifications";
-import { ProtectedRoute } from "./auth/components";
 import RouteTracker from "./_common/components/RouteTracker.jsx";
-import { Browse } from "./browse";
 import { BMPMonitor, NetFlowMonitor, NetworkTesting, Builder, TopologyBuilder } from "./bgp";
 import { About } from "./about";
 
@@ -118,14 +116,6 @@ function AppWithPrompt() {
         <Route path="/" element={<TopologyBuilder />} />
         <Route path="/auth" element={<Auth />} />
 
-        <Route
-          path="/browse"
-          element={
-            <ProtectedRoute>
-              <Browse />
-            </ProtectedRoute>
-          }
-        />
         <Route
           path="/bmp"
           element={<BMPMonitor />}
