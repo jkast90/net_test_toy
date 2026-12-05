@@ -7,10 +7,10 @@ FROM node:26-alpine AS build
 
 WORKDIR /app
 
-COPY package*.json ./
-RUN npm ci
+COPY package.json yarn.lock .yarnrc.yml ./
+RUN corepack enable && yarn install --immutable
 COPY . .
-RUN npm run build
+RUN yarn build
 
 # RUN mkdir -p /app/dist/assets && cp -r /app/src/assets/* /app/dist/assets/
 
