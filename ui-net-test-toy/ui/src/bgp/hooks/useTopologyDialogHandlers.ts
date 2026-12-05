@@ -198,8 +198,13 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
 
   // Save daemon handler
   const handleSaveDaemonDialog = useCallback(async () => {
-    await handleSaveDaemon(newDaemon, editingDaemonName);
-    closeCreateDaemonDialog();
+    try {
+      await handleSaveDaemon(newDaemon, editingDaemonName);
+      closeCreateDaemonDialog();
+    } catch (error) {
+      console.error("Failed to save daemon:", error);
+      alert(`Failed to save daemon: ${error instanceof Error ? error.message : error}`);
+    }
   }, [handleSaveDaemon, newDaemon, editingDaemonName, closeCreateDaemonDialog]);
 
   // Save host handler

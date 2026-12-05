@@ -5,6 +5,7 @@
 
 import { useCallback, useState } from "react";
 import { topologyService } from "../../_common/services/topology/topologyService";
+import { nextFreeAddress } from "../utils/topologyUtils";
 import type { TopologyDetails } from "../../_common/services/topology/types";
 import type {
   TopologyNode,
@@ -272,12 +273,24 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
           throw new Error(`Network ${networkName} not found`);
         }
 
-        // Helper function to connect a node to a network
-        const connectNodeToNetwork = async (node: TopologyNode, ipSuffix: number) => {
-          const subnetBase = networkDetails.subnet.split("/")[0];
-          const ipParts = subnetBase.split(".");
-          ipParts[3] = String(ipSuffix);
-          const ipAddress = ipParts.join(".");
+        // Addresses already in use on this network, and the nodes already attached to it
+        const nodesDetails = topologyDetails?.nodes ?? [];
+        const usedAddresses = new Set<string>([networkDetails.gateway]);
+        const attached = new Set<string>();
+        for (const n of nodesDetails) {
+          for (const iface of n.interfaces ?? []) {
+            if (iface.network !== networkName) continue;
+            attached.add(n.name);
+            if (iface.ipv4) usedAddresses.add(iface.ipv4);
+          }
+        }
+
+        // Connect a node to the network at the next free address; a node already on it keeps its address
+        const connectNodeToNetwork = async (node: TopologyNode) => {
+          if (attached.has(node.data.name)) return;
+          const ipAddress = nextFreeAddress(networkDetails.subnet, usedAddresses);
+          if (!ipAddress) throw new Error(`No free address left on ${networkName}`);
+          usedAddresses.add(ipAddress);
 
           if (node.type === "daemon") {
             const result = await topologyService.connectDaemonToNetwork(
@@ -309,14 +322,11 @@ export const useTopologyConnectionHandlers = (options: UseTopologyConnectionHand
         };
 
         // Connect both nodes to the network (if they're not networks themselves)
-        let connectionsCreated = 0;
         if (sourceNode.type !== "network") {
-          await connectNodeToNetwork(sourceNode, 10 + connectionsCreated * 10);
-          connectionsCreated++;
+          await connectNodeToNetwork(sourceNode);
         }
         if (targetNode.type !== "network") {
-          await connectNodeToNetwork(targetNode, 10 + connectionsCreated * 10);
-          connectionsCreated++;
+          await connectNodeToNetwork(targetNode);
         }
 
         // Add link to canvas

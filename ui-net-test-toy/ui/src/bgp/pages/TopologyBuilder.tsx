@@ -62,7 +62,7 @@ const TopologyBuilder: React.FC = () => {
   const selectedTopologyName = pickedTopologyName ?? activeTopology?.name ?? null;
 
   // NetFlow WebSocket streaming - enables Top Talkers overlay
-  useNetFlowStream(true, undefined, containerManagerUrl);
+  useNetFlowStream(!!containerManagerUrl, undefined, containerManagerUrl);
 
   // Canvas hooks
   const canvasHook = useTopologyCanvas();
@@ -124,6 +124,7 @@ const TopologyBuilder: React.FC = () => {
   const formsHook = useTopologyForms({
     topologies: operations.topologies,
     selectedTopologyName,
+    containerManagerUrl,
   });
 
   // Panel actions hook for deploy/stop/edit operations

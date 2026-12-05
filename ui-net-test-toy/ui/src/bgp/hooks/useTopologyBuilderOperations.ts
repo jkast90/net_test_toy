@@ -309,21 +309,42 @@ export const useTopologyBuilderOperations = (options: UseTopologyBuilderOperatio
     async (daemonData: DaemonForm, editingDaemonName: string | null) => {
       if (!selectedTopologyName) throw new Error("No topology selected");
 
-      const method = editingDaemonName ? "PUT" : "POST";
-      const endpoint = editingDaemonName
-        ? `/topologies/${selectedTopologyName}/daemons/${editingDaemonName}`
-        : `/topologies/${selectedTopologyName}/daemons`;
-
-      await fetchWrapper(`${containerManagerUrl}${endpoint}`, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(daemonData),
-      });
+      if (editingDaemonName) {
+        await fetchWrapper(`${containerManagerUrl}/topologies/${selectedTopologyName}/daemons/${editingDaemonName}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(daemonData),
+        });
+      } else {
+        // The manager creates a daemon in the active topology (POST /daemons); it has no per-topology daemon route
+        if (activeTopology?.name !== selectedTopologyName) {
+          throw new Error(`Deploy "${selectedTopologyName}" first: new daemons are added to the active topology`);
+        }
+        await fetchWrapper(`${containerManagerUrl}/daemons`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            daemon_type: daemonData.daemon_type,
+            name: daemonData.name,
+            asn: Number(daemonData.asn),
+            router_id: daemonData.router_id,
+            ip_address: daemonData.ip_address || daemonData.router_id,
+          }),
+        });
+        // The color is a property of the node in the topology, set once the daemon exists
+        if (daemonData.color) {
+          await fetchWrapper(`${containerManagerUrl}/topologies/${selectedTopologyName}/daemons/${daemonData.name}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ color: daemonData.color }),
+          });
+        }
+      }
 
       await loadTopologyDetails(selectedTopologyName);
       await refetchConfig();
     },
-    [selectedTopologyName, containerManagerUrl, loadTopologyDetails, refetchConfig],
+    [selectedTopologyName, activeTopology?.name, containerManagerUrl, loadTopologyDetails, refetchConfig],
   );
 
   // Host save

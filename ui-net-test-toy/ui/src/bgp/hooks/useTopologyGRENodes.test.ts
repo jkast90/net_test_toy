@@ -46,9 +46,7 @@ describe("useTopologyGRENodes", () => {
       ...emptyDetails,
       hosts: [
         {
-          id: "h1",
           name: "h1",
-          status: "running",
           gateway_daemon: "r1",
           gateway_ip: "10.0.0.1",
           loopback_ip: "",

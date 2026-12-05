@@ -126,6 +126,8 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
 
   // Create Topology Dialog actions
   const openCreateTopologyDialog = useCallback(async () => {
+    // No Container Manager yet (still being detected): there is nothing to create a topology on
+    if (!hostUrl) return;
     // Fetch available networks from the host
     try {
       const networks = await fetchWrapper<Array<{ name: string; subnet?: string | null }>>(`${hostUrl}/networks`);

@@ -35,3 +35,54 @@ describe("topologyService create and update", () => {
     expect(init?.method).toBe("PATCH");
   });
 });
+
+describe("topologyService.getTopologyDetails", () => {
+  it("folds the daemons and hosts the manager lists into the nodes the canvas draws", async () => {
+    const details = {
+      topology: { name: "lab" },
+      networks: [],
+      nodes: [],
+      daemons: [
+        {
+          name: "frr1",
+          type: "frr",
+          asn: 65102,
+          router_id: "192.168.70.11",
+          ip_address: "192.168.70.11",
+          interfaces: [],
+          map_x: null,
+          color: "#4CAF50",
+        },
+      ],
+      hosts: [{ name: "h1", gateway_daemon: "frr1", gateway_ip: "10.0.0.1", loopback_ip: "10.9.0.1", interfaces: [] }],
+      external_nodes: [{ name: "ext1" }],
+      bgp_sessions: [],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(JSON.stringify(details), { status: 200 }),
+    );
+    const result = await topologyService.getTopologyDetails("lab", "http://cm");
+    expect(result.nodes.map((n) => [n.name, n.node_type])).toEqual([
+      ["frr1", "daemon"],
+      ["h1", "host"],
+      ["ext1", "external"],
+    ]);
+    expect(result.nodes[0]).toMatchObject({ daemon_type: "frr", asn: 65102, color: "#4CAF50", map_x: undefined });
+  });
+
+  it("keeps a node that is listed both ways once", async () => {
+    const details = {
+      topology: { name: "lab" },
+      networks: [],
+      nodes: [{ name: "frr1", node_type: "daemon", daemon_type: "frr" }],
+      daemons: [{ name: "frr1", type: "frr", asn: 1, router_id: "r", ip_address: "i" }],
+      hosts: [],
+      external_nodes: [],
+    };
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () => new Response(JSON.stringify(details), { status: 200 }),
+    );
+    const result = await topologyService.getTopologyDetails("lab", "http://cm");
+    expect(result.nodes).toHaveLength(1);
+  });
+});
