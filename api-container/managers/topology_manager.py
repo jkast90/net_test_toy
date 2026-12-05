@@ -341,9 +341,18 @@ class TopologyManager(BaseManager):
                 logger.warning(f"Error auto-advertising networks for host '{host['name']}': {e}")
 
         # Step 9: Restore IPsec VPN links between daemons
+        self.restore_ipsec_links(topology_name, results)
+
+    def restore_ipsec_links(
+        self, topology_name: str, results: dict[str, Any], only_nodes: set[str] | None = None
+    ) -> None:
+        """Apply the topology's IPsec links in the nodes (step 9). With only_nodes, just the links that end on one of
+        them: the reconcile re-creates a node without its tunnels."""
         if self.ipsec_manager:
             ipsec_links = self.db.list_ipsec_links(topology_name=topology_name)
             for link in ipsec_links:
+                if only_nodes is not None and not ({link["container1"], link["container2"]} & only_nodes):
+                    continue
                 try:
                     container1 = link["container1"]
                     container2 = link["container2"]

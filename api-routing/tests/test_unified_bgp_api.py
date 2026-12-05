@@ -215,6 +215,44 @@ def test_configure_and_delete_neighbor(client: TestClient, fake: FakeManager) ->
     assert client.post("/neighbor/192.0.2.1", json={"remote_asn": 65001}).status_code == 422
 
 
+def test_a_configured_neighbor_is_saved_with_its_asn_and_address(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    saved: list[dict[str, Any]] = []
+    monkeypatch.setenv("DAEMON_NAME", "frr1")
+    monkeypatch.setattr(unified.backend_manager, "save_bgp_peer", lambda **kwargs: saved.append(kwargs))
+    client.post("/neighbor/172.31.50.2", json={"remote_asn": 65002, "local_asn": 65001, "local_address": "172.31.50.1"})
+    assert saved == [
+        {
+            "daemon_name": "frr1",
+            "peer_ip": "172.31.50.2",
+            "peer_asn": 65002,
+            "local_asn": 65001,
+            "local_ip": "172.31.50.1",
+        }
+    ]
+
+
+def test_restore_configures_peers_with_the_saved_asn_and_address(
+    client: TestClient, fake: FakeManager, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """FRR peers over a data network stayed Active after a reboot: restore used the router id as update-source."""
+    monkeypatch.setenv("DAEMON_NAME", "frr1")
+    monkeypatch.setenv("GOBGP_ASN", "65000")
+    peers = [
+        {"peer_ip": "172.31.50.2", "peer_asn": 65002, "local_asn": 65001, "local_ip": "172.31.50.1"},
+        {"peer_ip": "10.9.9.9", "peer_asn": 65009, "local_asn": None, "local_ip": None},  # a row saved by older code
+    ]
+    monkeypatch.setattr(unified.backend_manager, "get_daemon_peers", lambda _name: peers)
+    monkeypatch.setattr(unified.backend_manager, "get_daemon_routes", lambda _name: [])
+    assert client.post("/restore").json()["restored_peers"] == 2
+    configured = [kwargs for name, kwargs in fake.calls if name == "configure_neighbor"]
+    assert [(c["ip"], c["local_as"], c["local_address"]) for c in configured] == [
+        ("172.31.50.2", 65001, "172.31.50.1"),
+        ("10.9.9.9", 65000, None),
+    ]
+
+
 def test_policy_and_prefix_list_listings_are_empty(client: TestClient) -> None:
     assert client.get("/policy").json() == {"backend": "gobgp", "policies": []}
     assert client.get("/prefix_list").json()["backend"] == "gobgp"
