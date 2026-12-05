@@ -76,6 +76,12 @@ loses its data links. Lab nodes therefore get `restart-policy: no`, and the mana
 seconds**: it removes lab containers that exited (containerlab cannot reconcile a stopped node), then applies, which
 re-creates them with their links, re-adds links a restarted node lost, and re-attaches networks Docker owns (below).
 
+A node the reconcile re-creates or re-links comes back with what its image gives it and nothing else, so the reconcile
+also names those nodes to the manager, which applies their configuration again: `reset_networking` for daemons and hosts
+(addresses, GRE, BGP sessions with their update-source, routes, the remembered BMP session, NetFlow export) and the IPsec
+links that end on them. The daemons' own restore at start uses the peer rows' ASN and address, so FRR sessions over a data
+network come back without waiting for that.
+
 ## Differences from the Docker backend
 
 Each is asserted by a test.
