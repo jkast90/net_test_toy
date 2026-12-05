@@ -15,6 +15,7 @@ interface TopologyFixedControlsProps {
   onSelectTopology: (name: string) => void;
   onOpenCreateTopologyDialog: () => void;
   onOpenEditTopology: () => void;
+  onOpenLoadDialog: () => void;
   onDeployTopology: () => void;
   onStopTopology: () => void;
 
@@ -44,6 +45,7 @@ export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
   onSelectTopology,
   onOpenCreateTopologyDialog,
   onOpenEditTopology,
+  onOpenLoadDialog,
   onDeployTopology,
   onStopTopology,
 
@@ -194,6 +196,9 @@ export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
             ))}
             <option value="__add_new__">➕ Add New...</option>
           </select>
+          <Button onClick={onOpenLoadDialog} className={buttonCss.buttonSecondary}>
+            Topologies
+          </Button>
           {selectedTopologyName && (
             <>
               <Button onClick={onOpenEditTopology} className={buttonCss.buttonSecondary}>

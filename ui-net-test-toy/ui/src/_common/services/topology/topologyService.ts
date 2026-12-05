@@ -58,13 +58,21 @@ class TopologyService {
     }
   }
 
+  // The container manager takes the topology's name in the path and its settings in the query string.
+  private topologyQuery(request: Partial<CreateTopologyRequest>): string {
+    const params = new URLSearchParams();
+    if (request.description) params.set("description", request.description);
+    if (request.management_network) params.set("management_network", request.management_network);
+    const query = params.toString();
+    return query ? `?${query}` : "";
+  }
+
   async createTopology(request: CreateTopologyRequest, hostUrl?: string): Promise<TopologyMutationResult<Topology>> {
     try {
-      const result = await fetchWrapper<Topology>(this.getUrl("/topologies", hostUrl), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(request),
-      });
+      const result = await fetchWrapper<Topology>(
+        this.getUrl(`/topologies/${encodeURIComponent(request.name)}${this.topologyQuery(request)}`, hostUrl),
+        { method: "POST" },
+      );
 
       return {
         success: true,
@@ -86,11 +94,10 @@ class TopologyService {
     hostUrl?: string,
   ): Promise<TopologyMutationResult<Topology>> {
     try {
-      const result = await fetchWrapper<Topology>(this.getUrl(`/topologies/${name}`, hostUrl), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updates),
-      });
+      const result = await fetchWrapper<Topology>(
+        this.getUrl(`/topologies/${encodeURIComponent(name)}${this.topologyQuery(updates)}`, hostUrl),
+        { method: "PATCH" },
+      );
 
       return {
         success: true,

@@ -334,6 +334,7 @@ export interface TopologyLayout {
 export interface CreateTopologyRequest {
   name: string;
   description?: string;
+  management_network?: string;
   template?: string; // Template ID to use
   nodes?: TopologyNode[];
   edges?: TopologyEdge[];
