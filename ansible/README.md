@@ -48,3 +48,26 @@ ansible-playbook -i inventory.yml teardown_tunnel.yml
 │                 │        (physical link)        │                 │
 └─────────────────┘                              └─────────────────┘
 ```
+
+## Lab host: `lab-host.yml`
+
+Sets up the Linux lab host (`lab_host` in `inventory.yml`, mini-pc.kast-dev.net)
+declaratively, so nothing is installed there by hand: apt prerequisites,
+Docker (installed only when missing, user in the `docker` group), containerlab
+at `containerlab_version` from its apt repository with its kernel modules and
+sysctls (`net.ipv4.ip_forward=1`, persisted), hadolint (pinned, checksum
+verified), Node 26 through nvm with corepack enabled (Yarn 4; never npm
+install here), and a fresh clone of this repo at `~/src/net_test_toy` (an
+older clone is moved to `net_test_toy.old-<date>`, never deleted), with
+`.env.local` and the dev certificates made. It ends by printing
+`containerlab version`, `docker version` and `node -v`.
+
+The user and password come from the environment, never from the repo:
+
+```bash
+set -a; . ~/secrets/mini-pc.env; set +a   # MINI_PC_USER, MINI_PC_PASSWORD
+make lab-host                              # ansible-playbook -i ansible/inventory.yml ansible/lab-host.yml
+```
+
+`./check.sh ansible` runs `ansible-playbook --syntax-check` and `ansible-lint`
+over the playbooks.
