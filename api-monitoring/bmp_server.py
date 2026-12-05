@@ -754,56 +754,77 @@ async def health_check() -> dict[str, Any]:
     }
 
 
+async def flowspec_hosts(session: Any, daemon: str | None) -> list[str]:
+    """The GoBGP daemons to ask for FlowSpec rules: the one the request names, FLOWSPEC_API_HOST if the operator set
+    it, else every running GoBGP daemon the container manager lists (the lab has no fixed node name)."""
+    if daemon:
+        return [daemon]
+    if os.getenv("FLOWSPEC_API_HOST"):
+        return [os.environ["FLOWSPEC_API_HOST"]]
+    manager = os.getenv("CONTAINER_MANAGER_URL", "http://container-manager:5000")
+    async with session.get(f"{manager}/daemons") as response:
+        daemons = await response.json()
+    return [d["name"] for d in daemons if d.get("daemon_type") == "gobgp" and d.get("status") == "running"]
+
+
 @app.get("/flowspec")
-async def get_flowspec_routes() -> dict[str, Any]:
+async def get_flowspec_routes(daemon: str | None = None) -> dict[str, Any]:
     """
     Get flowspec routes from GoBGP directly
     Since flowspec routes are often locally originated and not in BMP,
-    we fetch them directly from GoBGP's API
+    we fetch them directly from GoBGP's API. `?daemon=` names one daemon; without it every running GoBGP daemon is
+    asked and a rule several daemons hold is listed once.
     """
+    import aiohttp
+
+    flowspec_port = os.getenv("FLOWSPEC_API_PORT", "5000")
+    timeout = aiohttp.ClientTimeout(total=2)
+    rules: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    errors: list[str] = []
+    hosts: list[str] = []
     try:
-        import os
-
-        import aiohttp
-
-        # Query the unified API for flowspec rules
-        flowspec_host = os.getenv("FLOWSPEC_API_HOST", "gobgp1")
-        flowspec_port = os.getenv("FLOWSPEC_API_PORT", "5000")
-        url = f"http://{flowspec_host}:{flowspec_port}/flowspec?backend=gobgp"
-
-        timeout = aiohttp.ClientTimeout(total=2)  # Reduced from 5 to 2 seconds
         async with aiohttp.ClientSession(timeout=timeout) as session:
-            async with session.get(url) as response:
-                data = await response.json()
-                rules = data.get("rules", [])
+            hosts = await flowspec_hosts(session, daemon)
+            for host in hosts:
+                url = f"http://{host}:{flowspec_port}/flowspec?backend=gobgp"
+                try:
+                    async with session.get(url) as response:
+                        data = await response.json()
+                except (TimeoutError, aiohttp.ClientError) as e:
+                    logger.warning(f"[BMP] Could not fetch flowspec from {host}: {e}")
+                    errors.append(f"{host}: {e or 'timeout'}")
+                    continue
 
                 # Add timestamps to each rule (track first seen time)
                 current_time = datetime.now().isoformat()
-                for rule in rules:
+                for rule in data.get("rules", []):
                     # Create a key from the match criteria
                     match = rule.get("match", {})
                     rule_key = (
                         f"{match.get('destination', '')}{match.get('source', '')}"
                         f"{match.get('protocol', '')}{match.get('destination_port', '')}"
                     )
+                    if rule_key in seen:
+                        continue
+                    seen.add(rule_key)
 
                     # If we haven't seen this rule before, record current time
                     if rule_key not in flowspec_timestamps:
                         flowspec_timestamps[rule_key] = current_time
 
-                    # Add timestamp to the rule
+                    # Add timestamp and the daemon it came from to the rule
                     rule["timestamp"] = flowspec_timestamps[rule_key]
+                    rule["daemon"] = host
+                    rules.append(rule)
+    except (TimeoutError, aiohttp.ClientError) as e:
+        logger.warning(f"[BMP] Could not list the GoBGP daemons: {e}")
+        errors.append(f"container manager: {e or 'timeout'}")
 
-                return {"source": "gobgp_api", "rules": rules, "count": len(rules)}
-    except TimeoutError:
-        logger.warning("[BMP] Timeout fetching flowspec from GoBGP")
-        return {"source": "gobgp_api", "rules": [], "count": 0, "error": "Timeout connecting to GoBGP API"}
-    except aiohttp.ClientError as e:
-        logger.warning(f"[BMP] Connection error fetching flowspec from GoBGP: {e}")
-        return {"source": "gobgp_api", "rules": [], "count": 0, "error": f"Connection error: {str(e)}"}
-    except Exception as e:
-        logger.error(f"[BMP] Error fetching flowspec from GoBGP: {e}")
-        return {"source": "gobgp_api", "rules": [], "count": 0, "error": str(e)}
+    response_body: dict[str, Any] = {"source": "gobgp_api", "rules": rules, "count": len(rules), "daemons": hosts}
+    if errors:
+        response_body["error"] = "; ".join(errors)
+    return response_body
 
 
 # Start BMP server in background

@@ -158,6 +158,9 @@ class Database(BaseRepository):
     def set_daemon_desired_state(self, name: str, desired_state: str) -> None:
         return self._daemon_repo.set_desired_state(name, desired_state)
 
+    def set_daemon_bmp(self, name: str, address: str | None, port: int | None) -> None:
+        return self._daemon_repo.set_bmp(name, address, port)
+
     def update_daemon_position(self, name: str, x: float, y: float) -> None:
         return self._daemon_repo.update_position(name, x, y)
 

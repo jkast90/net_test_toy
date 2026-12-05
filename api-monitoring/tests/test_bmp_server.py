@@ -1,8 +1,12 @@
+import json
 import logging
 import socket
 import struct
+import threading
 from collections.abc import Iterator
 from datetime import datetime
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
 
 import bmp_server
 import pytest
@@ -14,6 +18,7 @@ from bmp_builders import (
     prefix_nlri,
     route_monitoring,
 )
+from fastapi.testclient import TestClient
 
 PEER_KEY = "192.0.2.1_65001"
 
@@ -304,3 +309,67 @@ async def test_invalid_input_is_survived(caplog: pytest.LogCaptureFixture) -> No
     assert bmp_server.bmp_peers == {PEER_KEY: bmp_server.bmp_peers[PEER_KEY]}
     assert bmp_server.bmp_routes[PEER_KEY]["advertised"] == []
     assert bmp_server.bmp_routes[PEER_KEY]["received"] == []
+
+
+# --- /flowspec asks the GoBGP daemons, not one fixed node -----------------------------------------
+
+
+class StubHandler(BaseHTTPRequestHandler):
+    """A container manager (/daemons) and a unified daemon API (/flowspec) in one: every name resolves to loopback."""
+
+    daemons: list[dict[str, str]] = []
+    rules: list[dict[str, Any]] = []
+    asked: list[str] = []
+
+    def do_GET(self) -> None:
+        if self.path == "/daemons":
+            body = json.dumps(self.daemons)
+        else:
+            type(self).asked.append(self.headers["Host"].split(":")[0])
+            body = json.dumps({"rules": self.rules})
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def log_message(self, format: str, *args: Any) -> None:
+        pass
+
+
+@pytest.fixture
+def stub(monkeypatch: pytest.MonkeyPatch) -> Iterator[type[StubHandler]]:
+    server = HTTPServer(("127.0.0.1", 0), StubHandler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = str(server.server_address[1])
+    monkeypatch.setenv("CONTAINER_MANAGER_URL", f"http://127.0.0.1:{port}")
+    monkeypatch.setenv("FLOWSPEC_API_PORT", port)
+    monkeypatch.delenv("FLOWSPEC_API_HOST", raising=False)
+    StubHandler.asked = []
+    StubHandler.rules = [{"match": {"destination": "10.0.0.0/24", "protocol": 6}, "actions": {"action": "discard"}}]
+    yield StubHandler
+    server.shutdown()
+    server.server_close()
+
+
+def test_flowspec_asks_every_running_gobgp_daemon_and_lists_a_rule_once(stub: type[StubHandler]) -> None:
+    stub.daemons = [
+        {"name": "127.0.0.1", "daemon_type": "gobgp", "status": "running"},
+        {"name": "localhost", "daemon_type": "gobgp", "status": "running"},
+        {"name": "frr1", "daemon_type": "frr", "status": "running"},
+        {"name": "gobgp9", "daemon_type": "gobgp", "status": "exited"},
+    ]
+    body = TestClient(bmp_server.app).get("/flowspec").json()
+    assert sorted(stub.asked) == ["127.0.0.1", "localhost"]  # not frr1, not the stopped daemon, not a fixed 'gobgp1'
+    assert body["count"] == 1 and body["rules"][0]["daemon"] == "127.0.0.1" and "error" not in body
+
+
+def test_flowspec_takes_the_daemon_from_the_request(stub: type[StubHandler]) -> None:
+    stub.daemons = []
+    body = TestClient(bmp_server.app).get("/flowspec", params={"daemon": "localhost"}).json()
+    assert stub.asked == ["localhost"] and body["daemons"] == ["localhost"] and body["count"] == 1
+
+
+def test_flowspec_with_no_gobgp_daemon_is_empty_not_an_error(stub: type[StubHandler]) -> None:
+    stub.daemons = [{"name": "frr1", "daemon_type": "frr", "status": "running"}]
+    body = TestClient(bmp_server.app).get("/flowspec").json()
+    assert body == {"source": "gobgp_api", "rules": [], "count": 0, "daemons": []}
