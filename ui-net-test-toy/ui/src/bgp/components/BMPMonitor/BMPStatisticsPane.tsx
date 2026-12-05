@@ -4,10 +4,11 @@
  */
 
 import React from "react";
+import type { BMPStats } from "../../../_common/services/bmp/types";
 import { DashboardPane, EmptyState } from "../../../_common/components";
 
 interface BMPStatisticsPaneProps {
-  stats: any; // TODO: type this properly based on BMPStats from the service
+  stats: BMPStats | null | undefined;
   loading?: boolean;
 }
 

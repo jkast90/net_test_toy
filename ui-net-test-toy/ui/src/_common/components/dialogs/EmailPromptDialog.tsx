@@ -1,5 +1,6 @@
 // Packages
-import React, { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 
 // Settings
 import { setBypassEmail } from "../../settings";
@@ -10,7 +11,12 @@ import { DialogActions } from "../ui";
 // Styling
 import dialogCss from "../../styles/Dialog.module.css";
 
-export default function EmailPromptDialog({ open, onEmailSet }) {
+interface EmailPromptDialogProps {
+  open: boolean;
+  onEmailSet: (email: string) => void;
+}
+
+export default function EmailPromptDialog({ open, onEmailSet }: EmailPromptDialogProps) {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const emailInputRef = useRef<HTMLInputElement>(null);
@@ -22,12 +28,12 @@ export default function EmailPromptDialog({ open, onEmailSet }) {
     }
   }, [open]);
 
-  const validateEmail = (email) => {
+  const validateEmail = (email: string) => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     return emailRegex.test(email);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = (e?: FormEvent) => {
     if (e) e.preventDefault();
 
     if (!email.trim()) {
@@ -50,10 +56,10 @@ export default function EmailPromptDialog({ open, onEmailSet }) {
     handleSubmit(undefined);
   };
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     // Prevent closing on Escape when auth is disabled
     if (e.key === "Escape") {
-      if (e) e.preventDefault();
+      e.preventDefault();
       e.stopPropagation();
     }
   };

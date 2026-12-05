@@ -3,7 +3,7 @@
  * Consolidates all dialog components for the topology builder
  */
 
-import React from "react";
+import React, { useMemo } from "react";
 import BaseDialog from "../../../_common/components/ui/BaseDialog";
 import { Button, ButtonGroup, InputField } from "../../../_common/components";
 import SmartNeighborForm from "../SmartNeighborForm";
@@ -14,13 +14,37 @@ import GRETunnelForm from "../GRETunnelForm";
 import buttonCss from "../../../_common/styles/Button.module.css";
 import dialogCss from "../../../_common/styles/Dialog.module.css";
 import { getCommonNetworks, getAllAvailableNetworks } from "../../utils/topologyUtils";
-import type { TopologyNode, TopologyNetwork } from "../../types/topology";
+import type {
+  TopologyNode,
+  TopologyNetwork,
+  TopologyNodeData,
+  GRETunnelEndpoint,
+  DaemonWithInterfaces,
+  InteractionMode,
+} from "../../types/topology";
+import type { Topology } from "../../../_common/services/topology/types";
+import type { DaemonForm, HostForm } from "../../hooks/useTopologyForms";
+import type { GRENode } from "../../hooks/useTopologyGRENodes";
+import type { InitialNodeData } from "../../hooks/useDaemonFetcher";
+
+/** Narrow a canvas node's backend record to what the BGP peering form needs. */
+const toInitialNode = (data: TopologyNodeData): InitialNodeData => {
+  const asn = typeof data.asn === "string" ? Number(data.asn) : data.asn;
+  return {
+    router_id: data.router_id ?? "",
+    daemon_type: data.daemon_type ?? "",
+    type: data.type,
+    asn: asn === undefined || Number.isNaN(asn) ? undefined : asn,
+    name: data.name,
+    interfaces: data.interfaces,
+  };
+};
 import type { Trigger } from "../../../_common/types/netflow";
 
 interface TopologyDialogsProps {
   // BGP Dialog
   showBGPForm: boolean;
-  bgpFormData: { source: any; target: any } | null;
+  bgpFormData: { source: TopologyNodeData; target: TopologyNodeData } | null;
   onCloseBGPForm: () => void;
   onBGPSuccess: () => void;
   containerManagerUrl: string;
@@ -34,8 +58,8 @@ interface TopologyDialogsProps {
   findNode: (id: string) => TopologyNode | undefined;
   networks: TopologyNetwork[];
   nodes: TopologyNode[];
-  topologyDetailsNetworks: any[] | undefined;
-  onChangeMode: (mode: string) => void;
+  topologyDetailsNetworks: Array<{ name: string }> | undefined;
+  onChangeMode: (mode: InteractionMode) => void;
 
   // Network Dialog
   showNetworkDialog: boolean;
@@ -61,55 +85,30 @@ interface TopologyDialogsProps {
 
   // Load Dialog
   showLoadDialog: boolean;
-  topologies: any[];
-  activeTopology: any | null;
+  topologies: Topology[];
   onCloseLoadDialog: () => void;
   onLoadTopology: (name: string) => void;
   onActivateTopology: (name: string) => void;
   onDeleteTopology: (name: string) => void;
 
-  // Create Topology Dialog
-  showCreateTopologyDialog: boolean;
-  newBackendTopologyName: string;
-  newBackendTopologyDescription: string;
-  newBackendTopologyMgmtNetwork: string;
-  availableNetworks: Array<{ name: string; subnet: string }>;
-  onCloseCreateTopologyDialog: () => void;
-  onUpdateTopologyName: (name: string) => void;
-  onUpdateTopologyDescription: (description: string) => void;
-  onUpdateTopologyMgmtNetwork: (network: string) => void;
-  onCreateTopology: () => void;
-
-  // Edit Topology Dialog
-  showEditTopology: boolean;
-  editTopologyForm: { description: string; managementNetwork: string };
+  // Selected topology (used by the GRE dialog)
   selectedTopologyName: string | null;
-  onCloseEditTopology: () => void;
-  onUpdateEditTopologyForm: (field: string, value: string) => void;
-  onSaveTopologyEdit: () => void;
-
-  // Export Dialog
-  showExportDialog: boolean;
-  onCloseExportDialog: () => void;
-  onExportJSON: () => void;
-  onExportPNG: () => void;
-  onExportSVG: () => void;
 
   // Create Daemon Dialog
   showCreateDaemon: boolean;
-  newDaemon: any;
+  newDaemon: DaemonForm;
   editingDaemonName: string | null;
   onCloseCreateDaemon: () => void;
-  onUpdateNewDaemon: (field: string, value: any) => void;
+  onUpdateNewDaemon: (field: keyof DaemonForm, value: string) => void;
   onSaveDaemon: () => void;
 
   // Create Host Dialog
   showCreateHost: boolean;
-  newHostForm: any;
+  newHostForm: HostForm;
   editingHostName: string | null;
-  daemonsWithInterfaces: any[];
+  daemonsWithInterfaces: DaemonWithInterfaces[];
   onCloseCreateHost: () => void;
-  onUpdateNewHostForm: (form: any) => void;
+  onUpdateNewHostForm: (form: HostForm) => void;
   onSaveHost: () => void;
 
   // Route Advertisement Dialog
@@ -118,7 +117,7 @@ interface TopologyDialogsProps {
 
   // Trigger Dialog
   showTriggerDialog: boolean;
-  triggerFormState: any;
+  triggerFormState: Partial<Trigger>;
   editingTriggerId?: string | number | null;
   onCloseTriggerDialog: () => void;
   onUpdateTriggerForm: (updates: Partial<Trigger>) => void;
@@ -126,18 +125,10 @@ interface TopologyDialogsProps {
 
   // GRE Tunnel Dialog
   showGRETunnelDialog: boolean;
-  greTunnelFormData: {
-    source: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
-    target: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
-  } | null;
+  greTunnelFormData: { source: GRETunnelEndpoint; target: GRETunnelEndpoint } | null;
   onCloseGRETunnelDialog: () => void;
   onGRETunnelSuccess: () => void;
-  availableNodesForGRE?: Array<{
-    name: string;
-    type: "daemon" | "host" | "external_node";
-    networks: Array<{ name: string; ips: string[] }>;
-    router_id?: string;
-  }>;
+  availableNodesForGRE?: GRENode[];
 }
 
 export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
@@ -185,38 +176,13 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
   // Load Dialog
   showLoadDialog,
   topologies,
-  activeTopology,
   onCloseLoadDialog,
   onLoadTopology,
   onActivateTopology,
   onDeleteTopology,
 
-  // Create Topology Dialog
-  showCreateTopologyDialog,
-  newBackendTopologyName,
-  newBackendTopologyDescription,
-  newBackendTopologyMgmtNetwork,
-  availableNetworks,
-  onCloseCreateTopologyDialog,
-  onUpdateTopologyName,
-  onUpdateTopologyDescription,
-  onUpdateTopologyMgmtNetwork,
-  onCreateTopology,
-
-  // Edit Topology Dialog
-  showEditTopology,
-  editTopologyForm,
+  // Selected topology
   selectedTopologyName,
-  onCloseEditTopology,
-  onUpdateEditTopologyForm,
-  onSaveTopologyEdit,
-
-  // Export Dialog
-  showExportDialog,
-  onCloseExportDialog,
-  onExportJSON,
-  onExportPNG,
-  onExportSVG,
 
   // Create Daemon Dialog
   showCreateDaemon,
@@ -254,6 +220,9 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
   onGRETunnelSuccess,
   availableNodesForGRE = [],
 }) => {
+  const bgpSource = useMemo(() => (bgpFormData ? toInitialNode(bgpFormData.source) : undefined), [bgpFormData]);
+  const bgpTarget = useMemo(() => (bgpFormData ? toInitialNode(bgpFormData.target) : undefined), [bgpFormData]);
+
   return (
     <>
       {/* BGP Configuration Dialog */}
@@ -265,8 +234,8 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
               onCancel={onCloseBGPForm}
               saveToTopologyOnly={true}
               topologyHostUrl={containerManagerUrl}
-              initialSource={bgpFormData.source}
-              initialTarget={bgpFormData.target}
+              initialSource={bgpSource}
+              initialTarget={bgpTarget}
             />
           </div>
         </BaseDialog>
@@ -640,7 +609,6 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
             <GRETunnelForm
               onSuccess={onGRETunnelSuccess}
               onCancel={onCloseGRETunnelDialog}
-              saveToTopologyOnly={true}
               topologyHostUrl={containerManagerUrl}
               topologyName={selectedTopologyName || "default"}
               initialSource={greTunnelFormData?.source}

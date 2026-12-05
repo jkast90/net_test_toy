@@ -8,7 +8,7 @@ interface StatusBadgeProps {
 }
 
 // Auto-detect variant from common status strings
-const getVariantFromStatus = (status: string): StatusBadgeProps["variant"] => {
+const getVariantFromStatus = (status: string): NonNullable<StatusBadgeProps["variant"]> => {
   const lowerStatus = status.toLowerCase();
 
   if (["active", "running", "established", "connected", "online", "success"].includes(lowerStatus)) {

@@ -1,8 +1,18 @@
 // src/components/ToggleSwitch.jsx
+import type { ChangeEventHandler, ReactNode } from "react";
+
 // Styling
 import styles from "./ToggleSwitch.module.css";
 
-export default function ToggleSwitch({ labelLeft, labelRight, checked, onChange, id }) {
+interface ToggleSwitchProps {
+  labelLeft?: ReactNode;
+  labelRight?: ReactNode;
+  checked: boolean;
+  onChange: ChangeEventHandler<HTMLInputElement>;
+  id?: string;
+}
+
+export default function ToggleSwitch({ labelLeft, labelRight, checked, onChange, id }: ToggleSwitchProps) {
   return (
     <div className={styles.toggleContainer}>
       <span className={styles.label}>{labelLeft}</span>

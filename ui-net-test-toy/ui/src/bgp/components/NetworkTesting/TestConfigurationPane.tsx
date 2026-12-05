@@ -3,10 +3,9 @@
  * Main form for configuring and running network tests
  */
 
-import React from "react";
+import React, { type Dispatch, type SetStateAction } from "react";
 import Card from "../../../_common/components/Card";
 import { Button, SelectField, Alert } from "../../../_common/components/ui";
-import { BaseDialog } from "../../../_common/components/ui";
 import {
   PingParametersForm,
   TracerouteParametersForm,
@@ -16,41 +15,52 @@ import {
 } from "./index";
 import styles from "../../pages/NetworkTesting.module.css";
 import { getAllIPs } from "../../../_common/utils/networkUtils";
+import type {
+  PingParams,
+  TraceParams,
+  IperfParams,
+  HpingParams,
+  CurlParams,
+} from "../../../_common/hooks/useNetworkTestingParams";
+import type { HostConfig } from "../../../_common/services/configService";
+import type { TestParameters } from "../../../_common/services/networkTestingService";
+
+type StateSetter<T> = Dispatch<SetStateAction<T>>;
 
 interface TestConfigurationPaneProps {
   // Selection state
   selectedSourceIP: string;
   selectedTargetIP: string;
   selectedSourceHost: string;
-  selectedTool: string;
+  selectedTool: TestParameters["tool"];
 
   // Tool parameters
-  pingParams: any;
-  traceParams: any;
-  iperfParams: any;
-  hpingParams: any;
-  curlParams: any;
+  pingParams: PingParams;
+  traceParams: TraceParams;
+  iperfParams: IperfParams;
+  hpingParams: HpingParams;
+  curlParams: CurlParams;
 
   // Tool parameter setters
-  setPingParams: (params: any) => void;
-  setTraceParams: (params: any) => void;
-  setIperfParams: (params: any) => void;
-  setHpingParams: (params: any) => void;
-  setCurlParams: (params: any) => void;
+  setPingParams: StateSetter<PingParams>;
+  setTraceParams: StateSetter<TraceParams>;
+  setIperfParams: StateSetter<IperfParams>;
+  setHpingParams: StateSetter<HpingParams>;
+  setCurlParams: StateSetter<CurlParams>;
 
   // Actions
   onSourceIPChange: (ip: string) => void;
   onTargetIPChange: (ip: string) => void;
-  onToolChange: (tool: string) => void;
+  onToolChange: (tool: TestParameters["tool"]) => void;
   onRunTest: () => void;
   onStopTest: () => void;
   onPresetApply: (preset: string) => void;
 
   // Data
-  labHosts: any[];
+  labHosts: HostConfig[];
   isRunning: boolean;
   isConfigured: boolean;
-  error?: string;
+  error?: string | null;
 }
 
 export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
@@ -116,7 +126,7 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
       <SelectField
         label="Tool"
         value={selectedTool}
-        onChange={(e) => onToolChange(e.target.value)}
+        onChange={(e) => onToolChange(e.target.value as TestParameters["tool"])}
         options={[
           { value: "ping", label: "Ping - ICMP echo test" },
           { value: "traceroute", label: "Traceroute - Path discovery" },
@@ -134,18 +144,18 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           size={pingParams.size}
           flood={pingParams.flood}
           verbose={pingParams.verbose}
-          onCountChange={(count) => setPingParams((prev: any) => ({ ...prev, count }))}
-          onIntervalChange={(interval) => setPingParams((prev: any) => ({ ...prev, interval }))}
-          onSizeChange={(size) => setPingParams((prev: any) => ({ ...prev, size }))}
-          onFloodChange={(flood) => setPingParams((prev: any) => ({ ...prev, flood }))}
-          onVerboseChange={(verbose) => setPingParams((prev: any) => ({ ...prev, verbose }))}
+          onCountChange={(count) => setPingParams((prev) => ({ ...prev, count }))}
+          onIntervalChange={(interval) => setPingParams((prev) => ({ ...prev, interval }))}
+          onSizeChange={(size) => setPingParams((prev) => ({ ...prev, size }))}
+          onFloodChange={(flood) => setPingParams((prev) => ({ ...prev, flood }))}
+          onVerboseChange={(verbose) => setPingParams((prev) => ({ ...prev, verbose }))}
         />
       )}
 
       {selectedTool === "traceroute" && (
         <TracerouteParametersForm
           maxHops={traceParams.maxHops}
-          onMaxHopsChange={(maxHops) => setTraceParams((prev: any) => ({ ...prev, maxHops }))}
+          onMaxHopsChange={(maxHops) => setTraceParams((prev) => ({ ...prev, maxHops }))}
         />
       )}
 
@@ -154,9 +164,9 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           duration={iperfParams.duration}
           protocol={iperfParams.protocol}
           port={iperfParams.port}
-          onDurationChange={(duration) => setIperfParams((prev: any) => ({ ...prev, duration }))}
-          onProtocolChange={(protocol) => setIperfParams((prev: any) => ({ ...prev, protocol }))}
-          onPortChange={(port) => setIperfParams((prev: any) => ({ ...prev, port }))}
+          onDurationChange={(duration) => setIperfParams((prev) => ({ ...prev, duration }))}
+          onProtocolChange={(protocol) => setIperfParams((prev) => ({ ...prev, protocol }))}
+          onPortChange={(port) => setIperfParams((prev) => ({ ...prev, port }))}
         />
       )}
 
@@ -176,19 +186,19 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           destPort={hpingParams.destPort}
           firewallId={hpingParams.firewallId}
           preset={hpingParams.preset}
-          onProtocolChange={(protocol) => setHpingParams((prev: any) => ({ ...prev, protocol }))}
-          onCountChange={(count) => setHpingParams((prev: any) => ({ ...prev, count }))}
-          onFloodChange={(flood) => setHpingParams((prev: any) => ({ ...prev, flood }))}
-          onVerboseChange={(verbose) => setHpingParams((prev: any) => ({ ...prev, verbose }))}
-          onFragChange={(frag) => setHpingParams((prev: any) => ({ ...prev, frag }))}
-          onSynChange={(syn) => setHpingParams((prev: any) => ({ ...prev, syn }))}
-          onTtlChange={(ttl) => setHpingParams((prev: any) => ({ ...prev, ttl }))}
-          onIntervalChange={(interval) => setHpingParams((prev: any) => ({ ...prev, interval }))}
-          onDataChange={(data) => setHpingParams((prev: any) => ({ ...prev, data }))}
-          onRandSourceChange={(randSource) => setHpingParams((prev: any) => ({ ...prev, randSource }))}
-          onSourcePortChange={(sourcePort) => setHpingParams((prev: any) => ({ ...prev, sourcePort }))}
-          onDestPortChange={(destPort) => setHpingParams((prev: any) => ({ ...prev, destPort }))}
-          onFirewallIdChange={(firewallId) => setHpingParams((prev: any) => ({ ...prev, firewallId }))}
+          onProtocolChange={(protocol) => setHpingParams((prev) => ({ ...prev, protocol }))}
+          onCountChange={(count) => setHpingParams((prev) => ({ ...prev, count }))}
+          onFloodChange={(flood) => setHpingParams((prev) => ({ ...prev, flood }))}
+          onVerboseChange={(verbose) => setHpingParams((prev) => ({ ...prev, verbose }))}
+          onFragChange={(frag) => setHpingParams((prev) => ({ ...prev, frag }))}
+          onSynChange={(syn) => setHpingParams((prev) => ({ ...prev, syn }))}
+          onTtlChange={(ttl) => setHpingParams((prev) => ({ ...prev, ttl }))}
+          onIntervalChange={(interval) => setHpingParams((prev) => ({ ...prev, interval }))}
+          onDataChange={(data) => setHpingParams((prev) => ({ ...prev, data }))}
+          onRandSourceChange={(randSource) => setHpingParams((prev) => ({ ...prev, randSource }))}
+          onSourcePortChange={(sourcePort) => setHpingParams((prev) => ({ ...prev, sourcePort }))}
+          onDestPortChange={(destPort) => setHpingParams((prev) => ({ ...prev, destPort }))}
+          onFirewallIdChange={(firewallId) => setHpingParams((prev) => ({ ...prev, firewallId }))}
           onPresetApply={onPresetApply}
         />
       )}
@@ -208,19 +218,19 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           showHeaders={curlParams.showHeaders}
           veryVerbose={curlParams.veryVerbose}
           insecure={curlParams.insecure}
-          onMethodChange={(method) => setCurlParams((prev: any) => ({ ...prev, method }))}
-          onPathChange={(path) => setCurlParams((prev: any) => ({ ...prev, path }))}
-          onCountChange={(count) => setCurlParams((prev: any) => ({ ...prev, count }))}
-          onSleepChange={(sleep) => setCurlParams((prev: any) => ({ ...prev, sleep }))}
-          onInterfaceChange={(curlInterface) => setCurlParams((prev: any) => ({ ...prev, interface: curlInterface }))}
-          onResolveChange={(resolve) => setCurlParams((prev: any) => ({ ...prev, resolve }))}
-          onCaCertChange={(caCert) => setCurlParams((prev: any) => ({ ...prev, caCert }))}
-          onHeaderChange={(header) => setCurlParams((prev: any) => ({ ...prev, header }))}
-          onDataBinaryChange={(dataBinary) => setCurlParams((prev: any) => ({ ...prev, dataBinary }))}
-          onVerboseChange={(verbose) => setCurlParams((prev: any) => ({ ...prev, verbose }))}
-          onShowHeadersChange={(showHeaders) => setCurlParams((prev: any) => ({ ...prev, showHeaders }))}
-          onVeryVerboseChange={(veryVerbose) => setCurlParams((prev: any) => ({ ...prev, veryVerbose }))}
-          onInsecureChange={(insecure) => setCurlParams((prev: any) => ({ ...prev, insecure }))}
+          onMethodChange={(method) => setCurlParams((prev) => ({ ...prev, method }))}
+          onPathChange={(path) => setCurlParams((prev) => ({ ...prev, path }))}
+          onCountChange={(count) => setCurlParams((prev) => ({ ...prev, count }))}
+          onSleepChange={(sleep) => setCurlParams((prev) => ({ ...prev, sleep }))}
+          onInterfaceChange={(curlInterface) => setCurlParams((prev) => ({ ...prev, interface: curlInterface }))}
+          onResolveChange={(resolve) => setCurlParams((prev) => ({ ...prev, resolve }))}
+          onCaCertChange={(caCert) => setCurlParams((prev) => ({ ...prev, caCert }))}
+          onHeaderChange={(header) => setCurlParams((prev) => ({ ...prev, header }))}
+          onDataBinaryChange={(dataBinary) => setCurlParams((prev) => ({ ...prev, dataBinary }))}
+          onVerboseChange={(verbose) => setCurlParams((prev) => ({ ...prev, verbose }))}
+          onShowHeadersChange={(showHeaders) => setCurlParams((prev) => ({ ...prev, showHeaders }))}
+          onVeryVerboseChange={(veryVerbose) => setCurlParams((prev) => ({ ...prev, veryVerbose }))}
+          onInsecureChange={(insecure) => setCurlParams((prev) => ({ ...prev, insecure }))}
         />
       )}
 

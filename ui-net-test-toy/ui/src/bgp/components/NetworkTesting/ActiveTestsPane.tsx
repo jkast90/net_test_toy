@@ -6,22 +6,12 @@
 import React, { useState } from "react";
 import Card from "../../../_common/components/Card";
 import { Button } from "../../../_common/components/ui";
+import type { ActiveTest } from "../../../_common/services/networkTestingService";
 import buttonCss from "../../../_common/styles/Button.module.css";
-
-interface ActiveTest {
-  test_id: string;
-  tool: string;
-  host?: string;
-  params?: { host?: string };
-  viewers: number;
-  status: string;
-  start?: string;
-  hostPort?: string; // Added by flatMap
-}
 
 interface ActiveTestsPaneProps {
   activeTests: Record<string, ActiveTest[]>;
-  viewingTestId?: string;
+  viewingTestId?: string | null;
   onTestClick: (testId: string) => void;
   onStopTest?: (testId: string, hostPort: string) => void;
 }
@@ -67,7 +57,7 @@ export const ActiveTestsPane: React.FC<ActiveTestsPaneProps> = ({
                   <span style={{ fontSize: "0.875rem" }}>🟢</span>
                   <strong>{test.tool}</strong>
                   <span style={{ color: "var(--text-secondary)" }}>
-                    → {test.host || test.params?.host || "Unknown"}
+                    → {test.host || (typeof test.params.host === "string" ? test.params.host : "") || "Unknown"}
                   </span>
                   {test.viewers > 0 && (
                     <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>

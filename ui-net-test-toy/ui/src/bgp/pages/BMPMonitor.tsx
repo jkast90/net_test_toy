@@ -12,15 +12,13 @@ import {
   useFeedbackToast,
   useDashboardLayout,
 } from "../../_common/hooks";
-import { useMonitoring } from "../../_common/contexts/ConfigContext";
+import { useMonitoring } from "../../_common/contexts/configHooks";
 import { bmpService } from "../../_common/services/bmp/bmpService";
 import { useBMPMonitorPaneConfigs } from "../hooks/useBMPMonitorPaneConfigs";
 
 const BMPMonitor: React.FC = () => {
   const targets = useAppSelector(selectAllEnabledDaemons);
   const monitoring = useMonitoring();
-  const containerManagerUrl =
-    monitoring?.url?.replace(/\/bmp.*$/, "").replace(/:\d+\/.*$/, (match) => match.split("/")[0]) || "";
 
   // Configure bmpService with container manager URL
   useEffect(() => {
@@ -88,17 +86,6 @@ const BMPMonitor: React.FC = () => {
       defaultColumns: 3,
     });
 
-  // Check if monitoring service is available
-  if (!monitoring?.url) {
-    return (
-      <MonitoringUnavailableState
-        title="BMP Monitor"
-        subtitle="Real-time peer and route monitoring"
-        configMessage={configMessage}
-      />
-    );
-  }
-
   // Handle rule added - reload BMP data
   const handleRuleAdded = () => {
     loadBMPData().catch((error) => {
@@ -125,6 +112,17 @@ const BMPMonitor: React.FC = () => {
     onRuleAdded: handleRuleAdded,
     onCancelMitigation: cancelMitigationForEvent,
   });
+
+  // Check if monitoring service is available
+  if (!monitoring?.url) {
+    return (
+      <MonitoringUnavailableState
+        title="BMP Monitor"
+        subtitle="Real-time peer and route monitoring"
+        configMessage={configMessage}
+      />
+    );
+  }
 
   return (
     <div className={styles.container}>

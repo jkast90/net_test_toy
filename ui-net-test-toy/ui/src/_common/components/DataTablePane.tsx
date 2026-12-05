@@ -3,7 +3,7 @@ import { DashboardPane } from "./DashboardPane";
 import DataTable from "./DataTable";
 import type { Column } from "./DataTable";
 
-interface DataTablePaneProps<T> {
+interface DataTablePaneProps<T extends object> {
   title: string;
   data: T[];
   columns: Column<T>[];
@@ -15,7 +15,7 @@ interface DataTablePaneProps<T> {
   width?: string;
 }
 
-export function DataTablePane<T>({
+export function DataTablePane<T extends object>({
   title,
   data,
   columns,

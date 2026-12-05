@@ -5,87 +5,45 @@
 
 import React from "react";
 import { getDaemonColor } from "../../utils/topologyUtils";
-import type { TopologyNode, TopologyLink } from "../../types/topology";
+import type { TopologyNode, TopologyLink, TopologyNodeData, TopologyLinkData, FlatTrigger } from "../../types/topology";
+import type { BGPSession, TopologyTap } from "../../../_common/services/topology/types";
 import { MapItem } from "./MapItem";
-import { StatusDot, getNodeStatus, getBGPSessionStatus, getGRETunnelStatus } from "./StatusDot";
+import { StatusDot } from "./StatusDot";
+import { getNodeStatus, getGRETunnelStatus, type StatusConfig } from "./statusHelpers";
 import { useNeighbors, useClipboard } from "../../../_common/hooks";
-
-interface TapInfo {
-  tap_name: string;
-  target_container: string;
-  target_interface: string;
-  status: string;
-  collector?: string;
-}
-
-interface TriggerInfo {
-  id: number;
-  name: string;
-  enabled: boolean | number;
-  min_kbps?: string;
-  min_mbps?: string;
-  min_pps?: string;
-  src_addr?: string;
-  dst_addr?: string;
-  src_or_dst_addr?: string;
-  protocol?: string;
-  action_type: string;
-  action_message?: string;
-  rate_limit_kbps?: string;
-}
-
-// BGP Session record from unified model
-interface BgpSessionInfo {
-  id: number;
-  topology_name: string;
-  daemon1: string;
-  daemon1_asn?: number | null;
-  daemon1_ip: string;
-  daemon2: string;
-  daemon2_asn?: number | null;
-  daemon2_ip: string;
-  network?: string | null;
-  address_families?: string | null;
-  auth_key?: string | null;
-  description?: string | null;
-  status?: string;
-}
 
 interface TopologyMapItemsPanelProps {
   nodes: TopologyNode[];
   links: TopologyLink[];
   selectedNode: string | null;
   expanded: boolean;
-  appConfig: any;
+  appConfig: StatusConfig | null;
   containerManagerUrl: string;
   selectedTopologyName: string | null;
-  topologies: any[];
-  taps?: TapInfo[];
-  triggers?: TriggerInfo[];
-  bgpSessions?: BgpSessionInfo[];
+  taps?: TopologyTap[];
+  triggers?: FlatTrigger[];
+  bgpSessions?: BGPSession[];
   onToggleExpanded: () => void;
-  onSelectNode: (nodeId: string) => void;
   onDeployDaemon: (name: string) => void;
   onStopDaemon: (name: string) => void;
   onDeployNetwork: (name: string) => void;
   onDeployHost: (name: string) => void;
   onStopHost: (name: string) => void;
-  onDeployBGPSession?: (linkData: any) => Promise<void>;
-  onDeployGRETunnel?: (linkData: any) => Promise<void>;
-  onEditDaemon: (daemon: any) => void;
-  onEditHost: (host: any) => void;
-  onEditNetwork: (network: any) => void;
-  onEditBGPSession?: (bgpData: any) => void;
-  onEditGRETunnel?: (greData: any) => void;
-  onDeleteBGPSession?: (session: BgpSessionInfo) => void;
-  onDeleteGRETunnel?: (tunnel: any) => void;
+  onDeployBGPSession?: (session: BGPSession) => Promise<void>;
+  onDeployGRETunnel?: (linkData: TopologyLinkData | undefined) => Promise<void>;
+  onEditDaemon: (daemon: TopologyNodeData) => void;
+  onEditHost: (host: TopologyNodeData) => void;
+  onEditNetwork: (network: TopologyNodeData) => void;
+  onEditBGPSession?: (session: BGPSession) => void;
+  onEditGRETunnel?: (greData: TopologyLinkData | undefined) => void;
+  onDeleteBGPSession?: (session: BGPSession) => void;
+  onDeleteGRETunnel?: (tunnel: TopologyLinkData | undefined) => void;
   onDeleteNode: (nodeId: string) => void;
-  onDeleteTap?: (tap: TapInfo) => void;
-  onDeployTap?: (tap: TapInfo) => void;
-  onStopTap?: (tap: TapInfo) => void;
-  onEditTrigger?: (trigger: TriggerInfo) => void;
-  onDeleteTrigger?: (trigger: TriggerInfo) => void;
-  onToggleTrigger?: (trigger: TriggerInfo) => void;
+  onDeleteTap?: (tap: TopologyTap) => void;
+  onDeployTap?: (tap: TopologyTap) => void;
+  onStopTap?: (tap: TopologyTap) => void;
+  onEditTrigger?: (trigger: FlatTrigger) => void;
+  onDeleteTrigger?: (trigger: FlatTrigger) => void;
   refetchConfig: () => void;
 }
 
@@ -99,7 +57,6 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
   triggers = [],
   bgpSessions = [],
   onToggleExpanded,
-  onSelectNode,
   onDeployDaemon,
   onStopDaemon,
   onDeployNetwork,
@@ -120,7 +77,6 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
   onStopTap,
   onEditTrigger,
   onDeleteTrigger,
-  onToggleTrigger,
 }) => {
   // Get neighbors for BGP session status
   const { neighbors } = useNeighbors();
@@ -146,7 +102,6 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
       })
       .map((l) => {
         const sourceNode = nodes.find((n) => n.id === l.source);
-        const targetNode = nodes.find((n) => n.id === l.target);
         const isSource = sourceNode?.data?.name === externalNodeName;
         const localSide = isSource ? l.data?.sourcePeer : l.data?.targetPeer;
         const remoteSide = isSource ? l.data?.targetPeer : l.data?.sourcePeer;
@@ -205,7 +160,6 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
   const networks = nodes.filter((n) => n.type === "network");
   const hosts = nodes.filter((n) => n.type === "host");
   const externalNodes = nodes.filter((n) => n.type === "external_node");
-  const bgpLinks = (links || []).filter((l) => l.type === "bgp");
   const greTunnels = (links || []).filter((l) => l.type === "gre");
 
   // Calculate total items count
@@ -283,12 +237,11 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                     isSelected={selectedNode === node.id}
                     tooltip={`Type: ${node.data?.type || "BGP Daemon"}\nASN: ${node.asn || "N/A"}\nRouter ID: ${node.data?.router_id || "N/A"}\nIP: ${node.data?.ip_address || "N/A"}\nStatus: ${getNodeStatus(node.data?.name, "daemon", appConfig)}`}
                     statusIndicator={<StatusDot status={getNodeStatus(node.data?.name, "daemon", appConfig)} />}
-                    onSelect={() => onSelectNode(node.id)}
                     onDeploy={node.data?.name ? () => onDeployDaemon(node.data.name) : undefined}
                     onStop={node.data?.name ? () => onStopDaemon(node.data.name) : undefined}
                     onEdit={() => onEditDaemon(node.data)}
                     onDelete={() => onDeleteNode(node.id)}
-                    data={node.data}
+                    interfaces={node.data?.interfaces}
                   />
                 ))}
               </div>
@@ -322,12 +275,11 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                     isSelected={selectedNode === node.id}
                     tooltip={`Host: ${node.data?.name || "N/A"}\nContainer IP: ${node.data?.container_ip || "N/A"}\nLoopback: ${node.data?.loopback_ip || "N/A"}`}
                     statusIndicator={<StatusDot status={getNodeStatus(node.data?.name, "host", appConfig)} />}
-                    onSelect={() => onSelectNode(node.id)}
                     onDeploy={node.data?.name ? () => onDeployHost(node.data.name) : undefined}
                     onStop={node.data?.name ? () => onStopHost(node.data.name) : undefined}
                     onEdit={() => onEditHost(node.data)}
                     onDelete={() => onDeleteNode(node.id)}
-                    data={node.data}
+                    interfaces={node.data?.interfaces}
                   />
                 ))}
               </div>
@@ -361,12 +313,11 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                     isSelected={selectedNode === node.id}
                     tooltip={`External Node: ${node.data?.name || "N/A"}`}
                     statusIndicator={undefined}
-                    onSelect={() => onSelectNode(node.id)}
                     onDeploy={undefined} // External nodes don't have deploy button
                     onCopyInfo={() => copyExternalNodeInfo(node)}
                     onEdit={() => onEditNetwork(node.data)} // Reuse network edit for now
                     onDelete={() => onDeleteNode(node.id)}
-                    data={node.data}
+                    interfaces={node.data?.interfaces}
                   />
                 ))}
               </div>
@@ -412,11 +363,9 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                       isSelected={false}
                       tooltip={`BGP Session\n${session.daemon1} (${session.daemon1_ip}) AS${session.daemon1_asn || "N/A"}\n↔\n${session.daemon2} (${session.daemon2_ip}) AS${session.daemon2_asn || "N/A"}${session.description ? `\nDescription: ${session.description}` : ""}`}
                       statusIndicator={<StatusDot status={sessionStatus} />}
-                      onSelect={() => {}}
                       onDeploy={onDeployBGPSession ? () => onDeployBGPSession(session) : undefined}
                       onEdit={onEditBGPSession ? () => onEditBGPSession(session) : undefined}
                       onDelete={onDeleteBGPSession ? () => onDeleteBGPSession(session) : undefined}
-                      data={session}
                     />
                   );
                 })}
@@ -459,11 +408,9 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                       isSelected={false}
                       tooltip={`GRE Tunnel\n${link.sourceLabel || ""}\n${link.targetLabel || ""}`}
                       statusIndicator={<StatusDot status={getGRETunnelStatus(link.data, appConfig)} />}
-                      onSelect={() => {}}
                       onDeploy={onDeployGRETunnel ? () => onDeployGRETunnel(link.data) : undefined}
                       onEdit={onEditGRETunnel ? () => onEditGRETunnel(link.data) : undefined}
                       onDelete={onDeleteGRETunnel ? () => onDeleteGRETunnel(link.data) : undefined}
-                      data={link}
                     />
                   );
                 })}
@@ -488,9 +435,8 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "0.25rem", padding: "0.5rem" }}>
                 {taps.map((tap) => {
-                  // Handle both naming conventions from different API sources
-                  const interfaceName = (tap as any).interface_name || tap.target_interface || "unknown";
-                  const containerName = (tap as any).container_name || tap.target_container || "unknown";
+                  const interfaceName = tap.interface_name || "unknown";
+                  const containerName = tap.container_name || "unknown";
                   return (
                     <MapItem
                       key={tap.tap_name}
@@ -500,15 +446,13 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                       icon="📡"
                       subtitle={containerName}
                       isSelected={false}
-                      tooltip={`NetFlow Tap: ${interfaceName}-tap\nContainer: ${containerName}\nInterface: ${interfaceName}\nStatus: ${tap.status}${tap.collector ? `\nCollector: ${tap.collector}` : ""}`}
+                      tooltip={`NetFlow Tap: ${interfaceName}-tap\nContainer: ${containerName}\nInterface: ${interfaceName}\nStatus: ${tap.status}${tap.collector_ip ? `\nCollector: ${tap.collector_ip}:${tap.collector_port}` : ""}`}
                       statusIndicator={
                         <StatusDot status={tap.status === "running" || tap.status === "active" ? "running" : "down"} />
                       }
-                      onSelect={() => {}}
                       onDeploy={onDeployTap ? () => onDeployTap(tap) : undefined}
                       onStop={onStopTap ? () => onStopTap(tap) : undefined}
                       onDelete={onDeleteTap ? () => onDeleteTap(tap) : undefined}
-                      data={tap}
                     />
                   );
                 })}
@@ -562,10 +506,8 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                       isSelected={false}
                       tooltip={`Trigger: ${trigger.name}\nAction: ${trigger.action_type}\nConditions: ${conditionsStr}\nStatus: ${isEnabled ? "Enabled" : "Disabled"}${trigger.action_message ? `\nMessage: ${trigger.action_message}` : ""}${trigger.rate_limit_kbps ? `\nRate Limit: ${trigger.rate_limit_kbps} kbps` : ""}`}
                       statusIndicator={<StatusDot status={isEnabled ? "running" : "down"} />}
-                      onSelect={() => {}}
                       onEdit={onEditTrigger ? () => onEditTrigger(trigger) : undefined}
                       onDelete={onDeleteTrigger ? () => onDeleteTrigger(trigger) : undefined}
-                      data={trigger}
                     />
                   );
                 })}
@@ -600,11 +542,10 @@ export const TopologyMapItemsPanel: React.FC<TopologyMapItemsPanelProps> = ({
                     isSelected={selectedNode === node.id}
                     tooltip={`Network: ${node.data?.name || "N/A"}\nSubnet: ${node.data?.subnet || "N/A"}\nGateway: ${node.data?.gateway || "N/A"}`}
                     statusIndicator={<StatusDot status={getNodeStatus(node.data?.name, "network", appConfig)} />}
-                    onSelect={() => onSelectNode(node.id)}
                     onDeploy={node.data?.name ? () => onDeployNetwork(node.data.name) : undefined}
                     onEdit={() => onEditNetwork(node.data)}
                     onDelete={() => onDeleteNode(node.id)}
-                    data={node.data}
+                    interfaces={node.data?.interfaces}
                   />
                 ))}
               </div>

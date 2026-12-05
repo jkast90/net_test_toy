@@ -15,7 +15,15 @@ interface DataTableProps<T> {
   className?: string;
 }
 
-export function DataTable<T extends Record<string, any>>({
+/** Plain display of a field that a column has no render function for. */
+function cellValue(item: object, key: string): React.ReactNode {
+  const value: unknown = (item as Record<string, unknown>)[key];
+  if (typeof value === "string" || typeof value === "number") return value;
+  if (value === null || value === undefined || typeof value === "boolean") return null;
+  return String(value);
+}
+
+export function DataTable<T extends object>({
   data,
   columns,
   emptyMessage = "No data available",
@@ -45,7 +53,7 @@ export function DataTable<T extends Record<string, any>>({
           {data.map((item, index) => (
             <tr key={index}>
               {columns.map((column) => (
-                <td key={column.key}>{column.render ? column.render(item) : item[column.key]}</td>
+                <td key={column.key}>{column.render ? column.render(item) : cellValue(item, column.key)}</td>
               ))}
             </tr>
           ))}

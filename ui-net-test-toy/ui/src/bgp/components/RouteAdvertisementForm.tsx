@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useAppSelector } from "../../_common/store/hooks";
 import { selectAllEnabledDaemons } from "../../_common/store/connectionSelectors";
 import { advertiseRouteToTargets } from "../../_common/services/multiClientBgpApi";
+import type { RouteAttributes } from "../../_common/services/bgpApi";
 import { topologyService } from "../../_common/services/topology/topologyService";
 import { Button } from "../../_common/components/ui";
 import buttonCss from "../../_common/styles/Button.module.css";
@@ -40,9 +41,9 @@ const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
         try {
           const topology = await topologyService.getActiveTopology(firstClientUrl);
           if (topology && topology.active) {
-            setActiveTopology(topology.active.name);
+            setActiveTopology(topology.name);
           }
-        } catch (err) {
+        } catch {
           // No active topology or error fetching
           setActiveTopology(null);
         }
@@ -82,7 +83,7 @@ const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
     const cidr = parts[1].trim();
 
     try {
-      const attributes: any = {};
+      const attributes: RouteAttributes = {};
 
       if (nextHop) attributes.next_hop = nextHop;
       if (community) attributes.community = community.split(",").map((s) => s.trim());

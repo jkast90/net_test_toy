@@ -10,10 +10,7 @@ import {
   type TopTalker,
   type Conversation,
 } from "../../pages/NetFlowMonitor.columns";
-
-const TALKERS_LIMIT_STORAGE_KEY = "netflow-top-talkers-limit";
-const CONVERSATIONS_LIMIT_STORAGE_KEY = "netflow-top-conversations-limit";
-const DEFAULT_LIMIT = 10;
+import { TALKERS_LIMIT_STORAGE_KEY, CONVERSATIONS_LIMIT_STORAGE_KEY, DEFAULT_LIMIT } from "./netflowLimits";
 
 // Top Talkers Pane
 interface TopTalkersPaneProps {
@@ -141,47 +138,4 @@ export const TopConversationsPane: React.FC<TopConversationsPaneProps> = ({
       emptyMessage="No conversations detected"
     />
   );
-};
-
-// Export hooks for other components to use the persisted limits
-export const useTopTalkersLimit = () => {
-  const [limit, setLimit] = useState<number>(() => {
-    const stored = localStorage.getItem(TALKERS_LIMIT_STORAGE_KEY);
-    return stored ? parseInt(stored, 10) : DEFAULT_LIMIT;
-  });
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      const stored = localStorage.getItem(TALKERS_LIMIT_STORAGE_KEY);
-      if (stored) {
-        setLimit(parseInt(stored, 10));
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, []);
-
-  return limit;
-};
-
-export const useTopConversationsLimit = () => {
-  const [limit, setLimit] = useState<number>(() => {
-    const stored = localStorage.getItem(CONVERSATIONS_LIMIT_STORAGE_KEY);
-    return stored ? parseInt(stored, 10) : DEFAULT_LIMIT;
-  });
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      const stored = localStorage.getItem(CONVERSATIONS_LIMIT_STORAGE_KEY);
-      if (stored) {
-        setLimit(parseInt(stored, 10));
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, []);
-
-  return limit;
 };

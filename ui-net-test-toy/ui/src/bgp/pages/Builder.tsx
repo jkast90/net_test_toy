@@ -66,7 +66,7 @@ const Builder: React.FC = () => {
   };
 
   const createNetwork = useCallback(async () => {
-    const result = await createNetworkForHost(selectedHostId, newNetwork);
+    const result = await createNetworkForHost(selectedHostId ?? "", newNetwork);
 
     if (result.success) {
       dialogs.createNetwork.close();

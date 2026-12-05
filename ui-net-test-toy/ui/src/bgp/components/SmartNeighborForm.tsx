@@ -10,7 +10,8 @@ import { Button } from "../../_common/components/ui";
 import buttonCss from "../../_common/styles/Button.module.css";
 import styles from "./Forms.module.css";
 import { useLabManager } from "../../_common/hooks/useLabManager";
-import { useDaemonFetcher, useBGPPeeringForm, type DaemonInfo } from "../hooks";
+import { useDaemonFetcher, useBGPPeeringForm } from "../hooks";
+import type { InitialNodeData } from "../hooks/useDaemonFetcher";
 import { DaemonSelector, InterfaceSelector, ASNInput } from "./SmartNeighborForm/index";
 
 interface SmartNeighborFormProps {
@@ -18,18 +19,8 @@ interface SmartNeighborFormProps {
   onCancel?: () => void;
   saveToTopologyOnly?: boolean;
   topologyHostUrl?: string;
-  initialSource?: {
-    router_id: string;
-    daemon_type: string;
-    type?: string;
-    interfaces?: Array<{ network: string; ipv4: string; gateway: string }>;
-  };
-  initialTarget?: {
-    router_id: string;
-    daemon_type: string;
-    type?: string;
-    interfaces?: Array<{ network: string; ipv4: string; gateway: string }>;
-  };
+  initialSource?: InitialNodeData;
+  initialTarget?: InitialNodeData;
 }
 
 const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
@@ -68,6 +59,8 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
     onSuccess,
   });
 
+  const { setSelectedDaemonA, setSelectedDaemonB, setManualAsnA, setManualAsnB } = formHook;
+
   // Auto-populate daemon selections when initial values are provided
   useEffect(() => {
     if (!initialSource || !initialTarget || availableDaemons.length === 0) {
@@ -88,39 +81,32 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
 
     if (sourceDaemon) {
       const sourceKey = `${sourceDaemon.client.id}-${sourceDaemon.daemon.type}-${sourceDaemon.routerId}`;
-      formHook.setSelectedDaemonA(sourceKey);
+      setSelectedDaemonA(sourceKey);
 
-      // Set ASN if available
-      if (sourceDaemon.asn && !formHook.manualAsnA) {
-        formHook.setManualAsnA(sourceDaemon.asn.toString());
+      // Set ASN if available and not yet entered
+      if (sourceDaemon.asn) {
+        setManualAsnA((current) => current || sourceDaemon.asn.toString());
       }
     }
 
     if (targetDaemon) {
       const targetKey = `${targetDaemon.client.id}-${targetDaemon.daemon.type}-${targetDaemon.routerId}`;
-      formHook.setSelectedDaemonB(targetKey);
+      setSelectedDaemonB(targetKey);
 
-      // Set ASN if available
-      if (targetDaemon.asn && !formHook.manualAsnB) {
-        formHook.setManualAsnB(targetDaemon.asn.toString());
+      // Set ASN if available and not yet entered
+      if (targetDaemon.asn) {
+        setManualAsnB((current) => current || targetDaemon.asn.toString());
       }
     }
-  }, [initialSource, initialTarget, availableDaemons]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Auto-set ASN when daemon is selected
-  useEffect(() => {
-    const daemonA = getDaemonByUniqueKey(formHook.selectedDaemonA);
-    if (daemonA?.asn && !formHook.manualAsnA) {
-      formHook.setManualAsnA(daemonA.asn.toString());
-    }
-  }, [formHook.selectedDaemonA]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  useEffect(() => {
-    const daemonB = getDaemonByUniqueKey(formHook.selectedDaemonB);
-    if (daemonB?.asn && !formHook.manualAsnB) {
-      formHook.setManualAsnB(daemonB.asn.toString());
-    }
-  }, [formHook.selectedDaemonB]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [
+    initialSource,
+    initialTarget,
+    availableDaemons,
+    setSelectedDaemonA,
+    setSelectedDaemonB,
+    setManualAsnA,
+    setManualAsnB,
+  ]);
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -167,6 +153,11 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
               onChange={(value) => {
                 formHook.setSelectedDaemonA(value);
                 formHook.setSelectedInterfaceA("");
+                // Auto-set ASN when a daemon is selected
+                const selected = getDaemonByUniqueKey(value);
+                if (selected?.asn && !formHook.manualAsnA) {
+                  formHook.setManualAsnA(selected.asn.toString());
+                }
               }}
               availableDaemons={availableDaemons}
               disabledValue={formHook.selectedDaemonB}
@@ -194,6 +185,11 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
               onChange={(value) => {
                 formHook.setSelectedDaemonB(value);
                 formHook.setSelectedInterfaceB("");
+                // Auto-set ASN when a daemon is selected
+                const selected = getDaemonByUniqueKey(value);
+                if (selected?.asn && !formHook.manualAsnB) {
+                  formHook.setManualAsnB(selected.asn.toString());
+                }
               }}
               availableDaemons={availableDaemons}
               disabledValue={formHook.selectedDaemonA}

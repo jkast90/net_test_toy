@@ -1,31 +1,16 @@
-import React from "react";
-import DataTable, { Column } from "../../../_common/components/DataTable";
+import DataTable, { type Column } from "../../../_common/components/DataTable";
 
-interface TopItemsPaneProps<T> {
-  title: string;
+interface TopItemsPaneProps<T extends object> {
   data: T[];
   columns: Column<T>[];
-  limit: number;
-  onLimitChange: (limit: number) => void;
   emptyMessage?: string;
-  minLimit?: number;
-  maxLimit?: number;
 }
 
 /**
- * Reusable pane for displaying "Top N" items with a limit input control
- * Consolidates TopTalkersPane, TopConversationsPane, and TopBandwidthFlowsPane
+ * Reusable pane for displaying "Top N" items
+ * Consolidates TopTalkersPane and TopConversationsPane
  */
-function TopItemsPane<T>({
-  title,
-  data,
-  columns,
-  limit,
-  onLimitChange,
-  emptyMessage = "No data available",
-  minLimit = 1,
-  maxLimit = 50,
-}: TopItemsPaneProps<T>) {
+function TopItemsPane<T extends object>({ data, columns, emptyMessage = "No data available" }: TopItemsPaneProps<T>) {
   return <DataTable data={data} columns={columns} emptyMessage={emptyMessage} />;
 }
 

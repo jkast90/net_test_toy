@@ -3,7 +3,12 @@ import { useState } from "react";
 import styles from "./InstructionsDialog.module.css";
 import { Button } from "../ui";
 
-export default function InstructionsDialog({ open, onClose, tourMode = false, onStartTour }) {
+interface InstructionsDialogProps {
+  open: boolean;
+  onClose: () => void;
+}
+
+export default function InstructionsDialog({ open, onClose }: InstructionsDialogProps) {
   const [activeSection, setActiveSection] = useState("welcome");
 
   if (!open) return null;

@@ -1,9 +1,27 @@
 import { useState, useCallback, useEffect } from "react";
 import { useNotifications, NotificationEvent } from "../hooks/useNotifications";
 import { useTriggerEvaluation } from "../hooks/useTriggerEvaluation";
-import { useContainerManager } from "../contexts/ConfigContext";
+import { useContainerManager } from "../contexts/configHooks";
 import { NotificationContainer } from "./NotificationToast";
 import type { Trigger } from "../types/netflow";
+
+/** A trigger row as the container manager stores it. */
+interface DbTrigger {
+  id: string | number;
+  name: string;
+  enabled: boolean | number;
+  min_kbps?: string | number | null;
+  min_mbps?: string | number | null;
+  min_pps?: string | number | null;
+  min_bytes?: string | number | null;
+  src_addr?: string | null;
+  dst_addr?: string | null;
+  src_or_dst_addr?: string | null;
+  protocol?: string | number | null;
+  action_type?: Trigger["action"]["type"] | null;
+  action_message?: string | null;
+  rate_limit_kbps?: string | number | null;
+}
 
 /**
  * Global notification component that connects to WebSocket and displays
@@ -35,28 +53,28 @@ export function GlobalNotifications() {
         const triggersRes = await fetch(`${containerManager.url}/topologies/${topologyName}/triggers`);
         if (!triggersRes.ok) return;
 
-        const triggersData = await triggersRes.json();
+        const triggersData: { triggers?: DbTrigger[] } = await triggersRes.json();
         const dbTriggers = triggersData.triggers || [];
 
         // Convert DB format to Trigger format
-        const formattedTriggers: Trigger[] = dbTriggers.map((t: any) => ({
+        const formattedTriggers: Trigger[] = dbTriggers.map((t) => ({
           id: String(t.id),
           name: t.name,
           enabled: Boolean(t.enabled),
           conditions: {
-            min_kbps: t.min_kbps ? parseFloat(t.min_kbps) : undefined,
-            min_mbps: t.min_mbps ? parseFloat(t.min_mbps) : undefined,
-            min_pps: t.min_pps ? parseFloat(t.min_pps) : undefined,
-            min_bytes: t.min_bytes ? parseInt(t.min_bytes) : undefined,
+            min_kbps: t.min_kbps ? parseFloat(String(t.min_kbps)) : undefined,
+            min_mbps: t.min_mbps ? parseFloat(String(t.min_mbps)) : undefined,
+            min_pps: t.min_pps ? parseFloat(String(t.min_pps)) : undefined,
+            min_bytes: t.min_bytes ? parseInt(String(t.min_bytes)) : undefined,
             src_addr: t.src_addr || undefined,
             dst_addr: t.dst_addr || undefined,
             src_or_dst_addr: t.src_or_dst_addr || undefined,
-            protocol: t.protocol ? parseInt(t.protocol) : undefined,
+            protocol: t.protocol ? parseInt(String(t.protocol)) : undefined,
           },
           action: {
             type: t.action_type || "log",
             message: t.action_message || undefined,
-            rate_limit_kbps: t.rate_limit_kbps ? parseFloat(t.rate_limit_kbps) : undefined,
+            rate_limit_kbps: t.rate_limit_kbps ? parseFloat(String(t.rate_limit_kbps)) : undefined,
           },
         }));
 

@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
-import { useConfig, useContainerManagers } from "../contexts/ConfigContext";
+import { useConfig, useContainerManagers } from "../contexts/configHooks";
 import styles from "./ContainerManagerSelector.module.css";
 
 export default function ContainerManagerSelector() {

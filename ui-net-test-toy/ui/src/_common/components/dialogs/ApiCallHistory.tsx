@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import type { ApiCallEntry } from "../../utils/apiLogger";
 import { getApiCallHistory, clearApiCallHistory, downloadApiCallHistory, getApiCallStats } from "../../utils/apiLogger";
 import { DialogActions, Button } from "../ui";
 import styles from "./ApiCallHistory.module.css";
@@ -8,35 +9,27 @@ interface ApiCallHistoryProps {
   onClose: () => void;
 }
 
-export default function ApiCallHistory({ isOpen, onClose }: ApiCallHistoryProps) {
+function ApiCallHistoryDialog({ onClose }: Pick<ApiCallHistoryProps, "onClose">) {
   const [history, setHistory] = useState(getApiCallHistory());
   const [stats, setStats] = useState(getApiCallStats());
   const [filter, setFilter] = useState<"all" | "success" | "error">("all");
-  const [selectedCall, setSelectedCall] = useState<any>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      refreshData();
-    }
-  }, [isOpen]);
+  const [selectedCall, setSelectedCall] = useState<ApiCallEntry | null>(null);
 
   useEffect(() => {
     const handleEscKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isOpen) {
+      if (event.key === "Escape") {
         onClose();
       }
     };
 
-    if (isOpen) {
-      document.addEventListener("keydown", handleEscKey);
-      document.body.style.overflow = "hidden";
-    }
+    document.addEventListener("keydown", handleEscKey);
+    document.body.style.overflow = "hidden";
 
     return () => {
       document.removeEventListener("keydown", handleEscKey);
       document.body.style.overflow = "unset";
     };
-  }, [isOpen, onClose]);
+  }, [onClose]);
 
   const refreshData = () => {
     setHistory(getApiCallHistory());
@@ -73,8 +66,6 @@ export default function ApiCallHistory({ isOpen, onClose }: ApiCallHistoryProps)
     return "default";
   };
 
-  if (!isOpen) return null;
-
   const handleBackdropClick = (event: React.MouseEvent) => {
     if (event.target === event.currentTarget) {
       onClose();
@@ -110,7 +101,7 @@ export default function ApiCallHistory({ isOpen, onClose }: ApiCallHistoryProps)
         </div>
 
         <div className={styles.controls}>
-          <select value={filter} onChange={(e) => setFilter(e.target.value as any)}>
+          <select value={filter} onChange={(e) => setFilter(e.target.value as "all" | "success" | "error")}>
             <option value="all">All Calls</option>
             <option value="success">Successful Only</option>
             <option value="error">Errors Only</option>
@@ -158,19 +149,19 @@ export default function ApiCallHistory({ isOpen, onClose }: ApiCallHistoryProps)
               <div className={styles.detailSection}>
                 <strong>Status:</strong> {selectedCall.status} {selectedCall.statusText}
               </div>
-              {selectedCall.body && (
+              {Boolean(selectedCall.body) && (
                 <div className={styles.detailSection}>
                   <strong>Request Body:</strong>
                   <pre>{JSON.stringify(selectedCall.body, null, 2)}</pre>
                 </div>
               )}
-              {selectedCall.response && (
+              {Boolean(selectedCall.response) && (
                 <div className={styles.detailSection}>
                   <strong>Response:</strong>
                   <pre>{JSON.stringify(selectedCall.response, null, 2)}</pre>
                 </div>
               )}
-              {selectedCall.error && (
+              {Boolean(selectedCall.error) && (
                 <div className={styles.detailSection}>
                   <strong>Error:</strong>
                   <pre>{JSON.stringify(selectedCall.error, null, 2)}</pre>
@@ -183,4 +174,10 @@ export default function ApiCallHistory({ isOpen, onClose }: ApiCallHistoryProps)
       </div>
     </div>
   );
+}
+
+/** The dialog mounts fresh on every open, so it reads current data each time it opens. */
+export default function ApiCallHistory({ isOpen, onClose }: ApiCallHistoryProps) {
+  if (!isOpen) return null;
+  return <ApiCallHistoryDialog onClose={onClose} />;
 }

@@ -1,6 +1,6 @@
 // Packages
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { Provider } from "react-redux";
 
 // Initialize API tracker (must be imported early to set up fetch interceptor)
@@ -17,9 +17,15 @@ import { AppProviders } from "./_common/components/AppProviders.tsx";
 import { Auth } from "./auth";
 import { NavBar, Footer } from "./_common/components";
 import { GlobalNotifications } from "./_common/components/GlobalNotifications";
-import RouteTracker from "./_common/components/RouteTracker.jsx";
-import { BMPMonitor, NetFlowMonitor, NetworkTesting, Builder, TopologyBuilder } from "./bgp";
-import { About } from "./about";
+import RouteTracker from "./_common/components/RouteTracker";
+
+// The pages load on first visit, each in its own chunk
+const BMPMonitor = lazy(() => import("./bgp/pages/BMPMonitor"));
+const NetFlowMonitor = lazy(() => import("./bgp/pages/NetFlowMonitor"));
+const NetworkTesting = lazy(() => import("./bgp/pages/NetworkTesting"));
+const Builder = lazy(() => import("./bgp/pages/Builder"));
+const TopologyBuilder = lazy(() => import("./bgp/pages/TopologyBuilder"));
+const About = lazy(() => import("./about/pages/About"));
 
 // Dialogs
 import { InstructionsDialog } from "./_common/components/dialogs";
@@ -28,14 +34,14 @@ import { InstructionsDialog } from "./_common/components/dialogs";
 import { Button } from "./_common/components/ui";
 
 // Error Handling
-import ErrorBoundary from "./_common/components/ErrorBoundary.jsx";
+import ErrorBoundary from "./_common/components/ErrorBoundary";
 
 // Styling
 import "./App.css";
 
 // Utils
 import { logger } from "./_common/utils/logger.ts";
-import { setupGlobalErrorHandling } from "./_common/utils/errorReporting.js";
+import { setupGlobalErrorHandling } from "./_common/utils/errorReporting";
 import { setupAutoTelemetry, trackPageLoad, registerReduxStore } from "./_common/utils/telemetry";
 import { useApiHistoryGlobal } from "./_common/hooks/useApiHistoryGlobal";
 import { useConnectionPoller } from "./_common/hooks/useConnectionPoller";
@@ -46,7 +52,6 @@ function AppWithPrompt() {
     const hasSeenInstructions = localStorage.getItem("hasSeenInstructions");
     return hasSeenInstructions !== "true";
   });
-  const [tourMode, setTourMode] = useState(false);
 
   // Setup telemetry and API history tracking
   useApiHistoryGlobal();
@@ -107,67 +112,64 @@ function AppWithPrompt() {
       <GlobalNotifications />
       <NavBar />
       <RouteTracker />
-      <Routes>
-        <Route path="/" element={<TopologyBuilder />} />
-        <Route path="/auth" element={<Auth />} />
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/" element={<TopologyBuilder />} />
+          <Route path="/auth" element={<Auth />} />
 
-        <Route path="/bmp" element={<BMPMonitor />} />
-        <Route path="//netflow" element={<NetFlowMonitor />} />
-        <Route path="/testing" element={<NetworkTesting />} />
-        <Route path="/dashboard" element={<Builder />} />
-        <Route path="/topology" element={<TopologyBuilder />} />
-        <Route path="/about" element={<About />} />
-        <Route
-          path="*"
-          element={
-            <div
-              style={{
-                padding: "2rem",
-                textAlign: "center",
-                color: "var(--text)",
-                backgroundColor: "var(--card-bg)",
-                margin: "2rem",
-                borderRadius: "8px",
-                border: "1px solid var(--accent-dark)",
-                boxShadow: "0 2px 8px var(--shadow-color)",
-              }}
-            >
-              <h1 style={{ color: "var(--text)", marginBottom: "1rem" }}>404 – Page Not Found</h1>
-              <p style={{ color: "var(--text-muted)", marginBottom: "1.5rem" }}>
-                The page you're looking for doesn't exist.
-              </p>
-              <Button onClick={() => window.history.back()} style={{ marginRight: "0.5rem" }}>
-                Go Back
-              </Button>
-              <a
-                href="/"
+          <Route path="/bmp" element={<BMPMonitor />} />
+          <Route path="//netflow" element={<NetFlowMonitor />} />
+          <Route path="/testing" element={<NetworkTesting />} />
+          <Route path="/dashboard" element={<Builder />} />
+          <Route path="/topology" element={<TopologyBuilder />} />
+          <Route path="/about" element={<About />} />
+          <Route
+            path="*"
+            element={
+              <div
                 style={{
-                  padding: "0.5rem 1rem",
-                  backgroundColor: "var(--btn-secondary-bg)",
-                  color: "var(--btn-secondary-text)",
+                  padding: "2rem",
+                  textAlign: "center",
+                  color: "var(--text)",
+                  backgroundColor: "var(--card-bg)",
+                  margin: "2rem",
+                  borderRadius: "8px",
                   border: "1px solid var(--accent-dark)",
-                  borderRadius: "4px",
-                  textDecoration: "none",
-                  display: "inline-block",
+                  boxShadow: "0 2px 8px var(--shadow-color)",
                 }}
               >
-                Home
-              </a>
-            </div>
-          }
-        />
-      </Routes>
+                <h1 style={{ color: "var(--text)", marginBottom: "1rem" }}>404 – Page Not Found</h1>
+                <p style={{ color: "var(--text-muted)", marginBottom: "1.5rem" }}>
+                  The page you're looking for doesn't exist.
+                </p>
+                <Button onClick={() => window.history.back()} style={{ marginRight: "0.5rem" }}>
+                  Go Back
+                </Button>
+                <a
+                  href="/"
+                  style={{
+                    padding: "0.5rem 1rem",
+                    backgroundColor: "var(--btn-secondary-bg)",
+                    color: "var(--btn-secondary-text)",
+                    border: "1px solid var(--accent-dark)",
+                    borderRadius: "4px",
+                    textDecoration: "none",
+                    display: "inline-block",
+                  }}
+                >
+                  Home
+                </a>
+              </div>
+            }
+          />
+        </Routes>
+      </Suspense>
       <Footer onHelpClick={() => setShowInstructions(true)} />
       <InstructionsDialog
         open={showInstructions}
         onClose={() => {
           setShowInstructions(false);
-          setTourMode(false);
           localStorage.setItem("hasSeenInstructions", "true");
-        }}
-        tourMode={tourMode}
-        onStartTour={() => {
-          setTourMode(true);
         }}
       />
     </ErrorBoundary>
@@ -187,7 +189,7 @@ export default function App() {
   return (
     <Provider store={store}>
       <AppProviders>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BrowserRouter>
           <AppContent />
         </BrowserRouter>
       </AppProviders>

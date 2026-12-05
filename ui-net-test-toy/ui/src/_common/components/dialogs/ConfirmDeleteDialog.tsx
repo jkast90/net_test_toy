@@ -1,8 +1,17 @@
 // Components
 import { BaseDialog, DialogActions } from "../ui";
 
-export default function ConfirmDeleteDialog({ open, onClose, onConfirm, itemName }) {
-  const handleSubmit = (e) => {
+import type { FormEvent } from "react";
+
+interface ConfirmDeleteDialogProps {
+  open: boolean;
+  onClose: () => void;
+  onConfirm: () => void;
+  itemName: string;
+}
+
+export default function ConfirmDeleteDialog({ open, onClose, onConfirm, itemName }: ConfirmDeleteDialogProps) {
+  const handleSubmit = (e?: FormEvent) => {
     if (e) e.preventDefault();
     onConfirm();
   };

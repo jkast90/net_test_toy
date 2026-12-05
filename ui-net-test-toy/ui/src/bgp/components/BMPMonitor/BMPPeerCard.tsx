@@ -27,7 +27,7 @@ interface BMPPeerCardProps {
 
 const BMPPeerCard: React.FC<BMPPeerCardProps> = ({ peer }) => {
   const peerKey = `${peer.address}_${peer.as}`;
-  const peerRoutes = useAppSelector(selectRoutesForPeer(peer.address, peer.as));
+  const peerRoutes = useAppSelector(selectRoutesForPeer(peer.address));
 
   const routeColumns: Column<BMPRoute>[] = [
     { key: "prefix", header: "Prefix" },

@@ -1,12 +1,11 @@
 import React, { useRef, useCallback } from "react";
-import type { TopologyNode, TopologyLink, Position } from "../types/topology";
+import type { TopologyNode, TopologyLink } from "../types/topology";
 
 interface TopologyCanvasProps {
   nodes: TopologyNode[];
   links: TopologyLink[];
   selectedNode?: string | null;
   hoveredNode?: string | null;
-  draggedNode?: string | null;
   onNodeMouseDown?: (e: React.MouseEvent, nodeId: string) => void;
   onNodeMouseEnter?: (nodeId: string) => void;
   onNodeMouseLeave?: (nodeId: string) => void;
@@ -24,7 +23,6 @@ const TopologyCanvas: React.FC<TopologyCanvasProps> = ({
   links,
   selectedNode,
   hoveredNode,
-  draggedNode,
   onNodeMouseDown,
   onNodeMouseEnter,
   onNodeMouseLeave,

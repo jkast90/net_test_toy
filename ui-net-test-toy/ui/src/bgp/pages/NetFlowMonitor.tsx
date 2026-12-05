@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo } from "react";
 import { DashboardBuilder } from "../../_common/components";
 import { useAppSelector, useAppDispatch } from "../../_common/store/hooks";
-import { selectAllEnabledDaemons } from "../../_common/store/connectionSelectors";
 import {
   selectNetFlowMonitorData,
   selectNetFlowStats,
@@ -11,7 +10,7 @@ import {
   selectProtocolDistribution,
 } from "../../_common/store/netflowSelectors";
 import { clearErrors } from "../../_common/store/slices/netflowSlice";
-import { useMonitoring, useConfig } from "../../_common/contexts/ConfigContext";
+import { useMonitoring, useConfig } from "../../_common/contexts/configHooks";
 import { useNetFlowConfig } from "../../_common/hooks/useNetFlow";
 import { useDashboardLayout } from "../../_common/hooks";
 import { netflowService } from "../../_common/services/netflow/netflowService";
@@ -22,7 +21,6 @@ import { NavBarPageHeader } from "../../_common/components/layout";
 
 const NetFlowMonitorRefactored: React.FC = () => {
   const dispatch = useAppDispatch();
-  const targets = useAppSelector(selectAllEnabledDaemons);
   const monitoring = useMonitoring();
   const { config } = useConfig();
 
@@ -42,7 +40,7 @@ const NetFlowMonitorRefactored: React.FC = () => {
     });
 
   // Redux state with memoized selectors
-  const { statsSummary, isLoading, hasErrors, dataFreshness } = useAppSelector(selectNetFlowMonitorData);
+  const { isLoading, dataFreshness } = useAppSelector(selectNetFlowMonitorData);
 
   // Get raw NetFlow stats for NetFlowStatisticsPane (expects snake_case fields)
   const netflowStats = useAppSelector(selectNetFlowStats);

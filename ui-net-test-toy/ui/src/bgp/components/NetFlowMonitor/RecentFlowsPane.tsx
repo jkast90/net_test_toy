@@ -5,18 +5,16 @@
 import React, { useState, useEffect } from "react";
 import { DataTablePane } from "../../../_common/components";
 import { flowColumns, type Flow } from "../../pages/NetFlowMonitor.columns";
-
-const FLOWS_LIMIT_STORAGE_KEY = "netflow-recent-flows-limit";
-const DEFAULT_FLOWS_LIMIT = 100;
+import { FLOWS_LIMIT_STORAGE_KEY, DEFAULT_FLOWS_LIMIT } from "./netflowLimits";
 
 interface RecentFlowsPaneProps {
   flows: Flow[];
   isLoading: boolean;
-  dataFreshness: string;
+  dataFreshness?: string;
   onLimitChange?: (limit: number) => void;
 }
 
-export const RecentFlowsPane: React.FC<RecentFlowsPaneProps> = ({ flows, isLoading, dataFreshness, onLimitChange }) => {
+export const RecentFlowsPane: React.FC<RecentFlowsPaneProps> = ({ flows, isLoading, onLimitChange }) => {
   const [limit, setLimit] = useState<number>(() => {
     const stored = localStorage.getItem(FLOWS_LIMIT_STORAGE_KEY);
     return stored ? parseInt(stored, 10) : DEFAULT_FLOWS_LIMIT;
@@ -69,26 +67,4 @@ export const RecentFlowsPane: React.FC<RecentFlowsPaneProps> = ({ flows, isLoadi
       emptyMessage="No flows captured yet"
     />
   );
-};
-
-// Export hook for other components to use the persisted limit
-export const useRecentFlowsLimit = () => {
-  const [limit, setLimit] = useState<number>(() => {
-    const stored = localStorage.getItem(FLOWS_LIMIT_STORAGE_KEY);
-    return stored ? parseInt(stored, 10) : DEFAULT_FLOWS_LIMIT;
-  });
-
-  useEffect(() => {
-    const handleStorageChange = () => {
-      const stored = localStorage.getItem(FLOWS_LIMIT_STORAGE_KEY);
-      if (stored) {
-        setLimit(parseInt(stored, 10));
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, []);
-
-  return limit;
 };

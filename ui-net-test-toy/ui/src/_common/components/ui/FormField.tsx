@@ -1,4 +1,10 @@
+import type { ChangeEventHandler, InputHTMLAttributes, ReactNode, Ref, SelectHTMLAttributes } from "react";
 import dialogCss from "../../styles/Dialog.module.css";
+
+interface InputFieldProps extends InputHTMLAttributes<HTMLInputElement> {
+  label: ReactNode;
+  fieldRef?: Ref<HTMLInputElement>;
+}
 
 export function InputField({
   label,
@@ -10,7 +16,7 @@ export function InputField({
   disabled = false,
   id,
   ...props
-}) {
+}: InputFieldProps) {
   return (
     <div className={dialogCss.fieldGroup}>
       <label className={dialogCss.labelText}>
@@ -30,6 +36,17 @@ export function InputField({
   );
 }
 
+interface SelectOption {
+  value: string | number;
+  label: ReactNode;
+}
+
+interface SelectFieldProps extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "onChange"> {
+  label: ReactNode;
+  onChange: ChangeEventHandler<HTMLSelectElement>;
+  options?: SelectOption[];
+}
+
 export function SelectField({
   label,
   value,
@@ -40,7 +57,7 @@ export function SelectField({
   disabled = false,
   id,
   ...props
-}) {
+}: SelectFieldProps) {
   return (
     <div className={dialogCss.fieldGroup}>
       <label className={dialogCss.labelText}>
@@ -61,43 +78,6 @@ export function SelectField({
           </option>
         ))}
       </select>
-    </div>
-  );
-}
-
-export function CheckboxField({
-  label,
-  checked,
-  onChange,
-  helpText,
-  required = false,
-  className = "",
-  disabled = false,
-  id,
-  ...props
-}) {
-  return (
-    <div className={dialogCss.fieldGroup}>
-      <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={onChange}
-          className={className}
-          required={required}
-          disabled={disabled}
-          id={id}
-          {...props}
-        />
-        <span className={dialogCss.labelText} style={{ marginBottom: 0 }}>
-          {label} {required && <span style={{ color: "var(--btn-delete-bg)" }}>*</span>}
-        </span>
-      </label>
-      {helpText && (
-        <div style={{ fontSize: "0.875rem", color: "var(--text-muted)", marginTop: "0.25rem", marginLeft: "1.5rem" }}>
-          {helpText}
-        </div>
-      )}
     </div>
   );
 }

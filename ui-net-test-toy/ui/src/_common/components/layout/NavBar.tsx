@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 
 // Contexts
 import { useBanner } from "../../hooks/useReduxBanner.ts";
-import { useNavBarHeader } from "../../contexts/NavBarHeaderContext";
+import { useNavBarHeader } from "../../contexts/navBarHeaderContextValue";
 
 // Components
 import ContainerManagerSelector from "../ContainerManagerSelector";

@@ -13,7 +13,6 @@ interface ActiveFlowSpecMitigationsPaneProps {
 
 const ActiveFlowSpecMitigationsPane: React.FC<ActiveFlowSpecMitigationsPaneProps> = ({
   triggeredEvents,
-  loading,
   cancelingMitigation,
   onCancelMitigation,
 }) => {
@@ -31,7 +30,7 @@ const ActiveFlowSpecMitigationsPane: React.FC<ActiveFlowSpecMitigationsPaneProps
           {triggeredEvents
             .filter((e) => e.action_type === "flowspec")
             .slice(0, 10)
-            .map((event, idx) => {
+            .map((event) => {
               const mitigationKey = `${event.flow.src_addr}-${event.flow.dst_addr}-${event.flow.dst_port}-${event.flow.protocol}`;
               const isCanceling = cancelingMitigation === mitigationKey;
               const uniqueKey = `${event.timestamp}-${mitigationKey}`;

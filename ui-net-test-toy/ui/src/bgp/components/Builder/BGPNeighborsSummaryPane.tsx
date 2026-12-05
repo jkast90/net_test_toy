@@ -7,7 +7,7 @@ interface BGPNeighborsSummaryPaneProps {
   loading: boolean;
 }
 
-const BGPNeighborsSummaryPane: React.FC<BGPNeighborsSummaryPaneProps> = ({ neighbors, loading }) => {
+const BGPNeighborsSummaryPane: React.FC<BGPNeighborsSummaryPaneProps> = ({ neighbors }) => {
   return (
     <>
       {neighbors.length === 0 ? (

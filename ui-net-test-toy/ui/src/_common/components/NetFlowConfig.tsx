@@ -23,6 +23,42 @@ interface NetFlowStatus {
   };
 }
 
+// Check NetFlow status for all targets using the service
+async function fetchStatusMap(
+  hostUrl: string,
+  targets: Array<{ daemon: { name?: string } }>,
+): Promise<Record<string, NetFlowStatus>> {
+  const statusMap: Record<string, NetFlowStatus> = {};
+
+  for (const target of targets) {
+    const daemonName = target.daemon.name;
+    // Daemons without a name cannot be addressed on the host
+    if (!daemonName) continue;
+    try {
+      const netflowConfig = await netflowConfigService.getNetFlowConfig(hostUrl, daemonName);
+      if (netflowConfig) {
+        statusMap[daemonName] = {
+          daemon: daemonName,
+          netflow: {
+            enabled: true,
+            collector: `${netflowConfig.address}:${netflowConfig.port}`,
+            version: netflowConfig.version || 9,
+          },
+        };
+      } else {
+        statusMap[daemonName] = {
+          daemon: daemonName,
+          netflow: { enabled: false },
+        };
+      }
+    } catch (error) {
+      console.error(`Failed to check NetFlow status for ${daemonName}:`, error);
+    }
+  }
+
+  return statusMap;
+}
+
 const NetFlowConfigRefactored: React.FC<NetFlowConfigProps> = ({
   collectorAddress = "localhost",
   collectorPort = 2055,
@@ -47,42 +83,20 @@ const NetFlowConfigRefactored: React.FC<NetFlowConfigProps> = ({
     template_refresh_interval: 600,
   });
 
+  // Bumped to re-check the status of every target
+  const [statusRefresh, setStatusRefresh] = useState(0);
+
   // Check NetFlow status for all targets using the service
-  const checkStatus = async () => {
-    if (!currentHostUrl) return;
-    const statusMap: Record<string, NetFlowStatus> = {};
-
-    for (const target of targets) {
-      try {
-        const netflowConfig = await netflowConfigService.getNetFlowConfig(currentHostUrl, target.daemon.name);
-        if (netflowConfig) {
-          statusMap[target.daemon.name] = {
-            daemon: target.daemon.name,
-            netflow: {
-              enabled: true,
-              collector: `${netflowConfig.address}:${netflowConfig.port}`,
-              version: netflowConfig.version || 9,
-            },
-          };
-        } else {
-          statusMap[target.daemon.name] = {
-            daemon: target.daemon.name,
-            netflow: { enabled: false },
-          };
-        }
-      } catch (error) {
-        console.error(`Failed to check NetFlow status for ${target.daemon.name}:`, error);
-      }
-    }
-
-    setStatus(statusMap);
-  };
-
   useEffect(() => {
-    if (targets.length > 0) {
-      checkStatus();
-    }
-  }, [targets]);
+    if (targets.length === 0 || !currentHostUrl) return;
+    let cancelled = false;
+    void fetchStatusMap(currentHostUrl, targets).then((statusMap) => {
+      if (!cancelled) setStatus(statusMap);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentHostUrl, targets, statusRefresh]);
 
   const configureNetFlow = async (enable: boolean) => {
     if (targets.length === 0) {
@@ -103,10 +117,16 @@ const NetFlowConfigRefactored: React.FC<NetFlowConfigProps> = ({
     const errors: string[] = [];
 
     for (const target of targets) {
+      const daemonName = target.daemon.name;
+      if (!daemonName) {
+        failed++;
+        errors.push(`${target.daemon.type}: daemon has no name`);
+        continue;
+      }
       try {
         if (enable) {
           // Enable NetFlow using the service
-          await netflowConfigService.enableNetFlow(currentHostUrl, target.daemon.name, {
+          await netflowConfigService.enableNetFlow(currentHostUrl, daemonName, {
             address: config.collector_address,
             port: config.collector_port,
             version: config.version,
@@ -115,13 +135,13 @@ const NetFlowConfigRefactored: React.FC<NetFlowConfigProps> = ({
           success++;
         } else {
           // Disable NetFlow using the service
-          await netflowConfigService.disableNetFlow(currentHostUrl, target.daemon.name);
+          await netflowConfigService.disableNetFlow(currentHostUrl, daemonName);
           success++;
         }
       } catch (err) {
         failed++;
         const errorMessage = err instanceof Error ? err.message : "Unknown error";
-        errors.push(`${target.daemon.name}: ${errorMessage}`);
+        errors.push(`${daemonName}: ${errorMessage}`);
       }
     }
 
@@ -143,7 +163,7 @@ const NetFlowConfigRefactored: React.FC<NetFlowConfigProps> = ({
     }
 
     // Refresh status
-    setTimeout(checkStatus, 1000);
+    setTimeout(() => setStatusRefresh((n) => n + 1), 1000);
 
     // Clear message after 5 seconds
     setTimeout(() => setMessage(null), 5000);
@@ -394,7 +414,7 @@ const NetFlowConfigRefactored: React.FC<NetFlowConfigProps> = ({
                 <h4 style={{ fontSize: "0.875rem", marginBottom: "0.5rem" }}>Daemon Status</h4>
                 <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
                   {targets.map((target) => {
-                    const daemonStatus = status[target.daemon.name];
+                    const daemonStatus = target.daemon.name ? status[target.daemon.name] : undefined;
                     if (!daemonStatus) return null;
 
                     return (

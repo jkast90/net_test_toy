@@ -28,23 +28,6 @@ const TriggerForm: React.FC<TriggerFormProps> = ({ initialData, onChange, onSubm
   const [actionMessage, setActionMessage] = useState(initialData?.action?.message || "");
   const [rateLimitKbps, setRateLimitKbps] = useState(initialData?.action?.rate_limit_kbps?.toString() || "");
 
-  // Reset form state when initialData changes (for edit mode)
-  useEffect(() => {
-    setName(initialData?.name || "");
-    setEnabled(initialData?.enabled ?? true);
-    setMinKbps(initialData?.conditions?.min_kbps?.toString() || "");
-    setMinMbps(initialData?.conditions?.min_mbps?.toString() || "");
-    setMinPps(initialData?.conditions?.min_pps?.toString() || "");
-    setMinBytes(initialData?.conditions?.min_bytes?.toString() || "");
-    setSrcAddr(initialData?.conditions?.src_addr || "");
-    setDstAddr(initialData?.conditions?.dst_addr || "");
-    setSrcOrDstAddr(initialData?.conditions?.src_or_dst_addr || "");
-    setProtocol(initialData?.conditions?.protocol?.toString() || "");
-    setActionType(initialData?.action?.type || "log");
-    setActionMessage(initialData?.action?.message || "");
-    setRateLimitKbps(initialData?.action?.rate_limit_kbps?.toString() || "");
-  }, [initialData]);
-
   // Update parent when local state changes
   useEffect(() => {
     const conditions: TriggerConditions = {};

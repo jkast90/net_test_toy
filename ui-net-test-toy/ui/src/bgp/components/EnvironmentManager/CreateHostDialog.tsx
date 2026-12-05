@@ -2,6 +2,7 @@ import React from "react";
 import BaseDialog from "../../../_common/components/ui/BaseDialog";
 import { Button, ButtonGroup } from "../../../_common/components/ui";
 import { ManagedHost } from "../../../_common/store/labManagerSlice";
+import type { HostForm } from "../../hooks/useTopologyForms";
 import { COLOR_PALETTE } from "../../utils/colorPalette";
 import buttonCss from "../../../_common/styles/Button.module.css";
 
@@ -16,30 +17,22 @@ interface LocalDaemon {
   id: string;
   name: string;
   daemon_type: string;
-  router_id: string;
-  ip_address: string;
+  type?: string;
+  router_id?: string;
+  ip_address?: string;
   interfaces?: NetworkInterface[];
 }
 
 interface CreateHostDialogProps {
   open: boolean;
   editingHostContainerId: string | null;
-  newHostForm: {
-    name: string;
-    gateway_daemon: string;
-    gateway_ip: string;
-    container_ip: string;
-    loopback_ip: string;
-    loopback_network: string;
-    network: string;
-    color?: string;
-  };
+  newHostForm: HostForm;
   selectedHostId?: string;
   managedHosts?: ManagedHost[];
   localDaemons?: Record<string, LocalDaemon[]>;
   onClose: () => void;
   onSave: () => void;
-  onChange: (form: any) => void;
+  onChange: (form: HostForm) => void;
   onHostChange?: (hostId: string) => void;
   onFetchNextIp?: () => void;
 }

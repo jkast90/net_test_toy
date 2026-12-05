@@ -9,7 +9,7 @@ interface DockerNetworkManagementPaneProps {
   onAddNetwork: () => void;
 }
 
-const DockerNetworkManagementPane: React.FC<DockerNetworkManagementPaneProps> = ({ onAddNetwork }) => {
+const DockerNetworkManagementPane: React.FC<DockerNetworkManagementPaneProps> = () => {
   return (
     <div style={{ padding: "1rem", textAlign: "center", color: "var(--text-secondary)", fontSize: "0.875rem" }}>
       <p>Create and manage Docker networks for container connectivity across lab hosts.</p>

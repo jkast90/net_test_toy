@@ -4,7 +4,7 @@ interface GRETunnelManagementPaneProps {
   onAddTunnel: () => void;
 }
 
-const GRETunnelManagementPane: React.FC<GRETunnelManagementPaneProps> = ({ onAddTunnel }) => {
+const GRETunnelManagementPane: React.FC<GRETunnelManagementPaneProps> = () => {
   return (
     <div style={{ padding: "1rem", textAlign: "center", color: "var(--text-secondary)", fontSize: "0.875rem" }}>
       <p>Manage GRE tunnels across lab hosts</p>
