@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 
 // Utils
 import { THEMES, getCurrentTheme, applyTheme } from "../../utils/themeManager";
-import { getDeploymentConfig } from "../../../../deployment-config";
+import { getDeploymentConfig } from "../../deploymentConfig";
 
 // Contexts
 import { useBanner } from "../../hooks/useReduxBanner.ts";

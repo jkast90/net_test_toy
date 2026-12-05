@@ -1,0 +1,7 @@
+.e2e-dist/
+node_modules/
+dist/
+playwright-report/
+test-results/
+package-lock.json
+kast-config/
