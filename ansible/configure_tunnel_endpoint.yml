@@ -1,84 +1,89 @@
 ---
 - name: Configure Raspberry Pi as GRE tunnel endpoint
   hosts: raspberry_pi
-  become: yes
+  become: true
   vars:
-    # GRE tunnel configuration
+    # GRE tunnel configuration; override any of these with -e.
     tunnel_name: gre-netstream
-    tunnel_local_ip: "{{ tunnel_local_ip | default('10.0.0.2') }}"
-    tunnel_remote_ip: "{{ tunnel_remote_ip | default('10.0.0.1') }}"
-    tunnel_inner_ip: "{{ tunnel_inner_ip | default('172.31.0.2') }}"
-    tunnel_inner_prefix: "{{ tunnel_inner_prefix | default('30') }}"
-    gre_key: "{{ gre_key | default(omit) }}"
+    tunnel_remote_ip: 10.0.0.1
+    tunnel_inner_ip: 172.31.0.2
+    tunnel_inner_prefix: "30"
+    gre_key: ""
 
   tasks:
     - name: Ensure iproute2 is installed
-      apt:
+      ansible.builtin.apt:
         name: iproute2
         state: present
-        update_cache: yes
+        update_cache: true
 
     - name: Check if GRE module is loaded
-      command: lsmod | grep ip_gre
+      ansible.builtin.shell: set -o pipefail && lsmod | grep ip_gre
+      args:
+        executable: /bin/bash
       register: gre_module
-      ignore_errors: yes
       changed_when: false
+      failed_when: false
 
     - name: Load GRE kernel module
-      modprobe:
-        name: ip_gre
-        state: present
+      ansible.builtin.command: modprobe ip_gre
+      changed_when: true
       when: gre_module.rc != 0
 
     - name: Ensure GRE module loads on boot
-      lineinfile:
+      ansible.builtin.lineinfile:
         path: /etc/modules-load.d/gre.conf
         line: ip_gre
-        create: yes
+        create: true
+        mode: "0644"
 
     - name: Remove existing tunnel if present
-      command: ip tunnel del {{ tunnel_name }}
-      ignore_errors: yes
+      ansible.builtin.command: ip tunnel del {{ tunnel_name }}
       changed_when: false
+      failed_when: false
 
     - name: Create GRE tunnel
-      command: >
+      ansible.builtin.command: >
         ip tunnel add {{ tunnel_name }} mode gre
         local {{ tunnel_local_ip }}
         remote {{ tunnel_remote_ip }}
         ttl 64
-        {% if gre_key is defined and gre_key %}key {{ gre_key }}{% endif %}
-      register: tunnel_create
+        {% if gre_key %}key {{ gre_key }}{% endif %}
+      changed_when: true
 
     - name: Assign IP to tunnel interface
-      command: ip addr add {{ tunnel_inner_ip }}/{{ tunnel_inner_prefix }} dev {{ tunnel_name }}
+      ansible.builtin.command: ip addr add {{ tunnel_inner_ip }}/{{ tunnel_inner_prefix }} dev {{ tunnel_name }}
+      changed_when: true
 
     - name: Bring tunnel interface up
-      command: ip link set {{ tunnel_name }} up
+      ansible.builtin.command: ip link set {{ tunnel_name }} up
+      changed_when: true
 
     - name: Verify tunnel is up
-      command: ip addr show {{ tunnel_name }}
+      ansible.builtin.command: ip addr show {{ tunnel_name }}
       register: tunnel_status
       changed_when: false
 
     - name: Display tunnel status
-      debug:
+      ansible.builtin.debug:
         var: tunnel_status.stdout_lines
 
-    - name: Enable IP forwarding
-      sysctl:
-        name: net.ipv4.ip_forward
-        value: '1'
-        sysctl_set: yes
-        state: present
-        reload: yes
-
-    - name: Test ping to remote tunnel endpoint
-      command: ping -c 3 -W 2 {{ tunnel_remote_ip }}
-      register: ping_result
-      ignore_errors: yes
+    - name: Enable IP forwarding now
+      ansible.builtin.command: sysctl -w net.ipv4.ip_forward=1
       changed_when: false
 
+    - name: Keep IP forwarding enabled across reboots
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-netstream-forward.conf
+        content: "net.ipv4.ip_forward = 1\n"
+        mode: "0644"
+
+    - name: Test ping to remote tunnel endpoint
+      ansible.builtin.command: ping -c 3 -W 2 {{ tunnel_remote_ip }}
+      register: ping_result
+      changed_when: false
+      failed_when: false
+
     - name: Display ping result
-      debug:
+      ansible.builtin.debug:
         msg: "Ping to {{ tunnel_remote_ip }}: {{ 'SUCCESS' if ping_result.rc == 0 else 'FAILED - check network connectivity' }}"

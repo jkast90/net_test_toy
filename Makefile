@@ -18,7 +18,7 @@ UI_URL := http://localhost:3000
 .PHONY: help up down restart logs build rebuild clean \
         build-images build-base build-daemons build-hosts \
         ps status health \
-        test test-apis test-live test-write \
+        test test-apis test-live test-write check lab-host \
         network-create network-delete \
         logs-container logs-monitoring logs-ui \
         shell-container shell-monitoring shell-ui \
@@ -75,6 +75,10 @@ help:
 	@echo "  make shell-container    Shell into container manager"
 	@echo "  make shell-monitoring   Shell into monitoring API"
 	@echo "  make shell-ui           Shell into UI"
+	@echo ""
+	@echo "✅ Checks:"
+	@echo "  make check              Run ./check.sh (every area)"
+	@echo "  make lab-host           Set up the Linux lab host with Ansible"
 	@echo ""
 	@echo "🧹 Cleanup:"
 	@echo "  make clean              Stop and remove containers"
@@ -222,6 +226,18 @@ test-write:
 		exit 1; \
 	fi
 	@./test-write-operations.sh
+
+##############################################################################
+# Checks & lab host
+##############################################################################
+
+check:
+	@./check.sh
+
+# Needs MINI_PC_USER and MINI_PC_PASSWORD in the environment:
+#   set -a; . ~/secrets/mini-pc.env; set +a
+lab-host:
+	ansible-playbook -i ansible/inventory.yml ansible/lab-host.yml
 
 ##############################################################################
 # Logs

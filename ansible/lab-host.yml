@@ -1,0 +1,236 @@
+---
+# Sets up the Linux lab host declaratively, so nothing is installed by hand
+# there. Idempotent; `become` only on the tasks that need root.
+#
+#   set -a; . ~/secrets/mini-pc.env; set +a   # MINI_PC_USER, MINI_PC_PASSWORD
+#   make lab-host
+- name: Set up the lab host
+  hosts: lab_host
+  vars:
+    lab_apt_packages:
+      - git
+      - curl
+      - jq
+      - openssl
+      - shellcheck
+      - python3-venv
+      - python3-pip
+      - iproute2
+      - bridge-utils
+      - tcpdump
+      - net-tools
+      - iptables
+    # Open vSwitch is optional.
+    lab_install_openvswitch: false
+
+    containerlab_version: 0.83.0
+    lab_kernel_modules: [ip_tables, ip6_tables, veth, bridge, ip_gre, vxlan]
+    lab_sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv6.conf.all.disable_ipv6: "0"
+      fs.inotify.max_user_instances: "512"
+      fs.inotify.max_user_watches: "524288"
+
+    hadolint_version: 2.15.1
+    hadolint_sha256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
+
+    nvm_version: 0.41.0
+    nvm_install_sha256: 045932fe05f0d4247c946f2ec0ec4026dbfd8ce88a5f67ea28d8ea833227f48b
+    node_version: "26"
+    corepack_version: 0.29.4
+
+    lab_repo_url: https://github.com/jkast90/net_test_toy.git
+    lab_repo_dir: "{{ ansible_facts['env']['HOME'] }}/src/net_test_toy"
+
+  tasks:
+    - name: Install apt prerequisites
+      become: true
+      ansible.builtin.apt:
+        name: "{{ lab_apt_packages + (['openvswitch-switch'] if lab_install_openvswitch else []) }}"
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    # Docker is already on the host: install it only when it is missing.
+    - name: Check for Docker
+      ansible.builtin.command: docker --version
+      register: docker_present
+      changed_when: false
+      failed_when: false
+
+    - name: Install Docker when absent
+      become: true
+      ansible.builtin.apt:
+        name: docker.io
+        state: present
+      when: docker_present.rc != 0
+
+    - name: Docker is enabled and running
+      become: true
+      ansible.builtin.systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: User is in the docker group
+      become: true
+      ansible.builtin.user:
+        name: "{{ ansible_facts['user_id'] }}"
+        groups: docker
+        append: true
+
+    - name: Add the containerlab apt repository
+      become: true
+      ansible.builtin.deb822_repository:
+        # containerlab's documented `deb [trusted=yes] https://netdevops.fury.site/apt/ /`
+        name: containerlab
+        types: deb
+        uris: https://netdevops.fury.site/apt/
+        suites: /
+        trusted: true
+        state: present
+
+    - name: Install containerlab at the pinned version
+      become: true
+      ansible.builtin.apt:
+        name: containerlab={{ containerlab_version }}*
+        state: present
+        update_cache: true
+        allow_downgrade: true
+
+    - name: Load the kernel modules containerlab and the lab use, now and at boot
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/containerlab.conf
+        content: "{{ lab_kernel_modules | join('\n') }}\n"
+        mode: "0644"
+      notify: Load kernel modules
+
+    - name: Persist the sysctls
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/sysctl.d/99-containerlab.conf
+        content: |
+          {% for key, value in lab_sysctls.items() %}
+          {{ key }} = {{ value }}
+          {% endfor %}
+        mode: "0644"
+      notify: Apply sysctls
+
+    - name: Install hadolint, checksum verified
+      become: true
+      ansible.builtin.get_url:
+        url: https://github.com/hadolint/hadolint/releases/download/v{{ hadolint_version }}/hadolint-linux-x86_64
+        dest: /usr/local/bin/hadolint
+        checksum: sha256:{{ hadolint_sha256 }}
+        mode: "0755"
+
+    - name: Download the nvm installer, checksum verified
+      ansible.builtin.get_url:
+        url: https://raw.githubusercontent.com/nvm-sh/nvm/v{{ nvm_version }}/install.sh
+        dest: "{{ ansible_facts['env']['HOME'] }}/.nvm-install-{{ nvm_version }}.sh"
+        checksum: sha256:{{ nvm_install_sha256 }}
+        mode: "0700"
+
+    - name: Install nvm
+      ansible.builtin.command: bash {{ ansible_facts['env']['HOME'] }}/.nvm-install-{{ nvm_version }}.sh
+      args:
+        creates: "{{ ansible_facts['env']['HOME'] }}/.nvm/nvm.sh"
+
+    - name: Install Node and make it the default
+      ansible.builtin.shell: |
+        set -e
+        . "$HOME/.nvm/nvm.sh"
+        nvm install {{ node_version }}
+        nvm alias default {{ node_version }}
+      args:
+        executable: /bin/bash
+        creates: "{{ ansible_facts['env']['HOME'] }}/.nvm/alias/default"
+
+    # Node 26 has no corepack: install it, then enable the Yarn 4 shim (each
+    # package.json pins its own Yarn). npm 11 never writes a lockfile here;
+    # `npx npm@10` is fetched on demand where an npm 10 lockfile is needed.
+    - name: Install corepack and enable it
+      ansible.builtin.shell: |
+        set -e
+        . "$HOME/.nvm/nvm.sh"
+        npm install --global corepack@{{ corepack_version }}
+        corepack enable
+      args:
+        executable: /bin/bash
+        creates: "{{ ansible_facts['env']['HOME'] }}/.nvm/versions/node/*/lib/node_modules/corepack/package.json"
+
+    - name: Check for an existing clone
+      ansible.builtin.stat:
+        path: "{{ lab_repo_dir }}"
+      register: repo_before
+
+    - name: Check for the fresh-clone marker
+      ansible.builtin.stat:
+        path: "{{ lab_repo_dir }}.fresh"
+      register: repo_marker
+
+    - name: Move the clone made before the history rewrite aside, never deleting it
+      ansible.builtin.command: mv {{ lab_repo_dir }} {{ lab_repo_dir }}.old-{{ ansible_facts['date_time']['date'] }}
+      when: repo_before.stat.exists and not repo_marker.stat.exists
+      changed_when: true
+
+    - name: Make sure ~/src exists
+      ansible.builtin.file:
+        path: "{{ lab_repo_dir | dirname }}"
+        state: directory
+        mode: "0755"
+
+    - name: Clone the repo fresh on main
+      ansible.builtin.git:
+        repo: "{{ lab_repo_url }}"
+        dest: "{{ lab_repo_dir }}"
+        version: main
+        update: false
+
+    - name: Record the fresh clone
+      ansible.builtin.file:
+        path: "{{ lab_repo_dir }}.fresh"
+        state: touch
+        mode: "0644"
+        modification_time: preserve
+        access_time: preserve
+
+    - name: Create the UI's .env.local from .env.example when absent
+      ansible.builtin.copy:
+        src: "{{ lab_repo_dir }}/ui-net-test-toy/ui/.env.example"
+        dest: "{{ lab_repo_dir }}/ui-net-test-toy/ui/.env.local"
+        remote_src: true
+        force: false
+        mode: "0644"
+
+    - name: Make the dev certificates for this host when none exist
+      ansible.builtin.command: "{{ lab_repo_dir }}/ui-net-test-toy/ssl/make-dev-certs.sh {{ ansible_facts['hostname'] }}"
+      args:
+        creates: "{{ lab_repo_dir }}/ui-net-test-toy/ssl/fullchain.pem"
+
+    - name: Report the installed versions
+      ansible.builtin.shell: |
+        . "$HOME/.nvm/nvm.sh"
+        containerlab version
+        docker version
+        node -v
+      args:
+        executable: /bin/bash
+      register: lab_versions
+      changed_when: false
+
+    - name: Show the installed versions
+      ansible.builtin.debug:
+        var: lab_versions.stdout_lines
+
+  handlers:
+    - name: Load kernel modules
+      become: true
+      ansible.builtin.command: modprobe --all {{ lab_kernel_modules | join(' ') }}
+      changed_when: true
+
+    - name: Apply sysctls
+      become: true
+      ansible.builtin.command: sysctl --system
+      changed_when: true

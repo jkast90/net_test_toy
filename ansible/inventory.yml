@@ -1,4 +1,14 @@
+---
 all:
+  children:
+    lab_host:
+      hosts:
+        mini-pc.kast-dev.net:
+      vars:
+        # Credentials come from the environment, never from this file:
+        #   set -a; . ~/secrets/mini-pc.env; set +a
+        ansible_user: "{{ lookup('ansible.builtin.env', 'MINI_PC_USER') }}"
+        ansible_become_password: "{{ lookup('ansible.builtin.env', 'MINI_PC_PASSWORD') }}"
   hosts:
     raspberry_pi:
       ansible_host: 192.168.50.9
