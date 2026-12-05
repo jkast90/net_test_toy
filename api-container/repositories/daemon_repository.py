@@ -98,6 +98,15 @@ class DaemonRepository:
         cursor.execute("UPDATE daemons SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?", (status, name))
         self.conn.commit()
 
+    def set_desired_state(self, name: str, desired_state: str) -> None:
+        """'present': a container should exist for this definition; 'absent': kept, but its container is gone."""
+        cursor = self.conn.cursor()
+        cursor.execute(
+            "UPDATE daemons SET desired_state = ?, updated_at = CURRENT_TIMESTAMP WHERE name = ?",
+            (desired_state, name),
+        )
+        self.conn.commit()
+
     def update_position(self, name: str, x: float, y: float) -> None:
         cursor = self.conn.cursor()
         cursor.execute(

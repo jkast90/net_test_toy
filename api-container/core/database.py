@@ -150,6 +150,9 @@ class Database(BaseRepository):
     def update_daemon_status(self, name: str, status: str) -> None:
         return self._daemon_repo.update_status(name, status)
 
+    def set_daemon_desired_state(self, name: str, desired_state: str) -> None:
+        return self._daemon_repo.set_desired_state(name, desired_state)
+
     def update_daemon_position(self, name: str, x: float, y: float) -> None:
         return self._daemon_repo.update_position(name, x, y)
 
@@ -203,6 +206,9 @@ class Database(BaseRepository):
 
     def update_host_status(self, name: str, status: str) -> None:
         return self._host_repo.update_status(name, status)
+
+    def set_host_desired_state(self, name: str, desired_state: str) -> None:
+        return self._host_repo.set_desired_state(name, desired_state)
 
     def update_host_position(self, name: str, x: float, y: float) -> None:
         return self._host_repo.update_position(name, x, y)
