@@ -14,6 +14,16 @@ from .base import BaseManager, as_text, unless_stopped
 logger = logging.getLogger("container-api")
 
 
+# softflowd exports a flow only when it expires, and by default a TCP flow that ended with a FIN waits 300 s and an ICMP
+# or UDP flow 300 s, so a transfer first showed in the collector five minutes later. A lab wants them in seconds.
+SOFTFLOWD_TIMEOUTS = "-t maxlife=60 -t tcp.fin=10 -t tcp.rst=10 -t icmp=30 -t udp=30 -t general=30"
+
+
+def softflowd_command(interface: str, collector_ip: str, collector_port: int | str) -> str:
+    """The softflowd command that exports one interface's flows (NetFlow v5) to the collector."""
+    return f"softflowd -i {interface} -n {collector_ip}:{collector_port} -v 5 {SOFTFLOWD_TIMEOUTS} -d"
+
+
 class DaemonManager(BaseManager):
     """Manages BGP daemon containers (GoBGP, FRR, ExaBGP)"""
 
@@ -1008,7 +1018,7 @@ class DaemonManager(BaseManager):
                 # Start softflowd on ALL suitable interfaces
                 if interfaces:
                     for interface in interfaces:
-                        cmd = f"softflowd -i {interface} -n {collector_ip}:{collector_port} -v 5 -d"
+                        cmd = softflowd_command(interface, collector_ip, collector_port)
                         result = container.exec_run(cmd, detach=True)
                         logger.info(
                             f"[DaemonManager] Started softflowd on {daemon_name}:{interface} -> "

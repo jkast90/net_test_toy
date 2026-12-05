@@ -1,4 +1,4 @@
-"""configure-bmp is remembered in the database and applied again when a node is recreated."""
+"""What a re-created daemon gets back: its BMP session (remembered in the database) and NetFlow export."""
 
 import importlib
 from collections.abc import Iterator
@@ -106,3 +106,11 @@ def test_reset_networking_starts_netflow_export_only_when_it_is_not_running(
 
     assert result["results"]["errors"] == []
     assert started == ["frr1"] * restarts
+
+
+def test_softflowd_expires_ended_flows_in_seconds_not_minutes() -> None:
+    """A plain TCP transfer between two nodes reached the collector 5 minutes after it ended (softflowd's default)."""
+    command = load("managers.daemon_manager").softflowd_command("eth1", "192.168.70.20", 2055)
+    assert command.startswith("softflowd -i eth1 -n 192.168.70.20:2055 -v 5 ")
+    assert "-t tcp.fin=10" in command and "-t tcp.rst=10" in command and "-t maxlife=60" in command
+    assert command.endswith(" -d")
