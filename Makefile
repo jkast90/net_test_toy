@@ -117,7 +117,8 @@ setup: network-create build up
 
 network-create:
 	@echo "🌐 Creating lab network..."
-	@docker network create --subnet=192.168.70.0/24 netstream_lab_builder_network 2>/dev/null || echo "Network already exists"
+	@docker network inspect netstream_lab_builder_network >/dev/null 2>&1 \
+	  || docker network create --subnet=192.168.70.0/24 --gateway=192.168.70.1 netstream_lab_builder_network
 
 network-delete:
 	@echo "🗑️  Deleting lab network..."
@@ -131,7 +132,7 @@ network-info:
 # Service Management
 ##############################################################################
 
-up:
+up: network-create
 	@echo "🚀 Starting NetStream services (topology backend: $(TOPOLOGY_BACKEND))..."
 ifeq ($(TOPOLOGY_BACKEND),containerlab)
 	@scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),/srv/ntt/labs)" >/dev/null || { scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),/srv/ntt/labs)" | grep MISSING; echo "❌ This host is not ready for the containerlab backend: run 'make lab-host', or start with TOPOLOGY_BACKEND=docker make up"; exit 1; }
