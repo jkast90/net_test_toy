@@ -5,10 +5,12 @@ The container manager builds the lab (the BGP daemon and host containers and the
 
 | Backend | What it is | Where it runs |
 | --- | --- | --- |
-| `docker` (default) | The original code: containers and networks created with the Docker SDK. | Anywhere Docker runs: macOS, Linux, CI without privileges. |
-| `containerlab` | [containerlab](https://containerlab.dev) creates the containers and wires them; the manager keeps everything else. | Linux hosts (containerlab needs a Linux kernel). |
+| `docker` (default on macOS) | The original code: containers and networks created with the Docker SDK. | Anywhere Docker runs: macOS, Linux, CI without privileges. |
+| `containerlab` (default on Linux) | [containerlab](https://containerlab.dev) creates the containers and wires them; the manager keeps everything else. | Linux hosts (containerlab needs a Linux kernel). |
 
-Pick one with `TOPOLOGY_BACKEND` on the `container-manager` service. `GET /info` shows which one is running and, for
+Pick one with `TOPOLOGY_BACKEND` on the `container-manager` service. `make up` chooses **containerlab on Linux** and
+**docker elsewhere** (and refuses to start containerlab until `make clab-doctor` is satisfied); the service itself
+defaults to `docker` when the variable is unset, so bare `uvicorn` runs and the unit tests never need a lab host. `GET /info` shows which one is running and, for
 containerlab, the pinned version:
 
 ```json
@@ -16,7 +18,8 @@ containerlab, the pinned version:
 ```
 
 ```bash
-TOPOLOGY_BACKEND=containerlab make up   # adds docker-compose.containerlab.yml: the lab directory mount and the settings
+make up                                 # Linux: containerlab (adds docker-compose.containerlab.yml); elsewhere: docker
+TOPOLOGY_BACKEND=docker make up         # the rollback
 make clab-doctor                        # checks the host (kernel modules, runner image, lab directory)
 ```
 
@@ -85,7 +88,9 @@ Each is asserted by a test.
 | C-2 | The host loopback is applied by `ip addr replace` after start, not in the container command. |
 | N-8, N-10 | Data-network addresses come from the database (first free address when none is given) and interface names are stable. |
 | T-1 | Activating the running topology converges it and leaves unchanged nodes alone; `POST /topologies/{t}/activate?force_recreate=true` recreates every node. The Docker backend always recreates every node. |
-| T-2 | A stopped (paused) topology is resumed by re-creating the nodes: same names, addresses and ports, new containers. |
+| T-2 | A paused topology (`POST /topologies/{t}/stop`) has its nodes removed, because containerlab cannot re-wire a stopped node and the reconcile loop would restart it; definitions stay and activate re-creates the nodes with the same names, addresses and ports. |
+| C-4 | A host's data-network membership is recorded when it is connected, so a restarted host gets its data address back (the Docker path records daemons only). |
+| N-4 | A node's management address is the database address, set by containerlab. |
 | M-2 | Taps on networks the lab wired are sidecar nodes of the lab (`network-mode: container:<target>`, recreated with their target). Taps on the management network keep using the Docker-run code. |
 
 ## External networks (the physical LAN)
@@ -124,7 +129,9 @@ mounts the lab directory is only used with `TOPOLOGY_BACKEND=containerlab`.
 `make lab-host` (`ansible/lab-host.yml`) sets up a Linux host: the pinned containerlab `.deb` (checksum-verified,
 held), the kernel modules and sysctls, `/srv/ntt/labs` and the interface-wait wrapper, and the runner image.
 `make clab-doctor` reports what is missing. The version is pinned (0.83.0): `deploy`'s reconcile is young, so upgrade
-by changing the pin after the live suite passes (`api-container/tests/live`, [PARITY.md](../PARITY.md)).
+by changing the pin after the live suite passes (`api-container/tests/live`, [PARITY.md](../PARITY.md)). Until the
+play has created `/srv/ntt/labs`, set `NTT_LABS_DIR` to a directory you own and put `scripts/clab-wait-intfs.sh` in
+its `support/` subdirectory (that is how the live suite was run on the lab host).
 
 ## Operating it by hand
 

@@ -90,13 +90,14 @@ Open http://localhost:3000 in your browser.
                     Docker Networks
 ```
 
-The container manager builds the lab through a **topology backend**: `docker` (the default; Docker SDK, runs
-anywhere, including macOS) or `containerlab` (Linux hosts; [containerlab](https://containerlab.dev) creates and wires the
+The container manager builds the lab through a **topology backend**: `docker` (the Docker SDK; runs
+anywhere, including macOS, and is the default there) or `containerlab` (the default on Linux hosts; [containerlab](https://containerlab.dev) creates and wires the
 nodes, the manager keeps everything else). Both produce the same containers (names, labels, ports), so the UI, the
 monitoring service and the in-container configuration do not change. Select it with `TOPOLOGY_BACKEND`:
 
 ```bash
-TOPOLOGY_BACKEND=containerlab make up   # Linux only; `make lab-host` prepares the host, `make clab-doctor` checks it
+make up                                 # containerlab on Linux (`make lab-host` prepares the host, `make clab-doctor` checks it)
+TOPOLOGY_BACKEND=docker make up         # the Docker SDK backend; the default elsewhere (macOS)
 ```
 
 How it works, the differences, the fallbacks and macOS: [docs/containerlab.md](docs/containerlab.md). Test status of each

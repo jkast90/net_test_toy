@@ -4,8 +4,10 @@
 # Auto-detect docker compose vs docker-compose
 COMPOSE_BIN := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; else echo "docker-compose"; fi)
 COMPOSE_FILE := docker-compose.yml
-# TOPOLOGY_BACKEND=containerlab adds the override that mounts the lab directory and selects the backend
-TOPOLOGY_BACKEND ?= docker
+# The topology backend: containerlab on Linux hosts (the parity suite passes on both backends, see PARITY.md), docker
+# elsewhere (containerlab needs a Linux kernel). `TOPOLOGY_BACKEND=docker make up` is the rollback.
+# containerlab adds the override that mounts the lab directory and selects the backend.
+TOPOLOGY_BACKEND ?= $(if $(filter Linux,$(shell uname -s)),containerlab,docker)
 ifeq ($(TOPOLOGY_BACKEND),containerlab)
 COMPOSE_FILES := -f docker-compose.yml -f docker-compose.containerlab.yml
 else
@@ -130,7 +132,10 @@ network-info:
 ##############################################################################
 
 up:
-	@echo "🚀 Starting NetStream services..."
+	@echo "🚀 Starting NetStream services (topology backend: $(TOPOLOGY_BACKEND))..."
+ifeq ($(TOPOLOGY_BACKEND),containerlab)
+	@scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),/srv/ntt/labs)" >/dev/null || { scripts/clab-doctor.sh "$(or $(NTT_LABS_DIR),/srv/ntt/labs)" | grep MISSING; echo "❌ This host is not ready for the containerlab backend: run 'make lab-host', or start with TOPOLOGY_BACKEND=docker make up"; exit 1; }
+endif
 	$(DOCKER_COMPOSE) up -d
 	@sleep 3
 	@$(MAKE) --no-print-directory status
