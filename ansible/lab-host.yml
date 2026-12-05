@@ -23,13 +23,50 @@
     # Open vSwitch is optional.
     lab_install_openvswitch: false
 
+    # containerlab: pinned (the apply/reconcile engine is young, see docs/containerlab.md). The sha256 is the
+    # GitHub release asset digest of the .deb.
     containerlab_version: 0.83.0
-    lab_kernel_modules: [ip_tables, ip6_tables, veth, bridge, ip_gre, vxlan]
+    containerlab_deb_sha256: 679bce04e29f9f96784b6415d04675bb57ab52ffac3a63277f6157ee3635b998
+    # The manager runs containerlab through this ephemeral runner image (same version as the deb).
+    containerlab_runner_image: ghcr.io/srl-labs/clab:{{ containerlab_version }}
+    # Lab state: topology files and clab-<lab> directories. Bind-mounted at the SAME absolute path into the
+    # manager and the runner container, because bind sources are host paths as the Docker daemon sees them.
+    ntt_labs_dir: /srv/ntt/labs
+
+    # Kernel modules, from containerlab's docs and the lab's own features (nothing else is loaded).
+    #   veth, bridge          links and the Docker/containerlab bridges (containerlab "kind: bridge")
+    #   br_netfilter          Docker's bridge firewalling; containerlab adds FORWARD rules for bridges it attaches
+    #   ip_tables, ip6_tables the iptables rules containerlab and Docker add (nf_tables backend on Ubuntu 24.04)
+    #   vxlan                 containerlab vxlan links and `tools vxlan create`
+    #   macvlan, dummy        macvlan links (external networks) and dummy links
+    #   8021q                 VLAN sub-interfaces as macvlan parents
+    #   sch_netem             `containerlab tools netem` and link impairments
+    #   ip_gre, gre           GRE tunnels created inside nodes (`ip tunnel add ... mode gre`)
+    #   ip_vti, esp4, af_key  IPsec: route-based VTI tunnels with StrongSwan inside the frr-unified nodes
+    lab_kernel_modules:
+      - veth
+      - bridge
+      - br_netfilter
+      - ip_tables
+      - ip6_tables
+      - vxlan
+      - macvlan
+      - dummy
+      - 8021q
+      - sch_netem
+      - ip_gre
+      - gre
+      - ip_vti
+      - esp4
+      - af_key
+    # Sysctls. containerlab's install page asks that IPv6 not be disabled; the labs route between containers, so
+    # forwarding stays on (Docker sets it too; stated here so a Docker change cannot turn it off). The inotify
+    # limits that an earlier draft carried are not in containerlab's docs and are dropped.
     lab_sysctls:
       net.ipv4.ip_forward: "1"
       net.ipv6.conf.all.disable_ipv6: "0"
-      fs.inotify.max_user_instances: "512"
-      fs.inotify.max_user_watches: "524288"
+    # macvlan parent for external networks: a wired NIC (macvlan does not work on Wi-Fi). Only reported on.
+    ntt_external_parent_interface: dongle0
 
     hadolint_version: 2.15.1
     hadolint_sha256: c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507
@@ -79,24 +116,89 @@
         groups: docker
         append: true
 
-    - name: Add the containerlab apt repository
+    - name: Remove the unsigned containerlab apt repository an earlier run added
       become: true
       ansible.builtin.deb822_repository:
-        # containerlab's documented `deb [trusted=yes] https://netdevops.fury.site/apt/ /`
         name: containerlab
-        types: deb
-        uris: https://netdevops.fury.site/apt/
-        suites: /
-        trusted: true
-        state: present
+        state: absent
 
-    - name: Install containerlab at the pinned version
+    - name: Read the installed containerlab version (empty when absent)
+      ansible.builtin.command: dpkg-query -W -f='${Version}' containerlab
+      register: clab_installed
+      changed_when: false
+      failed_when: false
+
+    - name: Let containerlab change version when it differs from the pin
+      become: true
+      ansible.builtin.dpkg_selections:
+        name: containerlab
+        selection: install
+      when: clab_installed.stdout != '' and not clab_installed.stdout.startswith(containerlab_version)
+
+    - name: Download the pinned containerlab .deb, checksum verified
+      ansible.builtin.get_url:
+        url: https://github.com/srl-labs/containerlab/releases/download/v{{ containerlab_version }}/containerlab_{{ containerlab_version }}_linux_amd64.deb
+        dest: "{{ ansible_facts['env']['HOME'] }}/.containerlab_{{ containerlab_version }}_linux_amd64.deb"
+        checksum: sha256:{{ containerlab_deb_sha256 }}
+        mode: "0644"
+      when: not clab_installed.stdout.startswith(containerlab_version)
+
+    - name: Install containerlab (creates the clab_admins group, sets the SUID bit)
       become: true
       ansible.builtin.apt:
-        name: containerlab={{ containerlab_version }}*
+        deb: "{{ ansible_facts['env']['HOME'] }}/.containerlab_{{ containerlab_version }}_linux_amd64.deb"
         state: present
-        update_cache: true
-        allow_downgrade: true
+      when: not clab_installed.stdout.startswith(containerlab_version)
+
+    - name: Hold containerlab at the pin so an apt upgrade cannot move it
+      become: true
+      ansible.builtin.dpkg_selections:
+        name: containerlab
+        selection: hold
+
+    - name: Allow the operator to run clab commands without sudo (membership is root-equivalent, like docker)
+      become: true
+      ansible.builtin.user:
+        name: "{{ ansible_facts['user_id'] }}"
+        groups: clab_admins
+        append: true
+
+    - name: Create the lab state directories
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ ntt_labs_dir }}"
+        - "{{ ntt_labs_dir }}/support"
+
+    - name: Install the interface-wait wrapper every lab node runs its entrypoint through
+      become: true
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/clab-wait-intfs.sh"
+        dest: "{{ ntt_labs_dir }}/support/clab-wait-intfs.sh"
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Pull the containerlab runner image
+      ansible.builtin.command: docker pull {{ containerlab_runner_image }}
+      register: runner_pull
+      changed_when: "'Downloaded newer image' in runner_pull.stdout"
+
+    - name: Look for the macvlan parent interface
+      ansible.builtin.stat:
+        path: /sys/class/net/{{ ntt_external_parent_interface }}
+      register: external_parent
+
+    - name: Report the macvlan parent interface (nothing is changed)
+      ansible.builtin.debug:
+        msg: >-
+          {{ ntt_external_parent_interface }}:
+          {{ 'present' if external_parent.stat.exists else 'missing: plug in the USB NIC before deploying external networks' }}
 
     - name: Load the kernel modules containerlab and the lab use, now and at boot
       become: true
@@ -160,41 +262,47 @@
         executable: /bin/bash
         creates: "{{ ansible_facts['env']['HOME'] }}/.nvm/versions/node/*/lib/node_modules/corepack/package.json"
 
-    - name: Check for an existing clone
-      ansible.builtin.stat:
-        path: "{{ lab_repo_dir }}"
-      register: repo_before
-
-    - name: Check for the fresh-clone marker
-      ansible.builtin.stat:
-        path: "{{ lab_repo_dir }}.fresh"
-      register: repo_marker
-
-    - name: Move the clone made before the history rewrite aside, never deleting it
-      ansible.builtin.command: mv {{ lab_repo_dir }} {{ lab_repo_dir }}.old-{{ ansible_facts['date_time']['date'] }}
-      when: repo_before.stat.exists and not repo_marker.stat.exists
-      changed_when: true
-
+    # The clone: pulled fast-forward when its origin and history are right; otherwise cloned to a temporary
+    # name, the old one moved aside (never deleted) and the new one renamed into place.
     - name: Make sure ~/src exists
       ansible.builtin.file:
         path: "{{ lab_repo_dir | dirname }}"
         state: directory
         mode: "0755"
 
-    - name: Clone the repo fresh on main
+    - name: Fast-forward the existing clone, or learn that it has to be replaced
+      ansible.builtin.script: "{{ playbook_dir }}/../scripts/lab-repo-sync.sh {{ lab_repo_url }} {{ lab_repo_dir }}"
+      register: repo_sync
+      changed_when: repo_sync.stdout | trim == 'updated'
+      failed_when: repo_sync.rc not in [0, 3]
+
+    - name: Look at the existing directory
+      ansible.builtin.stat:
+        path: "{{ lab_repo_dir }}"
+      register: repo_dir
+      when: repo_sync.rc == 3
+
+    - name: Clone origin/main to a temporary name
       ansible.builtin.git:
         repo: "{{ lab_repo_url }}"
-        dest: "{{ lab_repo_dir }}"
+        dest: "{{ lab_repo_dir }}.new"
         version: main
-        update: false
+      when: repo_sync.rc == 3
 
-    - name: Record the fresh clone
+    - name: Move the wrong clone aside, never deleting it
+      ansible.builtin.command: mv {{ lab_repo_dir }} {{ lab_repo_dir }}.old-{{ ansible_facts['date_time']['iso8601_basic_short'] }}
+      changed_when: true
+      when: repo_sync.rc == 3 and repo_dir.stat.exists
+
+    - name: Put the new clone in place
+      ansible.builtin.command: mv {{ lab_repo_dir }}.new {{ lab_repo_dir }}
+      changed_when: true
+      when: repo_sync.rc == 3
+
+    - name: Remove the marker an earlier version of this playbook left behind
       ansible.builtin.file:
         path: "{{ lab_repo_dir }}.fresh"
-        state: touch
-        mode: "0644"
-        modification_time: preserve
-        access_time: preserve
+        state: absent
 
     - name: Create the UI's .env.local from .env.example when absent
       ansible.builtin.copy:
