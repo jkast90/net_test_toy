@@ -142,6 +142,11 @@ class Database(BaseRepository):
     def list_daemons(self, topology_name: str | None = None) -> list[dict[str, Any]]:
         return self._daemon_repo.list_all(topology_name)
 
+    def update_daemon(
+        self, name: str, asn: int | None = None, router_id: str | None = None, ip_address: str | None = None
+    ) -> None:
+        return self._daemon_repo.update(name, asn, router_id, ip_address)
+
     def update_daemon_status(self, name: str, status: str) -> None:
         return self._daemon_repo.update_status(name, status)
 
@@ -164,6 +169,9 @@ class Database(BaseRepository):
 
     def remove_daemon_network(self, daemon_name: str, network_name: str) -> None:
         return self._daemon_repo.remove_network(daemon_name, network_name)
+
+    def delete_daemon_networks(self, daemon_name: str) -> None:
+        return self._daemon_repo.remove_all_networks(daemon_name)
 
     def list_daemon_networks(self, topology_name: str | None = None) -> list[dict[str, Any]]:
         return self._daemon_repo.list_networks(topology_name)
@@ -509,30 +517,30 @@ class Database(BaseRepository):
         tap_name: str,
         topology_name: str,
         container_name: str,
-        interface_name: str,
+        network_name: str,
         collector_ip: str,
         collector_port: int = 2055,
         netflow_version: int = 5,
     ) -> None:
         return self._tap_repo.create(
-            tap_name, topology_name, container_name, interface_name, collector_ip, collector_port, netflow_version
+            tap_name, topology_name, container_name, network_name, collector_ip, collector_port, netflow_version
         )
 
-    def get_topology_tap(self, topology_name: str, container_name: str, interface_name: str) -> dict[str, Any] | None:
-        return self._tap_repo.get(topology_name, container_name, interface_name)
+    def get_topology_tap(self, topology_name: str, container_name: str, network_name: str) -> dict[str, Any] | None:
+        return self._tap_repo.get(topology_name, container_name, network_name)
 
     def list_topology_taps(
         self, topology_name: str | None = None, container_name: str | None = None
     ) -> list[dict[str, Any]]:
         return self._tap_repo.list_all(topology_name, container_name)
 
-    def delete_topology_tap(self, topology_name: str, container_name: str, interface_name: str) -> None:
-        return self._tap_repo.delete(topology_name, container_name, interface_name)
+    def delete_topology_tap(self, topology_name: str, container_name: str, network_name: str) -> None:
+        return self._tap_repo.delete(topology_name, container_name, network_name)
 
     def update_topology_tap_status(
-        self, topology_name: str, container_name: str, interface_name: str, status: str
+        self, topology_name: str, container_name: str, network_name: str, status: str
     ) -> None:
-        return self._tap_repo.update_status(topology_name, container_name, interface_name, status)
+        return self._tap_repo.update_status(topology_name, container_name, network_name, status)
 
     # ========================================================================
     # External Node Methods (delegated to NodeRepository)

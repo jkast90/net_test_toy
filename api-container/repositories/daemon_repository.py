@@ -123,6 +123,23 @@ class DaemonRepository:
             self.conn.commit()
             logger.info(f"Daemon '{name}' properties updated")
 
+    def update(
+        self, name: str, asn: int | None = None, router_id: str | None = None, ip_address: str | None = None
+    ) -> None:
+        """Update the ASN, router id and address of a daemon; None leaves a field as it is."""
+        fields = {"asn": asn, "router_id": router_id, "ip_address": ip_address}
+        changes = {column: value for column, value in fields.items() if value is not None}
+        if not changes:
+            return
+        assignments = ", ".join(f"{column} = ?" for column in changes)
+        cursor = self.conn.cursor()
+        cursor.execute(
+            f"UPDATE daemons SET {assignments}, updated_at = CURRENT_TIMESTAMP WHERE name = ?",
+            (*changes.values(), name),
+        )
+        self.conn.commit()
+        logger.info(f"Daemon '{name}' updated")
+
     def delete(self, name: str) -> None:
         cursor = self.conn.cursor()
         cursor.execute("DELETE FROM daemons WHERE name = ?", (name,))
@@ -163,6 +180,11 @@ class DaemonRepository:
         cursor.execute(
             "DELETE FROM daemon_networks WHERE daemon_name = ? AND network_name = ?", (daemon_name, network_name)
         )
+        self.conn.commit()
+
+    def remove_all_networks(self, daemon_name: str) -> None:
+        cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM daemon_networks WHERE daemon_name = ?", (daemon_name,))
         self.conn.commit()
 
     def list_networks(self, topology_name: str | None = None) -> list[dict[str, Any]]:

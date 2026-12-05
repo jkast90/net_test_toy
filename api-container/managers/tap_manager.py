@@ -379,7 +379,7 @@ class TapManager(BaseManager):
             if self.db:
                 active_topology = self.db.get_active_topology()
                 if active_topology:
-                    tap_config = self.db.tap.get(active_topology["name"], container_name, network_name)
+                    tap_config = self.db.get_topology_tap(active_topology["name"], container_name, network_name)
 
             # Use DB config if available, otherwise use provided params
             if tap_config:
