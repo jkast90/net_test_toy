@@ -3,7 +3,7 @@
  * Handles all API operations for container/daemon/host/network/tunnel management
  */
 
-import { fetchWrapper } from '../../utils/fetchWrapper';
+import { fetchWrapper } from "../../utils/fetchWrapper";
 
 export interface Daemon {
   name: string;
@@ -93,9 +93,9 @@ class ContainerManagerService {
    */
   async createNetwork(baseUrl: string, params: NetworkCreateParams): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/networks`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
     });
   }
 
@@ -104,7 +104,7 @@ class ContainerManagerService {
    */
   async deleteNetwork(baseUrl: string, networkName: string): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/networks/${networkName}`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
   }
 
@@ -118,11 +118,7 @@ class ContainerManagerService {
   /**
    * Create a GRE tunnel between two containers
    */
-  async createGreTunnel(
-    baseUrl: string,
-    containerName: string,
-    params: GreTunnelCreateParams
-  ): Promise<void> {
+  async createGreTunnel(baseUrl: string, containerName: string, params: GreTunnelCreateParams): Promise<void> {
     const searchParams = new URLSearchParams();
     Object.entries(params).forEach(([key, value]) => {
       if (value !== undefined && value !== null) {
@@ -130,10 +126,9 @@ class ContainerManagerService {
       }
     });
 
-    return fetchWrapper<void>(
-      `${baseUrl}/containers/${containerName}/tunnels?${searchParams.toString()}`,
-      { method: 'POST' }
-    );
+    return fetchWrapper<void>(`${baseUrl}/containers/${containerName}/tunnels?${searchParams.toString()}`, {
+      method: "POST",
+    });
   }
 
   /**
@@ -169,9 +164,9 @@ class ContainerManagerService {
    */
   async createDaemon(baseUrl: string, params: any): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/daemons`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
     });
   }
 
@@ -180,31 +175,35 @@ class ContainerManagerService {
    */
   async deleteDaemon(baseUrl: string, name: string): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/daemons/${name}`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
   }
 
   /**
    * Update a daemon (daemon must be stopped)
    */
-  async updateDaemon(baseUrl: string, name: string, params: {
-    asn?: number;
-    router_id?: string;
-    ip_address?: string;
-  }): Promise<void> {
+  async updateDaemon(
+    baseUrl: string,
+    name: string,
+    params: {
+      asn?: number;
+      router_id?: string;
+      ip_address?: string;
+    },
+  ): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/daemons/${name}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
     });
   }
 
   /**
    * Control daemon (start/stop/restart)
    */
-  async controlDaemon(baseUrl: string, name: string, action: 'start' | 'stop' | 'restart'): Promise<void> {
+  async controlDaemon(baseUrl: string, name: string, action: "start" | "stop" | "restart"): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/daemons/${name}/${action}`, {
-      method: 'POST'
+      method: "POST",
     });
   }
 
@@ -213,9 +212,9 @@ class ContainerManagerService {
    */
   async createHost(baseUrl: string, params: any): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/hosts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
     });
   }
 
@@ -224,24 +223,28 @@ class ContainerManagerService {
    */
   async deleteHost(baseUrl: string, name: string): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/hosts/${name}`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
   }
 
   /**
    * Update a host
    */
-  async updateHost(baseUrl: string, name: string, params: {
-    gateway_daemon?: string;
-    gateway_ip?: string;
-    loopback_ip?: string;
-    loopback_network?: string;
-    container_ip?: string;
-  }): Promise<void> {
+  async updateHost(
+    baseUrl: string,
+    name: string,
+    params: {
+      gateway_daemon?: string;
+      gateway_ip?: string;
+      loopback_ip?: string;
+      loopback_network?: string;
+      container_ip?: string;
+    },
+  ): Promise<void> {
     return fetchWrapper<void>(`${baseUrl}/hosts/${name}`, {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(params)
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
     });
   }
 
@@ -266,7 +269,7 @@ class ContainerManagerService {
               host_id: host.id,
               host_name: host.name,
               name: daemon.name,
-              type: 'daemon'
+              type: "daemon",
             });
           }
 
@@ -277,7 +280,7 @@ class ContainerManagerService {
               host_id: host.id,
               host_name: host.name,
               name: hostContainer.name,
-              type: 'host'
+              type: "host",
             });
           }
 
@@ -286,11 +289,11 @@ class ContainerManagerService {
           console.error(`Failed to fetch containers from ${host.name}:`, error);
           return { host, containers: [] };
         }
-      })
+      }),
     );
 
     return results
-      .filter((result) => result.status === 'fulfilled')
+      .filter((result) => result.status === "fulfilled")
       .map((result) => (result as PromiseFulfilledResult<any>).value);
   }
 
@@ -311,7 +314,7 @@ class ContainerManagerService {
             console.error(`Failed to fetch networks from ${host.id}:`, err);
             networksMap[host.id] = [];
           }
-        })
+        }),
     );
 
     return networksMap;
@@ -320,10 +323,7 @@ class ContainerManagerService {
   /**
    * Fetch GRE tunnels from multiple hosts
    */
-  async getGreTunnelsFromHosts(
-    hosts: Array<{ url: string; id: string; enabled: boolean }>,
-    selectedHostIds: string[]
-  ) {
+  async getGreTunnelsFromHosts(hosts: Array<{ url: string; id: string; enabled: boolean }>, selectedHostIds: string[]) {
     const greTunnelsMap: Record<string, GreTunnel[]> = {};
 
     await Promise.all(
@@ -337,7 +337,7 @@ class ContainerManagerService {
             console.error(`Failed to fetch GRE tunnels from ${host.id}:`, err);
             greTunnelsMap[host.id] = [];
           }
-        })
+        }),
     );
 
     return greTunnelsMap;

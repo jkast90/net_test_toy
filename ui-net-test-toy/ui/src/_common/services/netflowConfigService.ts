@@ -1,5 +1,5 @@
 // NetFlow Configuration Service - Handles NetFlow configuration operations
-import { fetchWrapper } from '../utils/fetchWrapper';
+import { fetchWrapper } from "../utils/fetchWrapper";
 
 export interface NetFlowConfig {
   address: string;
@@ -16,21 +16,18 @@ export interface NetFlowConfigResult {
 
 class NetFlowConfigService {
   // Configure NetFlow on a single target
-  async configureNetFlow(
-    clientUrl: string,
-    config: NetFlowConfig
-  ): Promise<void> {
+  async configureNetFlow(clientUrl: string, config: NetFlowConfig): Promise<void> {
     await fetchWrapper(`${clientUrl}/netflow`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
     });
   }
 
   // Configure NetFlow on multiple targets
   async configureNetFlowOnTargets(
     targets: Array<{ client: { baseUrl: string; name: string } }>,
-    config: NetFlowConfig
+    config: NetFlowConfig,
   ): Promise<{
     success: number;
     failed: number;
@@ -49,57 +46,47 @@ class NetFlowConfigService {
           success++;
           results.push({
             clientName: target.client.name,
-            success: true
+            success: true,
           });
         } catch (err) {
           failed++;
-          const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+          const errorMessage = err instanceof Error ? err.message : "Unknown error";
           errors.push(`${target.client.name}: ${errorMessage}`);
           results.push({
             clientName: target.client.name,
             success: false,
-            error: errorMessage
+            error: errorMessage,
           });
         }
-      })
+      }),
     );
 
     return { success, failed, errors, results };
   }
 
   // Enable NetFlow on a daemon
-  async enableNetFlow(
-    hostUrl: string,
-    daemonName: string,
-    config: NetFlowConfig
-  ): Promise<void> {
+  async enableNetFlow(hostUrl: string, daemonName: string, config: NetFlowConfig): Promise<void> {
     await fetchWrapper(`${hostUrl}/daemons/${daemonName}/netflow`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
     });
   }
 
   // Disable NetFlow on a daemon
-  async disableNetFlow(
-    hostUrl: string,
-    daemonName: string
-  ): Promise<void> {
+  async disableNetFlow(hostUrl: string, daemonName: string): Promise<void> {
     await fetchWrapper(`${hostUrl}/daemons/${daemonName}/netflow`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
   }
 
   // Get NetFlow configuration for a daemon
-  async getNetFlowConfig(
-    hostUrl: string,
-    daemonName: string
-  ): Promise<NetFlowConfig | null> {
+  async getNetFlowConfig(hostUrl: string, daemonName: string): Promise<NetFlowConfig | null> {
     try {
       return await fetchWrapper(`${hostUrl}/daemons/${daemonName}/netflow`);
     } catch (error) {
       // 404 means no configuration exists
-      if (error instanceof Error && error.message.startsWith('404')) {
+      if (error instanceof Error && error.message.startsWith("404")) {
         return null;
       }
       console.warn(`Failed to get NetFlow config for ${daemonName}:`, error);
@@ -108,14 +95,10 @@ class NetFlowConfigService {
   }
 
   // Build configuration message
-  buildConfigurationMessage(results: {
-    success: number;
-    failed: number;
-    errors: string[];
-  }): string {
+  buildConfigurationMessage(results: { success: number; failed: number; errors: string[] }): string {
     let message = `Configured ${results.success} daemon(s) successfully`;
     if (results.failed > 0) {
-      message += `, ${results.failed} failed: ${results.errors.join(', ')}`;
+      message += `, ${results.failed} failed: ${results.errors.join(", ")}`;
     }
     return message;
   }

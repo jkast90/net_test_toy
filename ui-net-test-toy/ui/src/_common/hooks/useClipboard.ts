@@ -3,7 +3,7 @@
  * Provides copy-to-clipboard functionality with success/error feedback
  */
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback } from "react";
 
 export interface UseClipboardOptions {
   /** Duration in ms to show success state (default: 2000) */
@@ -62,7 +62,7 @@ export const useClipboard = (options?: UseClipboardOptions): UseClipboardReturn 
 
         return true;
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : 'Failed to copy to clipboard';
+        const errorMessage = err instanceof Error ? err.message : "Failed to copy to clipboard";
         setError(errorMessage);
         onError?.(err instanceof Error ? err : new Error(errorMessage));
         return false;
@@ -70,7 +70,7 @@ export const useClipboard = (options?: UseClipboardOptions): UseClipboardReturn 
         setCopying(false);
       }
     },
-    [successDuration, onSuccess, onError]
+    [successDuration, onSuccess, onError],
   );
 
   const copyJSON = useCallback(
@@ -79,13 +79,13 @@ export const useClipboard = (options?: UseClipboardOptions): UseClipboardReturn 
         const jsonString = JSON.stringify(obj, null, indent);
         return await copy(jsonString);
       } catch (err) {
-        const errorMessage = 'Failed to serialize object to JSON';
+        const errorMessage = "Failed to serialize object to JSON";
         setError(errorMessage);
         onError?.(new Error(errorMessage));
         return false;
       }
     },
-    [copy, onError]
+    [copy, onError],
   );
 
   return {
@@ -94,6 +94,6 @@ export const useClipboard = (options?: UseClipboardOptions): UseClipboardReturn 
     error,
     copy,
     copyJSON,
-    reset
+    reset,
   };
 };

@@ -1,8 +1,8 @@
-import { useEffect } from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { syncLocalDaemons } from '../store/connectionSlice';
-import { selectEnabledManagedHosts } from '../store/labManagerSelectors';
-import { labManagerService } from '../services/labManager/labManagerService';
+import { useEffect } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { syncLocalDaemons } from "../store/connectionSlice";
+import { selectEnabledManagedHosts } from "../store/labManagerSelectors";
+import { labManagerService } from "../services/labManager/labManagerService";
 
 /**
  * Hook to auto-discover local daemons from Lab Manager API(s)
@@ -17,7 +17,7 @@ export function useLocalDaemonDiscovery() {
     const syncDaemons = async () => {
       try {
         if (enabledHosts.length === 0) {
-          console.log('[useLocalDaemonDiscovery] No enabled Lab Manager hosts found');
+          console.log("[useLocalDaemonDiscovery] No enabled Lab Manager hosts found");
           dispatch(syncLocalDaemons([]));
           return;
         }
@@ -29,14 +29,13 @@ export function useLocalDaemonDiscovery() {
 
         // Combine all daemons from successful results
         const allDaemons = results
-          .filter(result => result.status === 'connected')
-          .flatMap(result => result.daemons);
+          .filter((result) => result.status === "connected")
+          .flatMap((result) => result.daemons);
 
         // console.log('[useLocalDaemonDiscovery] Total daemons discovered:', allDaemons.length);
         dispatch(syncLocalDaemons(allDaemons));
-
       } catch (err) {
-        console.error('[useLocalDaemonDiscovery] Error syncing daemons:', err);
+        console.error("[useLocalDaemonDiscovery] Error syncing daemons:", err);
         dispatch(syncLocalDaemons([]));
       }
     };

@@ -1,13 +1,13 @@
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { topologyService } from '../services/topology/topologyService';
-import type { Topology, TopologyDetails, TopologyMutationResult } from '../services/topology/types';
+import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { topologyService } from "../services/topology/topologyService";
+import type { Topology, TopologyDetails, TopologyMutationResult } from "../services/topology/types";
 
 // Helper function to build activation message
 const buildActivationMessage = (name: string, result: TopologyMutationResult): string => {
   if (result.success) {
     return `Topology "${name}" activated successfully`;
   }
-  return result.error || 'Failed to activate topology';
+  return result.error || "Failed to activate topology";
 };
 
 export interface TopologyState {
@@ -50,47 +50,56 @@ const initialState: TopologyState = {
   error: null,
   detailsError: null,
   successMessage: null,
-  currentHostUrl: ''
+  currentHostUrl: "",
 };
 
 // Async thunks
 export const fetchTopologies = createAsyncThunk(
-  'topology/fetchAll',
+  "topology/fetchAll",
   async ({ hostUrl }: { hostUrl: string; suppressLogs?: boolean }) => {
     const topologies = await topologyService.getTopologies(hostUrl);
     const activeTopology = await topologyService.getActiveTopology(hostUrl);
     return { topologies, activeTopology };
-  }
+  },
 );
 
 export const fetchTopologyDetails = createAsyncThunk(
-  'topology/fetchDetails',
+  "topology/fetchDetails",
   async ({ hostUrl, name }: { hostUrl: string; name: string; suppressLogs?: boolean }) => {
     const details = await topologyService.getTopologyDetails(name, hostUrl);
     return { name, details };
-  }
+  },
 );
 
 export const createTopology = createAsyncThunk(
-  'topology/create',
-  async ({ hostUrl, name, description }: { hostUrl: string; name: string; description: string; managementNetwork?: string }) => {
+  "topology/create",
+  async ({
+    hostUrl,
+    name,
+    description,
+  }: {
+    hostUrl: string;
+    name: string;
+    description: string;
+    managementNetwork?: string;
+  }) => {
     const result = await topologyService.createTopology({ name, description }, hostUrl);
     if (!result.success) {
-      throw new Error(result.error || 'Failed to create topology');
+      throw new Error(result.error || "Failed to create topology");
     }
     // Refetch all topologies after creation
     const topologies = await topologyService.getTopologies(hostUrl);
     const activeTopology = await topologyService.getActiveTopology(hostUrl);
     return { topologies, activeTopology, createdName: name };
-  }
+  },
 );
 
 export const activateTopology = createAsyncThunk(
-  'topology/activate',
+  "topology/activate",
   async ({ hostUrl, name }: { hostUrl: string; name: string }) => {
     const result = await topologyService.activateTopology(name, hostUrl);
     if (!result.success) {
-      throw new Error(result.error || 'Failed to activate topology');
+      throw new Error(result.error || "Failed to activate topology");
     }
     // Refetch all topologies and details after activation
     const topologies = await topologyService.getTopologies(hostUrl);
@@ -102,27 +111,27 @@ export const activateTopology = createAsyncThunk(
       activeTopology,
       activatedName: name,
       activationResult: result,
-      details
+      details,
     };
-  }
+  },
 );
 
 export const deleteTopology = createAsyncThunk(
-  'topology/delete',
+  "topology/delete",
   async ({ hostUrl, name }: { hostUrl: string; name: string }) => {
     const result = await topologyService.deleteTopology(name, hostUrl);
     if (!result.success) {
-      throw new Error(result.error || 'Failed to delete topology');
+      throw new Error(result.error || "Failed to delete topology");
     }
     // Refetch all topologies after deletion
     const topologies = await topologyService.getTopologies(hostUrl);
     const activeTopology = await topologyService.getActiveTopology(hostUrl);
     return { topologies, activeTopology, deletedName: name };
-  }
+  },
 );
 
 const topologySlice = createSlice({
-  name: 'topology',
+  name: "topology",
   initialState,
   reducers: {
     setCurrentHostUrl: (state, action: PayloadAction<string>) => {
@@ -151,7 +160,7 @@ const topologySlice = createSlice({
       state.successMessage = null;
     },
 
-    resetTopologyState: () => initialState
+    resetTopologyState: () => initialState,
   },
   extraReducers: (builder) => {
     // Fetch all topologies
@@ -167,7 +176,7 @@ const topologySlice = createSlice({
       })
       .addCase(fetchTopologies.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to fetch topologies';
+        state.error = action.error.message || "Failed to fetch topologies";
       });
 
     // Fetch topology details
@@ -183,7 +192,7 @@ const topologySlice = createSlice({
       })
       .addCase(fetchTopologyDetails.rejected, (state, action) => {
         state.isLoadingDetails = false;
-        state.detailsError = action.error.message || 'Failed to fetch topology details';
+        state.detailsError = action.error.message || "Failed to fetch topology details";
         state.topologyDetails = null;
       });
 
@@ -201,7 +210,7 @@ const topologySlice = createSlice({
       })
       .addCase(createTopology.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to create topology';
+        state.error = action.error.message || "Failed to create topology";
       });
 
     // Activate topology
@@ -218,14 +227,11 @@ const topologySlice = createSlice({
         state.selectedTopology = action.payload.activatedName;
 
         // Build success message
-        state.successMessage = buildActivationMessage(
-          action.payload.activatedName,
-          action.payload.activationResult
-        );
+        state.successMessage = buildActivationMessage(action.payload.activatedName, action.payload.activationResult);
       })
       .addCase(activateTopology.rejected, (state, action) => {
         state.isActivating = false;
-        state.error = action.error.message || 'Failed to activate topology';
+        state.error = action.error.message || "Failed to activate topology";
       });
 
     // Delete topology
@@ -248,17 +254,12 @@ const topologySlice = createSlice({
       })
       .addCase(deleteTopology.rejected, (state, action) => {
         state.isLoading = false;
-        state.error = action.error.message || 'Failed to delete topology';
+        state.error = action.error.message || "Failed to delete topology";
       });
-  }
+  },
 });
 
-export const {
-  setCurrentHostUrl,
-  selectTopology,
-  clearError,
-  clearSuccessMessage,
-  resetTopologyState
-} = topologySlice.actions;
+export const { setCurrentHostUrl, selectTopology, clearError, clearSuccessMessage, resetTopologyState } =
+  topologySlice.actions;
 
 export default topologySlice.reducer;

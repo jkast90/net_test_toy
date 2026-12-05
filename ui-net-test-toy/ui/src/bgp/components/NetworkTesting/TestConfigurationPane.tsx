@@ -3,19 +3,19 @@
  * Main form for configuring and running network tests
  */
 
-import React from 'react';
-import Card from '../../../_common/components/Card';
-import { Button, SelectField, Alert } from '../../../_common/components/ui';
-import { BaseDialog } from '../../../_common/components/ui';
+import React from "react";
+import Card from "../../../_common/components/Card";
+import { Button, SelectField, Alert } from "../../../_common/components/ui";
+import { BaseDialog } from "../../../_common/components/ui";
 import {
   PingParametersForm,
   TracerouteParametersForm,
   IperfParametersForm,
   HpingParametersForm,
-  CurlParametersForm
-} from './index';
-import styles from '../../pages/NetworkTesting.module.css';
-import { getAllIPs } from '../../../_common/utils/networkUtils';
+  CurlParametersForm,
+} from "./index";
+import styles from "../../pages/NetworkTesting.module.css";
+import { getAllIPs } from "../../../_common/utils/networkUtils";
 
 interface TestConfigurationPaneProps {
   // Selection state
@@ -77,7 +77,7 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
   labHosts,
   isRunning,
   isConfigured,
-  error
+  error,
 }) => {
   return (
     <Card>
@@ -89,11 +89,11 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           label="Source IP"
           value={selectedSourceIP}
           onChange={(e) => onSourceIPChange(e.target.value)}
-          options={labHosts.flatMap(host =>
+          options={labHosts.flatMap((host) =>
             getAllIPs(host).map(({ ip, label }) => ({
               value: ip,
-              label: `${host.name} - ${label}`
-            }))
+              label: `${host.name} - ${label}`,
+            })),
           )}
         />
 
@@ -102,12 +102,12 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           value={selectedTargetIP}
           onChange={(e) => onTargetIPChange(e.target.value)}
           options={labHosts
-            .filter(host => host.name !== selectedSourceHost)
-            .flatMap(host =>
+            .filter((host) => host.name !== selectedSourceHost)
+            .flatMap((host) =>
               getAllIPs(host).map(({ ip, label }) => ({
                 value: ip,
-                label: `${host.name} - ${label}`
-              }))
+                label: `${host.name} - ${label}`,
+              })),
             )}
         />
       </div>
@@ -118,16 +118,16 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
         value={selectedTool}
         onChange={(e) => onToolChange(e.target.value)}
         options={[
-          { value: 'ping', label: 'Ping - ICMP echo test' },
-          { value: 'traceroute', label: 'Traceroute - Path discovery' },
-          { value: 'iperf', label: 'iPerf - Bandwidth test' },
-          { value: 'hping', label: 'hping - Advanced packet crafting' },
-          { value: 'curl', label: 'cURL - HTTP traffic generator' }
+          { value: "ping", label: "Ping - ICMP echo test" },
+          { value: "traceroute", label: "Traceroute - Path discovery" },
+          { value: "iperf", label: "iPerf - Bandwidth test" },
+          { value: "hping", label: "hping - Advanced packet crafting" },
+          { value: "curl", label: "cURL - HTTP traffic generator" },
         ]}
       />
 
       {/* Tool-specific parameters */}
-      {selectedTool === 'ping' && (
+      {selectedTool === "ping" && (
         <PingParametersForm
           count={pingParams.count}
           interval={pingParams.interval}
@@ -142,14 +142,14 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
         />
       )}
 
-      {selectedTool === 'traceroute' && (
+      {selectedTool === "traceroute" && (
         <TracerouteParametersForm
           maxHops={traceParams.maxHops}
           onMaxHopsChange={(maxHops) => setTraceParams((prev: any) => ({ ...prev, maxHops }))}
         />
       )}
 
-      {selectedTool === 'iperf' && (
+      {selectedTool === "iperf" && (
         <IperfParametersForm
           duration={iperfParams.duration}
           protocol={iperfParams.protocol}
@@ -160,7 +160,7 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
         />
       )}
 
-      {selectedTool === 'hping' && (
+      {selectedTool === "hping" && (
         <HpingParametersForm
           protocol={hpingParams.protocol}
           count={hpingParams.count}
@@ -193,7 +193,7 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
         />
       )}
 
-      {selectedTool === 'curl' && (
+      {selectedTool === "curl" && (
         <CurlParametersForm
           method={curlParams.method}
           path={curlParams.path}
@@ -231,25 +231,20 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           disabled={isRunning || !isConfigured}
           style={{
             flex: 1,
-            backgroundColor: isRunning ? 'var(--border)' : 'var(--success)',
-            cursor: isRunning ? 'not-allowed' : 'pointer'
+            backgroundColor: isRunning ? "var(--border)" : "var(--success)",
+            cursor: isRunning ? "not-allowed" : "pointer",
           }}
         >
-          {isRunning ? 'Running...' : 'Run Test'}
+          {isRunning ? "Running..." : "Run Test"}
         </Button>
         {isRunning && (
-          <Button
-            onClick={onStopTest}
-            style={{ backgroundColor: 'var(--error)' }}
-          >
+          <Button onClick={onStopTest} style={{ backgroundColor: "var(--error)" }}>
             Stop
           </Button>
         )}
       </div>
 
-      {error && (
-        <Alert type="error" message={error} />
-      )}
+      {error && <Alert type="error" message={error} />}
     </Card>
   );
 };

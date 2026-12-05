@@ -1,10 +1,10 @@
-import React, { useState } from 'react';
-import { useAppDispatch } from '../../_common/store/hooks';
-import { addClient } from '../../_common/store/connectionSlice';
-import BaseDialog from '../../_common/components/ui/BaseDialog';
-import { Button } from '../../_common/components/ui';
-import buttonCss from '../../_common/styles/Button.module.css';
-import styles from './Forms.module.css';
+import React, { useState } from "react";
+import { useAppDispatch } from "../../_common/store/hooks";
+import { addClient } from "../../_common/store/connectionSlice";
+import BaseDialog from "../../_common/components/ui/BaseDialog";
+import { Button } from "../../_common/components/ui";
+import buttonCss from "../../_common/styles/Button.module.css";
+import styles from "./Forms.module.css";
 
 interface AddClientDialogProps {
   open: boolean;
@@ -14,35 +14,37 @@ interface AddClientDialogProps {
 const AddClientDialog: React.FC<AddClientDialogProps> = ({ open, onClose }) => {
   const dispatch = useAppDispatch();
 
-  const [clientName, setClientName] = useState('');
-  const [baseUrl, setBaseUrl] = useState('');
+  const [clientName, setClientName] = useState("");
+  const [baseUrl, setBaseUrl] = useState("");
   const [pollInterval, setPollInterval] = useState(5);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!clientName || !baseUrl) {
-      alert('Please provide both name and URL');
+      alert("Please provide both name and URL");
       return;
     }
 
-    dispatch(addClient({
-      name: clientName,
-      baseUrl: baseUrl,
-      daemons: [
-        { type: 'gobgp', enabled: true },
-        { type: 'frr', enabled: true },
-        { type: 'exabgp', enabled: true },
-        { type: 'bmp', enabled: true, port: 5002 },
-        { type: 'netflow', enabled: false, port: 5003 }
-      ],
-      pollInterval: pollInterval,
-      enabled: true
-    }));
+    dispatch(
+      addClient({
+        name: clientName,
+        baseUrl: baseUrl,
+        daemons: [
+          { type: "gobgp", enabled: true },
+          { type: "frr", enabled: true },
+          { type: "exabgp", enabled: true },
+          { type: "bmp", enabled: true, port: 5002 },
+          { type: "netflow", enabled: false, port: 5003 },
+        ],
+        pollInterval: pollInterval,
+        enabled: true,
+      }),
+    );
 
     // Reset form
-    setClientName('');
-    setBaseUrl('');
+    setClientName("");
+    setBaseUrl("");
     setPollInterval(5);
 
     onClose();

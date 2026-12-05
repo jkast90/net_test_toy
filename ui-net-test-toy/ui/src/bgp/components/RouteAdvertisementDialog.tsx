@@ -1,6 +1,6 @@
-import React from 'react';
-import BaseDialog from '../../_common/components/ui/BaseDialog';
-import RouteAdvertisementForm from './RouteAdvertisementForm';
+import React from "react";
+import BaseDialog from "../../_common/components/ui/BaseDialog";
+import RouteAdvertisementForm from "./RouteAdvertisementForm";
 
 interface RouteAdvertisementDialogProps {
   open: boolean;
@@ -10,10 +10,7 @@ interface RouteAdvertisementDialogProps {
 const RouteAdvertisementDialog: React.FC<RouteAdvertisementDialogProps> = ({ open, onClose }) => {
   return (
     <BaseDialog open={open} onClose={onClose}>
-      <RouteAdvertisementForm
-        onSuccess={onClose}
-        onCancel={onClose}
-      />
+      <RouteAdvertisementForm onSuccess={onClose} onCancel={onClose} />
     </BaseDialog>
   );
 };

@@ -93,10 +93,7 @@ interface SessionData {
 /**
  * Logs a telemetry event
  */
-export function logTelemetryEvent(
-  eventType: string,
-  eventData: Partial<TelemetryEvent> = {},
-): void {
+export function logTelemetryEvent(eventType: string, eventData: Partial<TelemetryEvent> = {}): void {
   try {
     const sessionData = getSessionData();
 
@@ -267,28 +264,21 @@ export function getTelemetryStats() {
   if (history.length > 0) {
     // Count event types
     history.forEach((event) => {
-      stats.eventTypes[event.eventType] =
-        (stats.eventTypes[event.eventType] || 0) + 1;
+      stats.eventTypes[event.eventType] = (stats.eventTypes[event.eventType] || 0) + 1;
 
       if (event.category) {
-        stats.categories[event.category] =
-          (stats.categories[event.category] || 0) + 1;
+        stats.categories[event.category] = (stats.categories[event.category] || 0) + 1;
       }
 
       if (event.action) {
-        stats.topActions[event.action] =
-          (stats.topActions[event.action] || 0) + 1;
+        stats.topActions[event.action] = (stats.topActions[event.action] || 0) + 1;
       }
 
       if (event.pathname) {
-        stats.mostVisitedPages[event.pathname] =
-          (stats.mostVisitedPages[event.pathname] || 0) + 1;
+        stats.mostVisitedPages[event.pathname] = (stats.mostVisitedPages[event.pathname] || 0) + 1;
       }
 
-      if (
-        event.eventType === TELEMETRY_EVENTS.ERROR ||
-        event.eventType === TELEMETRY_EVENTS.API_ERROR
-      ) {
+      if (event.eventType === TELEMETRY_EVENTS.ERROR || event.eventType === TELEMETRY_EVENTS.API_ERROR) {
         stats.errorCount++;
       }
 
@@ -297,10 +287,7 @@ export function getTelemetryStats() {
         stats.performanceMetrics.averagePageLoad += event.value;
       }
 
-      if (
-        event.eventType === TELEMETRY_EVENTS.API_RESPONSE_TIME &&
-        event.value
-      ) {
+      if (event.eventType === TELEMETRY_EVENTS.API_RESPONSE_TIME && event.value) {
         stats.performanceMetrics.apiResponseTimes.push(event.value);
       }
 
@@ -312,25 +299,19 @@ export function getTelemetryStats() {
     });
 
     // Calculate averages
-    const pageLoadEvents = history.filter(
-      (e) => e.eventType === TELEMETRY_EVENTS.PAGE_LOAD_TIME && e.value,
-    );
+    const pageLoadEvents = history.filter((e) => e.eventType === TELEMETRY_EVENTS.PAGE_LOAD_TIME && e.value);
     if (pageLoadEvents.length > 0) {
       stats.performanceMetrics.averagePageLoad = Math.round(
-        pageLoadEvents.reduce((sum, e) => sum + e.value, 0) /
-          pageLoadEvents.length,
+        pageLoadEvents.reduce((sum, e) => sum + e.value, 0) / pageLoadEvents.length,
       );
     }
 
     // Session duration
-    const sessionDurations = history
-      .filter((e) => e.sessionDuration)
-      .map((e) => e.sessionDuration);
+    const sessionDurations = history.filter((e) => e.sessionDuration).map((e) => e.sessionDuration);
 
     if (sessionDurations.length > 0) {
       stats.averageSessionDuration = Math.round(
-        sessionDurations.reduce((sum, duration) => sum + duration, 0) /
-          sessionDurations.length,
+        sessionDurations.reduce((sum, duration) => sum + duration, 0) / sessionDurations.length,
       );
     }
 
@@ -371,9 +352,7 @@ export function downloadTelemetryData(): void {
 
     const link = document.createElement("a");
     link.href = url;
-    link.download = `netstream_telemetry_${
-      new Date().toISOString().split("T")[0]
-    }.json`;
+    link.download = `netstream_telemetry_${new Date().toISOString().split("T")[0]}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -531,14 +510,9 @@ export function trackPageLoad(): void {
           action: "page_load",
           value: Math.round(perfData.loadEventEnd - perfData.loadEventStart),
           metadata: {
-            domContentLoaded: Math.round(
-              perfData.domContentLoadedEventEnd -
-                perfData.domContentLoadedEventStart,
-            ),
+            domContentLoaded: Math.round(perfData.domContentLoadedEventEnd - perfData.domContentLoadedEventStart),
             firstContentfulPaint: getFirstContentfulPaint(),
-            totalLoadTime: Math.round(
-              perfData.loadEventEnd - perfData.fetchStart,
-            ),
+            totalLoadTime: Math.round(perfData.loadEventEnd - perfData.fetchStart),
           },
         });
       }
@@ -548,9 +522,7 @@ export function trackPageLoad(): void {
 
 function getFirstContentfulPaint(): number | null {
   const paintEntries = performance.getEntriesByType("paint");
-  const fcp = paintEntries.find(
-    (entry) => entry.name === "first-contentful-paint",
-  );
+  const fcp = paintEntries.find((entry) => entry.name === "first-contentful-paint");
   return fcp ? Math.round(fcp.startTime) : null;
 }
 
@@ -670,10 +642,7 @@ export function registerReduxStore(store: any): void {
 /**
  * Captures a snapshot of the current Redux state
  */
-export function captureStateSnapshot(
-  trigger: string,
-  additionalData?: any,
-): StateSnapshot | null {
+export function captureStateSnapshot(trigger: string, additionalData?: any): StateSnapshot | null {
   try {
     if (!reduxStoreReference) {
       console.warn("Redux store not registered for state snapshots");
@@ -740,13 +709,7 @@ function sanitizeState(state: any): any {
   const sanitized = JSON.parse(JSON.stringify(state));
 
   // Remove sensitive fields
-  const sensitiveKeys = [
-    "password",
-    "token",
-    "secret",
-    "apiKey",
-    "credentials",
-  ];
+  const sensitiveKeys = ["password", "token", "secret", "apiKey", "credentials"];
 
   function recursiveSanitize(obj: any): void {
     if (typeof obj !== "object" || obj === null) return;
@@ -813,11 +776,7 @@ export function trackComponentRender(
 
   // Log slow renders (> 16ms for 60fps)
   if (actualDuration > 16) {
-    console.warn(
-      `⚠️ Slow render detected: ${id} took ${actualDuration.toFixed(
-        2,
-      )}ms (${phase})`,
-    );
+    console.warn(`⚠️ Slow render detected: ${id} took ${actualDuration.toFixed(2)}ms (${phase})`);
     addBreadcrumb(
       "slow_render",
       `${id} took ${actualDuration.toFixed(2)}ms`,
@@ -873,11 +832,7 @@ const MAX_USER_ACTIONS = 100;
 /**
  * Records a user action for replay
  */
-export function recordUserAction(
-  type: string,
-  target: string,
-  details?: any,
-): void {
+export function recordUserAction(type: string, target: string, details?: any): void {
   try {
     const sessionData = getSessionData();
 
@@ -971,9 +926,7 @@ export function downloadDebugReport(): void {
 
     const link = document.createElement("a");
     link.href = url;
-    link.download = `debug_report_${
-      new Date().toISOString().split("T")[0]
-    }_${Date.now()}.json`;
+    link.download = `debug_report_${new Date().toISOString().split("T")[0]}_${Date.now()}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);

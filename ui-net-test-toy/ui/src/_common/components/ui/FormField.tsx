@@ -14,8 +14,7 @@ export function InputField({
   return (
     <div className={dialogCss.fieldGroup}>
       <label className={dialogCss.labelText}>
-        {label}{" "}
-        {required && <span style={{ color: "var(--btn-delete-bg)" }}>*</span>}
+        {label} {required && <span style={{ color: "var(--btn-delete-bg)" }}>*</span>}
       </label>
       <input
         ref={fieldRef}
@@ -45,8 +44,7 @@ export function SelectField({
   return (
     <div className={dialogCss.fieldGroup}>
       <label className={dialogCss.labelText}>
-        {label}{" "}
-        {required && <span style={{ color: "var(--btn-delete-bg)" }}>*</span>}
+        {label} {required && <span style={{ color: "var(--btn-delete-bg)" }}>*</span>}
       </label>
       <select
         value={value}
@@ -80,7 +78,7 @@ export function CheckboxField({
 }) {
   return (
     <div className={dialogCss.fieldGroup}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+      <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", cursor: "pointer" }}>
         <input
           type="checkbox"
           checked={checked}
@@ -92,12 +90,11 @@ export function CheckboxField({
           {...props}
         />
         <span className={dialogCss.labelText} style={{ marginBottom: 0 }}>
-          {label}{" "}
-          {required && <span style={{ color: "var(--btn-delete-bg)" }}>*</span>}
+          {label} {required && <span style={{ color: "var(--btn-delete-bg)" }}>*</span>}
         </span>
       </label>
       {helpText && (
-        <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)', marginTop: '0.25rem', marginLeft: '1.5rem' }}>
+        <div style={{ fontSize: "0.875rem", color: "var(--text-muted)", marginTop: "0.25rem", marginLeft: "1.5rem" }}>
           {helpText}
         </div>
       )}

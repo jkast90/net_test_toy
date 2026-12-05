@@ -3,11 +3,17 @@
  * React hooks for BGP neighbor operations
  */
 
-import { useCallback, useMemo } from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { fetchNeighbors, deleteNeighbor, clearNeighbors, clearError } from '../store/slices/neighborSlice';
-import { selectNeighbors, selectNeighborsLoading, selectNeighborsError, selectNeighborsLastFetch, selectGroupedNeighbors } from '../store/neighborSelectors';
-import { ClientDaemonPair, AggregatedNeighbor } from '../services/multiClientBgpApi';
+import { useCallback, useMemo } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { fetchNeighbors, deleteNeighbor, clearNeighbors, clearError } from "../store/slices/neighborSlice";
+import {
+  selectNeighbors,
+  selectNeighborsLoading,
+  selectNeighborsError,
+  selectNeighborsLastFetch,
+  selectGroupedNeighbors,
+} from "../store/neighborSelectors";
+import { ClientDaemonPair, AggregatedNeighbor } from "../services/multiClientBgpApi";
 
 /**
  * Main neighbor hook - provides access to neighbor state
@@ -22,7 +28,7 @@ export const useNeighbors = () => {
     neighbors,
     loading,
     error,
-    lastFetch
+    lastFetch,
   };
 };
 
@@ -45,14 +51,14 @@ export const useNeighborOperations = () => {
     (targets: ClientDaemonPair[]) => {
       return dispatch(fetchNeighbors(targets));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const removeNeighbor = useCallback(
     (target: ClientDaemonPair, neighborIp: string) => {
       return dispatch(deleteNeighbor({ target, neighborIp }));
     },
-    [dispatch]
+    [dispatch],
   );
 
   const clear = useCallback(() => {
@@ -67,7 +73,7 @@ export const useNeighborOperations = () => {
     loadNeighbors,
     removeNeighbor,
     clear,
-    clearErrorMessage
+    clearErrorMessage,
   };
 };
 

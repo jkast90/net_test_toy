@@ -79,8 +79,7 @@ export default function EmailPromptDialog({ open, onEmailSet }) {
               lineHeight: "1.5",
             }}
           >
-            Authentication is disabled. Please enter your email address to
-            continue using the application.
+            Authentication is disabled. Please enter your email address to continue using the application.
           </p>
 
           <form onSubmit={handleSubmit}>
@@ -110,9 +109,7 @@ export default function EmailPromptDialog({ open, onEmailSet }) {
                   width: "100%",
                   padding: "0.75rem",
                   fontSize: "1rem",
-                  border: error
-                    ? "2px solid #e74c3c"
-                    : "1px solid var(--border)",
+                  border: error ? "2px solid #e74c3c" : "1px solid var(--border)",
                   borderRadius: "4px",
                   backgroundColor: "var(--input-bg)",
                   color: "var(--text)",
@@ -160,8 +157,8 @@ export default function EmailPromptDialog({ open, onEmailSet }) {
                 lineHeight: "1.4",
               }}
             >
-              💡 <strong>Note:</strong> This email will be used to identify your
-              data and preferences. You can change it later in Settings.
+              💡 <strong>Note:</strong> This email will be used to identify your data and preferences. You can change it
+              later in Settings.
             </p>
           </div>
         </div>

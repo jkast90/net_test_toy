@@ -75,76 +75,74 @@ function decodeJwt(token: string): JwtPayload | null {
 }
 
 // Async thunks
-export const fetchToken = createAsyncThunk<
-  AuthTokens,
-  void,
-  { rejectValue: string }
->("auth/fetchToken", async (_, { rejectWithValue }) => {
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get("code");
+export const fetchToken = createAsyncThunk<AuthTokens, void, { rejectValue: string }>(
+  "auth/fetchToken",
+  async (_, { rejectWithValue }) => {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get("code");
 
-  if (!code) {
-    return rejectWithValue("Missing code");
-  }
+    if (!code) {
+      return rejectWithValue("Missing code");
+    }
 
-  const clientId = getCognitoClientId();
-  const cognitoDomain = getCognitoDomain();
-  const redirectUri = `${window.location.origin}/auth`;
-  const tokenUrl = `${cognitoDomain}/oauth2/token`;
+    const clientId = getCognitoClientId();
+    const cognitoDomain = getCognitoDomain();
+    const redirectUri = `${window.location.origin}/auth`;
+    const tokenUrl = `${cognitoDomain}/oauth2/token`;
 
-  try {
-    const body = new URLSearchParams({
-      grant_type: "authorization_code",
-      client_id: clientId,
-      code,
-      redirect_uri: redirectUri,
-    });
+    try {
+      const body = new URLSearchParams({
+        grant_type: "authorization_code",
+        client_id: clientId,
+        code,
+        redirect_uri: redirectUri,
+      });
 
-    const tokens = await fetchWrapper<AuthTokens>(tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-    });
+      const tokens = await fetchWrapper<AuthTokens>(tokenUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+      });
 
-    return tokens;
-  } catch (err: any) {
-    console.error("Fetch token failed", err);
-    return rejectWithValue("Exception during token fetch");
-  }
-});
+      return tokens;
+    } catch (err: any) {
+      console.error("Fetch token failed", err);
+      return rejectWithValue("Exception during token fetch");
+    }
+  },
+);
 
-export const refreshAccessToken = createAsyncThunk<
-  AuthTokens,
-  string,
-  { rejectValue: string }
->("auth/refreshAccessToken", async (refreshToken, { rejectWithValue }) => {
-  const clientId = getCognitoClientId();
-  const cognitoDomain = getCognitoDomain();
-  const tokenUrl = `${cognitoDomain}/oauth2/token`;
+export const refreshAccessToken = createAsyncThunk<AuthTokens, string, { rejectValue: string }>(
+  "auth/refreshAccessToken",
+  async (refreshToken, { rejectWithValue }) => {
+    const clientId = getCognitoClientId();
+    const cognitoDomain = getCognitoDomain();
+    const tokenUrl = `${cognitoDomain}/oauth2/token`;
 
-  try {
-    const body = new URLSearchParams({
-      grant_type: "refresh_token",
-      client_id: clientId,
-      refresh_token: refreshToken,
-    });
+    try {
+      const body = new URLSearchParams({
+        grant_type: "refresh_token",
+        client_id: clientId,
+        refresh_token: refreshToken,
+      });
 
-    const tokens = await fetchWrapper<AuthTokens>(tokenUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-    });
+      const tokens = await fetchWrapper<AuthTokens>(tokenUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: body.toString(),
+      });
 
-    return {
-      access_token: tokens.access_token,
-      id_token: tokens.id_token,
-      refresh_token: tokens.refresh_token || refreshToken,
-    };
-  } catch (err: any) {
-    console.error("Token refresh failed", err);
-    return rejectWithValue("Token refresh failed");
-  }
-});
+      return {
+        access_token: tokens.access_token,
+        id_token: tokens.id_token,
+        refresh_token: tokens.refresh_token || refreshToken,
+      };
+    } catch (err: any) {
+      console.error("Token refresh failed", err);
+      return rejectWithValue("Token refresh failed");
+    }
+  },
+);
 
 export const validateToken = createAsyncThunk<
   TokenValidationResult,
@@ -333,13 +331,7 @@ const authSlice = createSlice({
   },
 });
 
-export const {
-  setUserEmail,
-  storeTokens,
-  clearUser,
-  redirectToLogin,
-  redirectToApp,
-} = authSlice.actions;
+export const { setUserEmail, storeTokens, clearUser, redirectToLogin, redirectToApp } = authSlice.actions;
 
 // Selector
 export const selectAuth = (state: { auth: AuthState }) => ({

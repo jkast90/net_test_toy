@@ -3,7 +3,7 @@
  * Reusable layout components for consistent form styling
  */
 
-import React from 'react';
+import React from "react";
 
 // ============================================================================
 // FormRow - Horizontal row container for form fields
@@ -19,20 +19,15 @@ export interface FormRowProps {
   style?: React.CSSProperties;
 }
 
-export const FormRow: React.FC<FormRowProps> = ({
-  children,
-  gap = '1rem',
-  className,
-  style
-}) => {
+export const FormRow: React.FC<FormRowProps> = ({ children, gap = "1rem", className, style }) => {
   return (
     <div
       className={className}
       style={{
-        display: 'flex',
-        flexWrap: 'wrap',
+        display: "flex",
+        flexWrap: "wrap",
         gap,
-        ...style
+        ...style,
       }}
     >
       {children}
@@ -64,28 +59,28 @@ export interface FormGroupProps {
 
 const formGroupStyles = {
   container: {
-    display: 'flex',
-    flexDirection: 'column' as const,
-    gap: '0.5rem'
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: "0.5rem",
   },
   label: {
-    display: 'block',
-    fontSize: '0.9rem',
+    display: "block",
+    fontSize: "0.9rem",
     fontWeight: 500 as const,
-    color: 'var(--text)'
+    color: "var(--text)",
   },
   required: {
-    color: 'var(--error)',
-    marginLeft: '0.25rem'
+    color: "var(--error)",
+    marginLeft: "0.25rem",
   },
   error: {
-    fontSize: '0.8rem',
-    color: 'var(--error)'
+    fontSize: "0.8rem",
+    color: "var(--error)",
   },
   helpText: {
-    fontSize: '0.8rem',
-    color: 'var(--text-muted)'
-  }
+    fontSize: "0.8rem",
+    color: "var(--text-muted)",
+  },
 };
 
 export const FormGroup: React.FC<FormGroupProps> = ({
@@ -94,9 +89,9 @@ export const FormGroup: React.FC<FormGroupProps> = ({
   required = false,
   error,
   helpText,
-  flex = 'auto',
+  flex = "auto",
   className,
-  style
+  style,
 }) => {
   return (
     <div
@@ -104,7 +99,7 @@ export const FormGroup: React.FC<FormGroupProps> = ({
       style={{
         ...formGroupStyles.container,
         flex,
-        ...style
+        ...style,
       }}
     >
       {label && (
@@ -138,42 +133,34 @@ export interface FormSectionProps {
 
 const formSectionStyles = {
   container: {
-    marginBottom: '1.5rem'
+    marginBottom: "1.5rem",
   },
   title: {
-    fontSize: '1rem',
+    fontSize: "1rem",
     fontWeight: 600 as const,
-    color: 'var(--text)',
-    marginBottom: '0.5rem',
-    paddingBottom: '0.5rem',
-    borderBottom: '1px solid var(--border)'
+    color: "var(--text)",
+    marginBottom: "0.5rem",
+    paddingBottom: "0.5rem",
+    borderBottom: "1px solid var(--border)",
   },
   description: {
-    fontSize: '0.85rem',
-    color: 'var(--text-muted)',
-    marginBottom: '1rem'
+    fontSize: "0.85rem",
+    color: "var(--text-muted)",
+    marginBottom: "1rem",
   },
   content: {
-    display: 'flex',
-    flexDirection: 'column' as const,
-    gap: '1rem'
-  }
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: "1rem",
+  },
 };
 
-export const FormSection: React.FC<FormSectionProps> = ({
-  children,
-  title,
-  description,
-  className,
-  style
-}) => {
+export const FormSection: React.FC<FormSectionProps> = ({ children, title, description, className, style }) => {
   return (
     <div className={className} style={{ ...formSectionStyles.container, ...style }}>
       {title && <h4 style={formSectionStyles.title}>{title}</h4>}
       {description && <p style={formSectionStyles.description}>{description}</p>}
-      <div style={formSectionStyles.content}>
-        {children}
-      </div>
+      <div style={formSectionStyles.content}>{children}</div>
     </div>
   );
 };
@@ -185,7 +172,7 @@ export const FormSection: React.FC<FormSectionProps> = ({
 export interface FormActionsProps {
   children: React.ReactNode;
   /** Alignment of buttons (default: flex-end) */
-  align?: 'flex-start' | 'center' | 'flex-end' | 'space-between';
+  align?: "flex-start" | "center" | "flex-end" | "space-between";
   /** Gap between buttons (default: 1rem) */
   gap?: string;
   /** Additional class name */
@@ -196,20 +183,20 @@ export interface FormActionsProps {
 
 export const FormActions: React.FC<FormActionsProps> = ({
   children,
-  align = 'flex-end',
-  gap = '1rem',
+  align = "flex-end",
+  gap = "1rem",
   className,
-  style
+  style,
 }) => {
   return (
     <div
       className={className}
       style={{
-        display: 'flex',
+        display: "flex",
         justifyContent: align,
         gap,
-        marginTop: '1.5rem',
-        ...style
+        marginTop: "1.5rem",
+        ...style,
       }}
     >
       {children}

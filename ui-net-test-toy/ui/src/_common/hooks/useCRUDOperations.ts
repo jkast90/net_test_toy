@@ -1,6 +1,6 @@
-import { useCallback } from 'react';
-import { useAsyncMutation, useMultiMutation } from './useAsyncMutation';
-import { usePollingQuery } from './usePollingQuery';
+import { useCallback } from "react";
+import { useAsyncMutation, useMultiMutation } from "./useAsyncMutation";
+import { usePollingQuery } from "./usePollingQuery";
 
 /**
  * Service interface for CRUD operations
@@ -79,12 +79,12 @@ export interface UseCRUDOperationsOptions<TItem> {
   /**
    * Callback fired when any operation succeeds
    */
-  onSuccess?: (operation: 'create' | 'update' | 'delete', item?: TItem) => void;
+  onSuccess?: (operation: "create" | "update" | "delete", item?: TItem) => void;
 
   /**
    * Callback fired when any operation fails
    */
-  onError?: (operation: 'create' | 'update' | 'delete', error: Error) => void;
+  onError?: (operation: "create" | "update" | "delete", error: Error) => void;
 
   /**
    * Callback fired after create succeeds
@@ -196,13 +196,9 @@ export interface UseCRUDOperationsResult<TItem, TCreateData, TUpdateData> {
  * </button>
  * ```
  */
-export function useCRUDOperations<
-  TItem,
-  TCreateData = Partial<TItem>,
-  TUpdateData = Partial<TItem>
->(
+export function useCRUDOperations<TItem, TCreateData = Partial<TItem>, TUpdateData = Partial<TItem>>(
   service: CRUDService<TItem, TCreateData, TUpdateData>,
-  options: UseCRUDOperationsOptions<TItem> = {}
+  options: UseCRUDOperationsOptions<TItem> = {},
 ): UseCRUDOperationsResult<TItem, TCreateData, TUpdateData> {
   const {
     clientUrl,
@@ -215,7 +211,7 @@ export function useCRUDOperations<
     onError,
     onCreateSuccess,
     onUpdateSuccess,
-    onDeleteSuccess
+    onDeleteSuccess,
   } = options;
 
   // Query for all items
@@ -228,21 +224,21 @@ export function useCRUDOperations<
     },
     {
       interval: pollingInterval,
-      enabled: enablePolling && !!service.getAll
-    }
+      enabled: enablePolling && !!service.getAll,
+    },
   );
 
   // Create mutation
   const createMutation = useAsyncMutation(
     async (data: TCreateData) => {
       if (!service.create) {
-        throw new Error('Create operation not supported');
+        throw new Error("Create operation not supported");
       }
       return service.create(data, clientUrl);
     },
     {
       onSuccess: async (item) => {
-        onSuccess?.('create', item);
+        onSuccess?.("create", item);
         onCreateSuccess?.(item);
 
         if (refetchOnCreate) {
@@ -250,22 +246,22 @@ export function useCRUDOperations<
         }
       },
       onError: (error) => {
-        onError?.('create', error);
-      }
-    }
+        onError?.("create", error);
+      },
+    },
   );
 
   // Update mutation
   const updateMutation = useAsyncMutation(
     async ({ id, data }: { id: string; data: TUpdateData }) => {
       if (!service.update) {
-        throw new Error('Update operation not supported');
+        throw new Error("Update operation not supported");
       }
       return service.update(id, data, clientUrl);
     },
     {
       onSuccess: async (item) => {
-        onSuccess?.('update', item);
+        onSuccess?.("update", item);
         onUpdateSuccess?.(item);
 
         if (refetchOnUpdate) {
@@ -273,22 +269,22 @@ export function useCRUDOperations<
         }
       },
       onError: (error) => {
-        onError?.('update', error);
-      }
-    }
+        onError?.("update", error);
+      },
+    },
   );
 
   // Delete mutation
   const deleteMutation = useAsyncMutation(
     async (id: string) => {
       if (!service.delete) {
-        throw new Error('Delete operation not supported');
+        throw new Error("Delete operation not supported");
       }
       return service.delete(id, clientUrl);
     },
     {
       onSuccess: async () => {
-        onSuccess?.('delete');
+        onSuccess?.("delete");
         onDeleteSuccess?.();
 
         if (refetchOnDelete) {
@@ -296,9 +292,9 @@ export function useCRUDOperations<
         }
       },
       onError: (error) => {
-        onError?.('delete', error);
-      }
-    }
+        onError?.("delete", error);
+      },
+    },
   );
 
   // Wrap update.mutate to accept id and data separately
@@ -306,7 +302,7 @@ export function useCRUDOperations<
     async (id: string, data: TUpdateData) => {
       return updateMutation.mutate({ id, data });
     },
-    [updateMutation]
+    [updateMutation],
   );
 
   const resetMutations = useCallback(() => {
@@ -330,7 +326,7 @@ export function useCRUDOperations<
       isError: createMutation.isError,
       error: createMutation.error,
       data: createMutation.data,
-      reset: createMutation.reset
+      reset: createMutation.reset,
     },
 
     // Update
@@ -341,7 +337,7 @@ export function useCRUDOperations<
       isError: updateMutation.isError,
       error: updateMutation.error,
       data: updateMutation.data,
-      reset: updateMutation.reset
+      reset: updateMutation.reset,
     },
 
     // Delete
@@ -351,15 +347,13 @@ export function useCRUDOperations<
       isSuccess: deleteMutation.isSuccess,
       isError: deleteMutation.isError,
       error: deleteMutation.error,
-      reset: deleteMutation.reset
+      reset: deleteMutation.reset,
     },
 
     // Computed
-    isAnyMutationLoading:
-      createMutation.isLoading || updateMutation.isLoading || deleteMutation.isLoading,
-    hasAnyMutationError:
-      createMutation.isError || updateMutation.isError || deleteMutation.isError,
-    resetMutations
+    isAnyMutationLoading: createMutation.isLoading || updateMutation.isLoading || deleteMutation.isLoading,
+    hasAnyMutationError: createMutation.isError || updateMutation.isError || deleteMutation.isError,
+    resetMutations,
   };
 }
 
@@ -376,18 +370,11 @@ export function useCRUDOperations<
  * });
  * ```
  */
-export function useSimpleCRUD<
-  TItem,
-  TCreateData = Partial<TItem>,
-  TUpdateData = Partial<TItem>
->(
-  service: Omit<CRUDService<TItem, TCreateData, TUpdateData>, 'getAll' | 'getById'>,
-  options: Omit<UseCRUDOperationsOptions<TItem>, 'enablePolling' | 'pollingInterval'> = {}
-): Omit<UseCRUDOperationsResult<TItem, TCreateData, TUpdateData>, 'items' | 'isLoading' | 'error' | 'refetch'> {
-  const result = useCRUDOperations(
-    { ...service, getAll: undefined },
-    { ...options, enablePolling: false }
-  );
+export function useSimpleCRUD<TItem, TCreateData = Partial<TItem>, TUpdateData = Partial<TItem>>(
+  service: Omit<CRUDService<TItem, TCreateData, TUpdateData>, "getAll" | "getById">,
+  options: Omit<UseCRUDOperationsOptions<TItem>, "enablePolling" | "pollingInterval"> = {},
+): Omit<UseCRUDOperationsResult<TItem, TCreateData, TUpdateData>, "items" | "isLoading" | "error" | "refetch"> {
+  const result = useCRUDOperations({ ...service, getAll: undefined }, { ...options, enablePolling: false });
 
   return {
     create: result.create,
@@ -395,6 +382,6 @@ export function useSimpleCRUD<
     delete: result.delete,
     isAnyMutationLoading: result.isAnyMutationLoading,
     hasAnyMutationError: result.hasAnyMutationError,
-    resetMutations: result.resetMutations
+    resetMutations: result.resetMutations,
   };
 }

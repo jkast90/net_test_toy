@@ -24,8 +24,8 @@ export default function DialogActions({
     };
 
     checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
   const buttonContainer = (
@@ -42,12 +42,7 @@ export default function DialogActions({
         </button>
       ))}
       {cancelText && (
-        <button
-          type="button"
-          className={buttonCss.button}
-          onClick={onCancel}
-          disabled={cancelDisabled}
-        >
+        <button type="button" className={buttonCss.button} onClick={onCancel} disabled={cancelDisabled}>
           {cancelText}
         </button>
       )}
@@ -64,14 +59,10 @@ export default function DialogActions({
   );
 
   if (sticky) {
-    const stickyContent = (
-      <div className={styles.stickyActions}>
-        {buttonContainer}
-      </div>
-    );
+    const stickyContent = <div className={styles.stickyActions}>{buttonContainer}</div>;
 
     // On mobile, render to body using portal for true fixed positioning
-    if (isMobile && typeof document !== 'undefined') {
+    if (isMobile && typeof document !== "undefined") {
       return createPortal(stickyContent, document.body);
     }
 

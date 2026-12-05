@@ -3,9 +3,9 @@
  * Handles both daemon interface selection and external node IP input
  */
 
-import React from 'react';
-import { DaemonInfo } from '../../hooks';
-import styles from '../Forms.module.css';
+import React from "react";
+import { DaemonInfo } from "../../hooks";
+import styles from "../Forms.module.css";
 
 interface InterfaceSelectorProps {
   id: string;
@@ -26,18 +26,20 @@ export const InterfaceSelector: React.FC<InterfaceSelectorProps> = ({
   id,
   label,
   isExternalNode,
-  manualIp = '',
+  manualIp = "",
   onManualIpChange,
-  selectedInterface = '',
+  selectedInterface = "",
   onInterfaceChange,
   daemon,
   daemonSelected = false,
-  required = true
+  required = true,
 }) => {
   if (isExternalNode) {
     return (
       <div className={styles.formGroup}>
-        <label htmlFor={id}>{label} {required && '*'}</label>
+        <label htmlFor={id}>
+          {label} {required && "*"}
+        </label>
         <input
           id={id}
           type="text"
@@ -52,11 +54,13 @@ export const InterfaceSelector: React.FC<InterfaceSelectorProps> = ({
   }
 
   // Daemon interface selector
-  const hasNoInterfaces = daemon?.networks.length === 0 || daemon?.networks.every(n => n.ips.length === 0);
+  const hasNoInterfaces = daemon?.networks.length === 0 || daemon?.networks.every((n) => n.ips.length === 0);
 
   return (
     <div className={styles.formGroup}>
-      <label htmlFor={id}>{label} {required && '*'}</label>
+      <label htmlFor={id}>
+        {label} {required && "*"}
+      </label>
       <select
         id={id}
         value={selectedInterface}
@@ -72,12 +76,12 @@ export const InterfaceSelector: React.FC<InterfaceSelectorProps> = ({
               ? "-- No interfaces available --"
               : "-- Select Interface --"}
         </option>
-        {daemon?.networks.map(network =>
-          network.ips.map(ip => (
+        {daemon?.networks.map((network) =>
+          network.ips.map((ip) => (
             <option key={`${network.name}:${ip}`} value={`${network.name}:${ip}`}>
               {network.name}: {ip}
             </option>
-          ))
+          )),
         )}
       </select>
     </div>

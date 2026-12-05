@@ -3,15 +3,15 @@
  * Custom hook for BGP operations (neighbors, routes) across multiple clients
  */
 
-import { useState, useCallback } from 'react';
-import { useAppSelector } from '../store/hooks';
-import { selectAllEnabledDaemons } from '../store/connectionSelectors';
+import { useState, useCallback } from "react";
+import { useAppSelector } from "../store/hooks";
+import { selectAllEnabledDaemons } from "../store/connectionSelectors";
 import {
   fetchAggregatedNeighbors,
   fetchAggregatedRoutes,
   type AggregatedNeighbor,
-  type AggregatedRoute
-} from '../services/multiClientBgpApi';
+  type AggregatedRoute,
+} from "../services/multiClientBgpApi";
 
 export const useBGP = () => {
   const enabledDaemons = useAppSelector(selectAllEnabledDaemons);
@@ -39,7 +39,7 @@ export const useBGP = () => {
       setNeighbors(data);
       return { success: true, data };
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch neighbors';
+      const errorMessage = err instanceof Error ? err.message : "Failed to fetch neighbors";
       setNeighborsError(errorMessage);
       setNeighbors([]);
       return { success: false, error: errorMessage };
@@ -63,7 +63,7 @@ export const useBGP = () => {
       setRoutes(data);
       return { success: true, data };
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to fetch routes';
+      const errorMessage = err instanceof Error ? err.message : "Failed to fetch routes";
       setRoutesError(errorMessage);
       setRoutes([]);
       return { success: false, error: errorMessage };
@@ -101,6 +101,6 @@ export const useBGP = () => {
     loadRoutes,
     clearNeighborsError,
     clearRoutesError,
-    clearAllErrors
+    clearAllErrors,
   };
 };

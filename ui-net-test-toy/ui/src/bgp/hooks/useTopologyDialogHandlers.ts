@@ -3,9 +3,9 @@
  * Contains async submit handlers for topology dialogs
  */
 
-import { useCallback } from 'react';
-import { topologyService } from '../../_common/services/topology/topologyService';
-import type { Trigger } from '../../_common/types/netflow';
+import { useCallback } from "react";
+import { topologyService } from "../../_common/services/topology/topologyService";
+import type { Trigger } from "../../_common/types/netflow";
 
 interface NetworkFormData {
   name: string;
@@ -91,7 +91,7 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
     editingHostName,
     triggerFormState,
     editingTriggerId,
-    createTopology
+    createTopology,
   } = options;
 
   // Save network handler
@@ -108,17 +108,17 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
       const result = await topologyService.createExternalNode(
         selectedTopologyName,
         externalNodeForm.name,
-        containerManagerUrl
+        containerManagerUrl,
       );
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to create external node');
+        throw new Error(result.error || "Failed to create external node");
       }
 
       await loadTopologyDetails(selectedTopologyName);
       closeExternalNodeDialog();
     } catch (error) {
-      console.error('Failed to create external node:', error);
+      console.error("Failed to create external node:", error);
       alert(`Failed to create external node: ${error}`);
     }
   }, [selectedTopologyName, externalNodeForm.name, containerManagerUrl, loadTopologyDetails, closeExternalNodeDialog]);
@@ -132,30 +132,32 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
         externalNetworkForm.name,
         externalNetworkForm.subnet,
         externalNetworkForm.gateway,
-        containerManagerUrl
+        containerManagerUrl,
       );
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to create external network');
+        throw new Error(result.error || "Failed to create external network");
       }
 
       await loadTopologyDetails(selectedTopologyName);
       closeExternalNetworkDialog();
     } catch (error) {
-      console.error('Failed to create external network:', error);
+      console.error("Failed to create external network:", error);
       alert(`Failed to create external network: ${error}`);
     }
   }, [selectedTopologyName, externalNetworkForm, containerManagerUrl, loadTopologyDetails, closeExternalNetworkDialog]);
 
   // Create topology handler
   const handleCreateTopology = useCallback(async () => {
-    await createTopology(
-      newBackendTopologyName,
-      newBackendTopologyDescription,
-      newBackendTopologyMgmtNetwork
-    );
+    await createTopology(newBackendTopologyName, newBackendTopologyDescription, newBackendTopologyMgmtNetwork);
     closeCreateTopologyDialog();
-  }, [createTopology, newBackendTopologyName, newBackendTopologyDescription, newBackendTopologyMgmtNetwork, closeCreateTopologyDialog]);
+  }, [
+    createTopology,
+    newBackendTopologyName,
+    newBackendTopologyDescription,
+    newBackendTopologyMgmtNetwork,
+    closeCreateTopologyDialog,
+  ]);
 
   // Save topology edit handler
   const handleSaveTopologyEdit = useCallback(async () => {
@@ -165,17 +167,17 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
       const result = await topologyService.updateTopology(
         selectedTopologyName,
         { name: selectedTopologyName, ...editTopologyForm },
-        containerManagerUrl
+        containerManagerUrl,
       );
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to update topology');
+        throw new Error(result.error || "Failed to update topology");
       }
 
       await loadTopologies();
       closeEditTopologyDialog();
     } catch (error) {
-      console.error('Failed to update topology:', error);
+      console.error("Failed to update topology:", error);
       alert(`Failed to update topology: ${error}`);
     }
   }, [selectedTopologyName, editTopologyForm, containerManagerUrl, loadTopologies, closeEditTopologyDialog]);
@@ -194,17 +196,17 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
 
   // Submit trigger handler
   const handleSubmitTriggerDialog = useCallback(async () => {
-    console.log('[handleSubmitTriggerDialog] Called with:', {
+    console.log("[handleSubmitTriggerDialog] Called with:", {
       triggerFormState,
       editingTriggerId,
-      selectedTopologyName
+      selectedTopologyName,
     });
     try {
       await handleSubmitTrigger(triggerFormState as Trigger, editingTriggerId);
-      console.log('[handleSubmitTriggerDialog] Success, closing dialog');
+      console.log("[handleSubmitTriggerDialog] Success, closing dialog");
       closeTriggerDialog();
     } catch (error) {
-      const action = editingTriggerId ? 'update' : 'create';
+      const action = editingTriggerId ? "update" : "create";
       console.error(`Failed to ${action} trigger:`, error);
       alert(`Failed to ${action} trigger: ${error}`);
     }
@@ -225,6 +227,6 @@ export const useTopologyDialogHandlers = (options: UseTopologyDialogHandlersOpti
     handleSaveDaemonDialog,
     handleSaveHostDialog,
     handleSubmitTriggerDialog,
-    handleGRETunnelSuccess
+    handleGRETunnelSuccess,
   };
 };

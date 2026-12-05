@@ -16,11 +16,7 @@ function safeJSONParse<T = any>(
     // If the string doesn't start with { or [ or ", it's likely a plain string value
     // Return it as-is instead of trying to parse as JSON
     const trimmed = jsonString.trim();
-    if (
-      !trimmed.startsWith("{") &&
-      !trimmed.startsWith("[") &&
-      !trimmed.startsWith('"')
-    ) {
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[") && !trimmed.startsWith('"')) {
       return trimmed;
     }
 
@@ -54,8 +50,7 @@ export interface RawStoredWorkspace {
  */
 export function setStorageItem<T = any>(key: string, value: T): void {
   try {
-    const serialized =
-      typeof value === "string" ? value : JSON.stringify(value);
+    const serialized = typeof value === "string" ? value : JSON.stringify(value);
     localStorage.setItem(key, serialized);
   } catch (error) {
     logger.warn(`Failed to set localStorage item "${key}":`, error);
@@ -65,10 +60,7 @@ export function setStorageItem<T = any>(key: string, value: T): void {
 /**
  * Get item from localStorage with JSON parsing
  */
-export function getStorageItem<T = any>(
-  key: string,
-  fallback: T | null = null,
-): T | null {
+export function getStorageItem<T = any>(key: string, fallback: T | null = null): T | null {
   try {
     const item = localStorage.getItem(key);
     return item ? (safeJSONParse(item, item) as T) : fallback;
@@ -125,9 +117,7 @@ export function getStoredWorkspace(): StoredWorkspace | null {
 /**
  * Store workspace selection
  */
-export function setStoredWorkspace(
-  workspace: StoredWorkspace | RawStoredWorkspace,
-): void {
+export function setStoredWorkspace(workspace: StoredWorkspace | RawStoredWorkspace): void {
   if (workspace && (workspace.id || workspace.workspace_id)) {
     setStorageItem("selectedWorkspace", workspace);
   }

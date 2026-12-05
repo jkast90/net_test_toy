@@ -1,4 +1,4 @@
-import { fetchWrapper } from '../utils/fetchWrapper';
+import { fetchWrapper } from "../utils/fetchWrapper";
 
 // FlowSpec Service - Handles FlowSpec rule operations
 export interface FlowSpecMatch {
@@ -40,10 +40,8 @@ class FlowSpecService {
   /**
    * Fetch FlowSpec rules from a client
    */
-  async fetchRules(clientUrl: string, backend: string = 'gobgp'): Promise<FlowSpecRule[]> {
-    const data = await fetchWrapper<{ rules: FlowSpecRule[] }>(
-      `${clientUrl}/flowspec?backend=${backend}`
-    );
+  async fetchRules(clientUrl: string, backend: string = "gobgp"): Promise<FlowSpecRule[]> {
+    const data = await fetchWrapper<{ rules: FlowSpecRule[] }>(`${clientUrl}/flowspec?backend=${backend}`);
     return data.rules || [];
   }
 
@@ -51,22 +49,22 @@ class FlowSpecService {
   /**
    * Create a new FlowSpec rule
    */
-  async createRule(clientUrl: string, rule: FlowSpecRule, backend: string = 'gobgp'): Promise<void> {
+  async createRule(clientUrl: string, rule: FlowSpecRule, backend: string = "gobgp"): Promise<void> {
     await fetchWrapper(`${clientUrl}/flowspec?backend=${backend}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(rule)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(rule),
     });
   }
 
   /**
    * Delete a FlowSpec rule
    */
-  async deleteRule(clientUrl: string, rule: FlowSpecDeleteRequest, backend: string = 'gobgp'): Promise<void> {
+  async deleteRule(clientUrl: string, rule: FlowSpecDeleteRequest, backend: string = "gobgp"): Promise<void> {
     await fetchWrapper(`${clientUrl}/flowspec?backend=${backend}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(rule)
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(rule),
     });
   }
 
@@ -79,7 +77,7 @@ class FlowSpecService {
       src_port?: number;
       dst_port?: number;
       protocol?: number;
-    }
+    },
   ): FlowSpecRule | undefined {
     return rules.find((rule) => {
       const match = rule.match || {};
@@ -103,7 +101,7 @@ class FlowSpecService {
       dst_port?: number;
       protocol?: number;
     },
-    backend: string = 'gobgp'
+    backend: string = "gobgp",
   ): Promise<void> {
     // First, fetch existing rules
     const rules = await this.fetchRules(clientUrl, backend);
@@ -112,18 +110,18 @@ class FlowSpecService {
     const matchingRule = this.findMatchingRule(rules, flow);
 
     if (!matchingRule) {
-      throw new Error('No matching FlowSpec rule found for this flow');
+      throw new Error("No matching FlowSpec rule found for this flow");
     }
 
     // Delete the matching rule
     await this.deleteRule(
       clientUrl,
       {
-        family: matchingRule.family || 'ipv4',
+        family: matchingRule.family || "ipv4",
         match: matchingRule.match,
-        actions: matchingRule.actions
+        actions: matchingRule.actions,
       },
-      backend
+      backend,
     );
   }
 
@@ -136,18 +134,18 @@ class FlowSpecService {
       dst_port?: number;
       protocol?: number;
     },
-    action: FlowSpecAction
+    action: FlowSpecAction,
   ): FlowSpecRule {
     return {
-      family: 'ipv4',
+      family: "ipv4",
       match: {
         source: `${flow.src_addr}/32`,
         destination: `${flow.dst_addr}/32`,
         protocol: flow.protocol,
         destination_port: flow.dst_port,
-        source_port: flow.src_port
+        source_port: flow.src_port,
       },
-      actions: action
+      actions: action,
     };
   }
 }

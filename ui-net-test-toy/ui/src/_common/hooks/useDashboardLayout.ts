@@ -3,7 +3,7 @@
  * Manages shared state for DashboardBuilder layouts with localStorage persistence
  */
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from "react";
 
 export interface UseDashboardLayoutOptions {
   storageKey: string;
@@ -84,6 +84,6 @@ export const useDashboardLayout = (options: UseDashboardLayoutOptions): Dashboar
     setSelectedPanes,
     setPaneOrder,
     setPreviewColumns,
-    resetLayout
+    resetLayout,
   };
 };

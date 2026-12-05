@@ -3,9 +3,9 @@
  * Floating action bar with topology controls
  */
 
-import React from 'react';
-import { Button, ButtonGroup, FixedControls, ActionsPopup } from '../../../_common/components';
-import buttonCss from '../../../_common/styles/Button.module.css';
+import React from "react";
+import { Button, ButtonGroup, FixedControls, ActionsPopup } from "../../../_common/components";
+import buttonCss from "../../../_common/styles/Button.module.css";
 
 interface TopologyFixedControlsProps {
   // Topology selection
@@ -29,7 +29,7 @@ interface TopologyFixedControlsProps {
   onOpenTriggerDialog: () => void;
 
   // Connection buttons
-  onChangeMode: (mode: 'add-link' | 'add-bgp-neighbor' | 'add-gre-tunnel' | 'add-tap' | 'quick-test') => void;
+  onChangeMode: (mode: "add-link" | "add-bgp-neighbor" | "add-gre-tunnel" | "add-tap" | "quick-test") => void;
   onOpenGRETunnelDialog: () => void;
 
   // Export
@@ -61,128 +61,130 @@ export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
 
   onExportJSON,
   onExportPNG,
-  onExportSVG
+  onExportSVG,
 }) => {
   // Build actions arrays
   const nodeActions = [
     {
-      label: 'Daemon',
-      icon: '+',
+      label: "Daemon",
+      icon: "+",
       onClick: onOpenCreateDaemon,
-      variant: 'primary' as const
+      variant: "primary" as const,
     },
     {
-      label: 'Host',
-      icon: '+',
+      label: "Host",
+      icon: "+",
       onClick: onOpenCreateHost,
-      variant: 'primary' as const
+      variant: "primary" as const,
     },
     {
-      label: 'Network',
-      icon: '+',
+      label: "Network",
+      icon: "+",
       onClick: onOpenNetworkDialog,
-      variant: 'primary' as const
+      variant: "primary" as const,
     },
     {
-      label: 'External Node',
-      icon: '+',
+      label: "External Node",
+      icon: "+",
       onClick: onOpenExternalNodeDialog,
-      variant: 'primary' as const
+      variant: "primary" as const,
     },
     {
-      label: 'External Network',
-      icon: '+',
+      label: "External Network",
+      icon: "+",
       onClick: onOpenExternalNetworkDialog,
-      variant: 'primary' as const
-    }
+      variant: "primary" as const,
+    },
   ];
 
   const routeActions = [
     {
-      label: 'Advertisement',
-      icon: '+',
+      label: "Advertisement",
+      icon: "+",
       onClick: onOpenRouteAdvertisementDialog,
-      variant: 'primary' as const
+      variant: "primary" as const,
     },
     {
-      label: 'Trigger',
-      icon: '+',
+      label: "Trigger",
+      icon: "+",
       onClick: onOpenTriggerDialog,
-      variant: 'primary' as const
-    }
+      variant: "primary" as const,
+    },
   ];
 
   const connectionActions = [
     {
-      label: 'Link',
-      icon: '+',
-      onClick: () => onChangeMode('add-link'),
-      variant: 'primary' as const
+      label: "Link",
+      icon: "+",
+      onClick: () => onChangeMode("add-link"),
+      variant: "primary" as const,
     },
     {
-      label: 'BGP Peer',
-      icon: '+',
-      onClick: () => onChangeMode('add-bgp-neighbor'),
-      variant: 'primary' as const
+      label: "BGP Peer",
+      icon: "+",
+      onClick: () => onChangeMode("add-bgp-neighbor"),
+      variant: "primary" as const,
     },
     {
-      label: 'GRE Tunnel',
-      icon: '+',
+      label: "GRE Tunnel",
+      icon: "+",
       onClick: onOpenGRETunnelDialog,
-      variant: 'primary' as const
+      variant: "primary" as const,
     },
     {
-      label: 'Tap',
-      icon: '+',
-      onClick: () => onChangeMode('add-tap'),
-      variant: 'primary' as const
-    }
+      label: "Tap",
+      icon: "+",
+      onClick: () => onChangeMode("add-tap"),
+      variant: "primary" as const,
+    },
   ];
 
   const exportActions = [
     {
-      label: 'JSON',
-      icon: '📄',
+      label: "JSON",
+      icon: "📄",
       onClick: onExportJSON,
-      variant: 'secondary' as const
+      variant: "secondary" as const,
     },
     {
-      label: 'PNG',
-      icon: '🖼️',
+      label: "PNG",
+      icon: "🖼️",
       onClick: onExportPNG,
-      variant: 'secondary' as const
-    }
+      variant: "secondary" as const,
+    },
   ];
 
   return (
     <FixedControls>
-      <div style={{
-        display: 'flex',
-        gap: '0.75rem',
-        alignItems: 'center',
-        justifyContent: 'center',
-        flexWrap: 'wrap'
-      }}>
+      <div
+        style={{
+          display: "flex",
+          gap: "0.75rem",
+          alignItems: "center",
+          justifyContent: "center",
+          flexWrap: "wrap",
+        }}
+      >
         {/* Topology Selector */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>Topology:</span>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+          <span style={{ fontSize: "0.875rem", fontWeight: 600 }}>Topology:</span>
           <select
-            value={selectedTopologyName || ''}
+            value={selectedTopologyName || ""}
             onChange={(e) => {
-              if (e.target.value === '__add_new__') {
+              if (e.target.value === "__add_new__") {
                 onOpenCreateTopologyDialog();
               } else if (e.target.value) {
                 onSelectTopology(e.target.value);
               }
             }}
             style={{
-              padding: '0.4rem 0.6rem',
-              borderRadius: '4px',
-              border: '1px solid var(--border)',
-              backgroundColor: 'var(--background-primary)',
-              color: 'var(--text)',
-              fontSize: '0.8rem',
-              minWidth: '150px'
+              padding: "0.4rem 0.6rem",
+              borderRadius: "4px",
+              border: "1px solid var(--border)",
+              backgroundColor: "var(--background-primary)",
+              color: "var(--text)",
+              fontSize: "0.8rem",
+              minWidth: "150px",
             }}
           >
             <option value="">Select topology...</option>
@@ -195,22 +197,13 @@ export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
           </select>
           {selectedTopologyName && (
             <>
-              <Button
-                onClick={onOpenEditTopology}
-                className={buttonCss.buttonSecondary}
-              >
+              <Button onClick={onOpenEditTopology} className={buttonCss.buttonSecondary}>
                 Edit
               </Button>
-              <Button
-                onClick={onDeployTopology}
-                className={buttonCss.buttonPrimary}
-              >
+              <Button onClick={onDeployTopology} className={buttonCss.buttonPrimary}>
                 Deploy
               </Button>
-              <Button
-                onClick={onStopTopology}
-                className={buttonCss.buttonSecondary}
-              >
+              <Button onClick={onStopTopology} className={buttonCss.buttonSecondary}>
                 Stop
               </Button>
             </>
@@ -218,21 +211,13 @@ export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
         </div>
 
         {/* Divider */}
-        <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border)' }} />
+        <div style={{ width: "1px", height: "24px", backgroundColor: "var(--border)" }} />
 
         {/* Node Creation */}
-        <ActionsPopup
-          actions={nodeActions}
-          buttonLabel="+ Node"
-          buttonClassName={buttonCss.buttonPrimary}
-        />
+        <ActionsPopup actions={nodeActions} buttonLabel="+ Node" buttonClassName={buttonCss.buttonPrimary} />
 
         {/* Route Creation */}
-        <ActionsPopup
-          actions={routeActions}
-          buttonLabel="+ Route"
-          buttonClassName={buttonCss.buttonPrimary}
-        />
+        <ActionsPopup actions={routeActions} buttonLabel="+ Route" buttonClassName={buttonCss.buttonPrimary} />
 
         {/* Connection Creation */}
         <ActionsPopup
@@ -242,22 +227,15 @@ export const TopologyFixedControls: React.FC<TopologyFixedControlsProps> = ({
         />
 
         {/* Quick Test */}
-        <Button
-          onClick={() => onChangeMode('quick-test')}
-          className={buttonCss.buttonPrimary}
-        >
+        <Button onClick={() => onChangeMode("quick-test")} className={buttonCss.buttonPrimary}>
           Quick Test
         </Button>
 
         {/* Divider */}
-        <div style={{ width: '1px', height: '24px', backgroundColor: 'var(--border)' }} />
+        <div style={{ width: "1px", height: "24px", backgroundColor: "var(--border)" }} />
 
         {/* Export */}
-        <ActionsPopup
-          actions={exportActions}
-          buttonLabel="Export"
-          buttonClassName={buttonCss.buttonSecondary}
-        />
+        <ActionsPopup actions={exportActions} buttonLabel="Export" buttonClassName={buttonCss.buttonSecondary} />
       </div>
     </FixedControls>
   );

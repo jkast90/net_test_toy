@@ -32,8 +32,7 @@ const cacheSlice = createSlice({
   },
 });
 
-export const { updateCacheStatus, enterCachedMode, exitCachedMode } =
-  cacheSlice.actions;
+export const { updateCacheStatus, enterCachedMode, exitCachedMode } = cacheSlice.actions;
 export default cacheSlice.reducer;
 
 // Initialize cache status listener

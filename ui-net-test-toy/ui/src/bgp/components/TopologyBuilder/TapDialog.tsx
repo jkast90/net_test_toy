@@ -3,12 +3,12 @@
  * Create NetFlow taps on container interfaces
  */
 
-import React, { useState, useEffect } from 'react';
-import { Button } from '../../../_common/components';
-import BaseDialog from '../../../_common/components/ui/BaseDialog';
-import buttonCss from '../../../_common/styles/Button.module.css';
-import formCss from '../../../_common/styles/forms.module.css';
-import { tapService, TapInfo } from '../../services/tapService';
+import React, { useState, useEffect } from "react";
+import { Button } from "../../../_common/components";
+import BaseDialog from "../../../_common/components/ui/BaseDialog";
+import buttonCss from "../../../_common/styles/Button.module.css";
+import formCss from "../../../_common/styles/forms.module.css";
+import { tapService, TapInfo } from "../../services/tapService";
 
 interface TapDialogProps {
   isOpen: boolean;
@@ -29,19 +29,21 @@ export const TapDialog: React.FC<TapDialogProps> = ({
   topologyDetails,
   topologyName,
   onTapCreated,
-  preselectedContainer
+  preselectedContainer,
 }) => {
-  const [containerName, setContainerName] = useState('');
-  const [interface_, setInterface] = useState('');
+  const [containerName, setContainerName] = useState("");
+  const [interface_, setInterface] = useState("");
   const [netflowVersion, setNetflowVersion] = useState(5);
   const [existingTaps, setExistingTaps] = useState<TapInfo[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [availableInterfaces, setAvailableInterfaces] = useState<Array<{ containerInterface: string; displayName: string }>>([]);
+  const [availableInterfaces, setAvailableInterfaces] = useState<
+    Array<{ containerInterface: string; displayName: string }>
+  >([]);
 
   // Get list of all running containers (daemons + hosts)
   const allContainers = [
-    ...(appConfig?.daemons || []).filter((d: any) => d.status === 'running'),
-    ...(appConfig?.hosts || []).filter((h: any) => h.status === 'running')
+    ...(appConfig?.daemons || []).filter((d: any) => d.status === "running"),
+    ...(appConfig?.hosts || []).filter((h: any) => h.status === "running"),
   ];
 
   // Load existing taps and set preselected container
@@ -61,7 +63,7 @@ export const TapDialog: React.FC<TapDialogProps> = ({
       loadInterfaces(containerName);
     } else {
       setAvailableInterfaces([]);
-      setInterface('');
+      setInterface("");
     }
   }, [containerName]);
 
@@ -83,9 +85,9 @@ export const TapDialog: React.FC<TapDialogProps> = ({
         interfaces = daemon.interfaces
           .map((iface: any, index: number) => ({
             containerInterface: iface.name || `eth${index}`,
-            displayName: iface.network || iface.name || `eth${index}`
+            displayName: iface.network || iface.name || `eth${index}`,
           }))
-          .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== '');
+          .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== "");
       }
 
       // If not found in daemons, check hosts
@@ -95,9 +97,9 @@ export const TapDialog: React.FC<TapDialogProps> = ({
           interfaces = host.interfaces
             .map((iface: any, index: number) => ({
               containerInterface: iface.name || `eth${index}`,
-              displayName: iface.network || iface.name || `eth${index}`
+              displayName: iface.network || iface.name || `eth${index}`,
             }))
-            .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== '');
+            .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== "");
         }
       }
     }
@@ -110,16 +112,16 @@ export const TapDialog: React.FC<TapDialogProps> = ({
           interfaces = containerInfo.interfaces
             .map((iface: any, index: number) => ({
               containerInterface: iface.name || `eth${index}`,
-              displayName: iface.network || iface.name || `eth${index}`
+              displayName: iface.network || iface.name || `eth${index}`,
             }))
-            .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== '');
+            .filter((iface) => iface.containerInterface && iface.containerInterface.trim() !== "");
         }
 
         // Final fallback: infer from networks array
         if (interfaces.length === 0 && containerInfo.networks && Array.isArray(containerInfo.networks)) {
           interfaces = containerInfo.networks.map((network: any, index: number) => ({
             containerInterface: `eth${index}`,
-            displayName: typeof network === 'string' ? network : network.name || `eth${index}`
+            displayName: typeof network === "string" ? network : network.name || `eth${index}`,
           }));
         }
       }
@@ -135,7 +137,7 @@ export const TapDialog: React.FC<TapDialogProps> = ({
 
   const handleCreate = async () => {
     if (!containerName || !interface_) {
-      alert('Please select a container and interface');
+      alert("Please select a container and interface");
       return;
     }
 
@@ -146,13 +148,13 @@ export const TapDialog: React.FC<TapDialogProps> = ({
         container_name: containerName,
         interface: interface_,
         netflow_version: netflowVersion,
-        topology_name: topologyName || undefined
+        topology_name: topologyName || undefined,
       });
 
       if (result.success) {
         alert(`Tap created successfully: ${result.data?.tap_name}`);
-        setContainerName('');
-        setInterface('');
+        setContainerName("");
+        setInterface("");
         setNetflowVersion(5);
         await loadTaps();
         onTapCreated?.();
@@ -172,14 +174,10 @@ export const TapDialog: React.FC<TapDialogProps> = ({
     }
 
     try {
-      const result = await tapService.deleteTap(
-        containerManagerUrl,
-        tap.target_container,
-        tap.target_interface
-      );
+      const result = await tapService.deleteTap(containerManagerUrl, tap.target_container, tap.target_interface);
 
       if (result.success) {
-        alert('Tap deleted successfully');
+        alert("Tap deleted successfully");
         await loadTaps();
         onTapCreated?.();
       } else {
@@ -191,18 +189,13 @@ export const TapDialog: React.FC<TapDialogProps> = ({
   };
 
   return (
-    <BaseDialog
-      open={isOpen}
-      onClose={onClose}
-    >
-      <div style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-        <h2 style={{ marginTop: 0, marginBottom: '1rem' }}>NetFlow Tap Manager</h2>
+    <BaseDialog open={isOpen} onClose={onClose}>
+      <div style={{ padding: "1.5rem", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+        <h2 style={{ marginTop: 0, marginBottom: "1rem" }}>NetFlow Tap Manager</h2>
 
         {/* Create Tap Section */}
         <div>
-          <h3 style={{ marginTop: 0, marginBottom: '1rem', fontSize: '1rem' }}>
-            Create New Tap
-          </h3>
+          <h3 style={{ marginTop: 0, marginBottom: "1rem", fontSize: "1rem" }}>Create New Tap</h3>
           <div className={formCss.formGrid}>
             <div className={formCss.formGroup}>
               <label className={formCss.label}>Container</label>
@@ -215,7 +208,7 @@ export const TapDialog: React.FC<TapDialogProps> = ({
                 <option value="">Select container...</option>
                 {allContainers.map((container: any) => (
                   <option key={container.name} value={container.name}>
-                    {container.name} ({container.type || 'host'})
+                    {container.name} ({container.type || "host"})
                   </option>
                 ))}
               </select>
@@ -237,7 +230,7 @@ export const TapDialog: React.FC<TapDialogProps> = ({
                 ))}
               </select>
               {containerName && availableInterfaces.length === 0 && (
-                <small style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>
+                <small style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
                   No interfaces found for this container
                 </small>
               )}
@@ -257,64 +250,60 @@ export const TapDialog: React.FC<TapDialogProps> = ({
             </div>
           </div>
 
-          <div style={{ marginTop: '1rem' }}>
+          <div style={{ marginTop: "1rem" }}>
             <Button
               onClick={handleCreate}
               disabled={isLoading || !containerName || !interface_}
               className={buttonCss.buttonPrimary}
             >
-              {isLoading ? 'Creating...' : 'Create Tap'}
+              {isLoading ? "Creating..." : "Create Tap"}
             </Button>
           </div>
         </div>
 
         {/* Existing Taps Section */}
         <div>
-          <h3 style={{ marginTop: 0, marginBottom: '1rem', fontSize: '1rem' }}>
+          <h3 style={{ marginTop: 0, marginBottom: "1rem", fontSize: "1rem" }}>
             Existing Taps ({existingTaps.length})
           </h3>
           {existingTaps.length === 0 ? (
             <div
               style={{
-                padding: '2rem',
-                textAlign: 'center',
-                color: 'var(--text-muted)',
-                backgroundColor: 'var(--background-secondary)',
-                borderRadius: '4px'
+                padding: "2rem",
+                textAlign: "center",
+                color: "var(--text-muted)",
+                backgroundColor: "var(--background-secondary)",
+                borderRadius: "4px",
               }}
             >
               No taps created yet
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
               {existingTaps.map((tap) => (
                 <div
                   key={tap.tap_name}
                   style={{
-                    padding: '0.75rem',
-                    backgroundColor: 'var(--background-secondary)',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border)',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center'
+                    padding: "0.75rem",
+                    backgroundColor: "var(--background-secondary)",
+                    borderRadius: "4px",
+                    border: "1px solid var(--border)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 600, fontSize: '0.875rem' }}>
-                      📡 {tap.tap_name}
-                    </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.25rem' }}>
+                    <div style={{ fontWeight: 600, fontSize: "0.875rem" }}>📡 {tap.tap_name}</div>
+                    <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "0.25rem" }}>
                       {tap.target_container} → {tap.target_interface}
                     </div>
-                    <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      Status: {tap.status}
-                    </div>
+                    <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Status: {tap.status}</div>
                   </div>
                   <Button
                     onClick={() => handleDelete(tap)}
                     className={buttonCss.buttonDelete}
-                    style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem' }}
+                    style={{ padding: "0.25rem 0.5rem", fontSize: "0.75rem" }}
                   >
                     Delete
                   </Button>

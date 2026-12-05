@@ -11,10 +11,7 @@ export interface EnhancedError extends Error {
 /**
  * Add function names to error stack traces for better debugging
  */
-export function withFunctionName<T extends (...args: any[]) => any>(
-  fn: T,
-  name: string,
-): T {
+export function withFunctionName<T extends (...args: any[]) => any>(fn: T, name: string): T {
   // Create a named function wrapper
   const namedFunction = {
     [name]: function (this: any, ...args: Parameters<T>): ReturnType<T> {
@@ -42,9 +39,7 @@ export function wrapAsyncFunction<T extends (...args: any[]) => Promise<any>>(
     } catch (error: any) {
       // Enhance error with context
       const enhancedError = new Error(
-        `${componentName ? `[${componentName}] ` : ""}${functionName}: ${
-          error.message
-        }`,
+        `${componentName ? `[${componentName}] ` : ""}${functionName}: ${error.message}`,
       ) as EnhancedError;
       enhancedError.originalError = error;
       enhancedError.functionName = functionName;
@@ -70,19 +65,16 @@ export function wrapAsyncFunction<T extends (...args: any[]) => Promise<any>>(
  */
 export function setupGlobalErrorHandling(): void {
   // Catch unhandled promise rejections
-  window.addEventListener(
-    "unhandledrejection",
-    function (event: PromiseRejectionEvent) {
-      console.group("🚨 Unhandled Promise Rejection");
-      console.error("Promise:", event.promise);
-      console.error("Reason:", event.reason);
-      console.error("Stack:", event.reason?.stack);
-      console.groupEnd();
+  window.addEventListener("unhandledrejection", function (event: PromiseRejectionEvent) {
+    console.group("🚨 Unhandled Promise Rejection");
+    console.error("Promise:", event.promise);
+    console.error("Reason:", event.reason);
+    console.error("Stack:", event.reason?.stack);
+    console.groupEnd();
 
-      // Prevent default browser handling
-      event.preventDefault();
-    },
-  );
+    // Prevent default browser handling
+    event.preventDefault();
+  });
 
   // Catch JavaScript errors
   window.addEventListener("error", function (event: ErrorEvent) {
@@ -99,26 +91,21 @@ export function setupGlobalErrorHandling(): void {
 /**
  * Component method wrapper for better error reporting
  */
-export function enhanceComponent<T extends object>(
-  component: T,
-  componentName: string,
-): T {
+export function enhanceComponent<T extends object>(component: T, componentName: string): T {
   const originalMethods: Record<string, Function> = {};
 
   // Wrap all methods
-  Object.getOwnPropertyNames(Object.getPrototypeOf(component)).forEach(
-    (methodName) => {
-      const method = (component as any)[methodName];
-      if (typeof method === "function" && methodName !== "constructor") {
-        originalMethods[methodName] = method;
-        (component as any)[methodName] = wrapAsyncFunction(
-          originalMethods[methodName].bind(component),
-          methodName,
-          componentName,
-        );
-      }
-    },
-  );
+  Object.getOwnPropertyNames(Object.getPrototypeOf(component)).forEach((methodName) => {
+    const method = (component as any)[methodName];
+    if (typeof method === "function" && methodName !== "constructor") {
+      originalMethods[methodName] = method;
+      (component as any)[methodName] = wrapAsyncFunction(
+        originalMethods[methodName].bind(component),
+        methodName,
+        componentName,
+      );
+    }
+  });
 
   return component;
 }

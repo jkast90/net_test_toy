@@ -3,23 +3,24 @@
  * Manages BGP neighbor data and operations
  */
 
-import { fetchAggregatedNeighbors, deleteNeighborFromTargets, AggregatedNeighbor, ClientDaemonPair } from '../multiClientBgpApi';
+import {
+  fetchAggregatedNeighbors,
+  deleteNeighborFromTargets,
+  AggregatedNeighbor,
+  ClientDaemonPair,
+} from "../multiClientBgpApi";
 
 /**
  * Check if an IP address is a zero address (IPv4 or IPv6)
  */
 export function isZeroAddress(ip: string): boolean {
   // Check for IPv4 zero address
-  if (ip === '0.0.0.0') {
+  if (ip === "0.0.0.0") {
     return true;
   }
 
   // Check for IPv6 zero addresses (various formats)
-  const zeroIPv6Patterns = [
-    '::',
-    '0:0:0:0:0:0:0:0',
-    '00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00'
-  ];
+  const zeroIPv6Patterns = ["::", "0:0:0:0:0:0:0:0", "00:00:00:00:00:00:00:00:00:00:00:00:00:00:00:00"];
 
   return zeroIPv6Patterns.includes(ip);
 }
@@ -28,7 +29,7 @@ export function isZeroAddress(ip: string): boolean {
  * Filter out neighbors with zero IP addresses
  */
 export function filterValidNeighbors(neighbors: AggregatedNeighbor[]): AggregatedNeighbor[] {
-  return neighbors.filter(neighbor => !isZeroAddress(neighbor.neighbor_ip));
+  return neighbors.filter((neighbor) => !isZeroAddress(neighbor.neighbor_ip));
 }
 
 /**

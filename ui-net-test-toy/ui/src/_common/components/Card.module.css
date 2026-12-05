@@ -42,7 +42,9 @@
   border: 1px solid var(--accent-dark);
   border-radius: 8px;
   padding: 1.25rem;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
 }
 
 .statCard:hover {

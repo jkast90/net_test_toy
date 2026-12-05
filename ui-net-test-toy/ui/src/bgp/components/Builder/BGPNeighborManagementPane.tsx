@@ -1,6 +1,6 @@
-import React from 'react';
-import { Alert } from '../../../_common/components';
-import TargetSelector from '../../../_common/components/TargetSelector';
+import React from "react";
+import { Alert } from "../../../_common/components";
+import TargetSelector from "../../../_common/components/TargetSelector";
 
 interface BGPNeighborManagementPaneProps {
   onAddSession: () => void;
@@ -9,7 +9,7 @@ interface BGPNeighborManagementPaneProps {
 
 const BGPNeighborManagementPane: React.FC<BGPNeighborManagementPaneProps> = ({
   onAddSession,
-  showEmptyAlert = false
+  showEmptyAlert = false,
 }) => {
   return (
     <>

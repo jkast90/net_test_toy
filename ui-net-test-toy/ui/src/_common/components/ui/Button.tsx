@@ -11,21 +11,10 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 /**
  * Standard Button component
  */
-export default function Button({
-  size = "md",
-  className = "",
-  children,
-  ...props
-}: ButtonProps) {
-  const sizeClass =
-    size === "sm"
-      ? buttonCss.buttonSm
-      : size === "lg"
-        ? buttonCss.buttonLg
-        : "";
+export default function Button({ size = "md", className = "", children, ...props }: ButtonProps) {
+  const sizeClass = size === "sm" ? buttonCss.buttonSm : size === "lg" ? buttonCss.buttonLg : "";
 
-  const combinedClassName =
-    `${buttonCss.button} ${sizeClass} ${className}`.trim();
+  const combinedClassName = `${buttonCss.button} ${sizeClass} ${className}`.trim();
 
   return (
     <button className={combinedClassName} {...props}>

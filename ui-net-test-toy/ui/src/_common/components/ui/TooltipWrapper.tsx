@@ -11,11 +11,7 @@ interface TooltipWrapperProps {
   direction?: "above" | "below";
 }
 
-export default function TooltipWrapper({
-  children,
-  tooltip,
-  direction = "above",
-}: TooltipWrapperProps) {
+export default function TooltipWrapper({ children, tooltip, direction = "above" }: TooltipWrapperProps) {
   const [hovered, setHovered] = useState(false);
 
   return (
@@ -26,13 +22,7 @@ export default function TooltipWrapper({
     >
       {children}
       {hovered && tooltip && (
-        <div
-          className={`${tooltipCss.tooltip} ${
-            direction === "above" ? tooltipCss.above : ""
-          }`}
-        >
-          {tooltip}
-        </div>
+        <div className={`${tooltipCss.tooltip} ${direction === "above" ? tooltipCss.above : ""}`}>{tooltip}</div>
       )}
     </div>
   );

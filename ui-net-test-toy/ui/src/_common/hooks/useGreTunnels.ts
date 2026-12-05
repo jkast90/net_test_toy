@@ -3,17 +3,17 @@
  * Provides GRE tunnel data with automatic polling
  */
 
-import { useEffect, useCallback } from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { useLabManager } from './useLabManager';
+import { useEffect, useCallback } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { useLabManager } from "./useLabManager";
 import {
   fetchGreTunnels,
   createGreTunnel,
   setSelectedHostIds,
   toggleSelectedHostId,
   clearError,
-  clearMutationError
-} from '../store/slices/greTunnelsSlice';
+  clearMutationError,
+} from "../store/slices/greTunnelsSlice";
 import {
   selectTunnelsByHost,
   selectTunnelsForHost,
@@ -26,9 +26,9 @@ import {
   selectIsMutatingTunnel,
   selectTunnelsError,
   selectTunnelsMutationError,
-  selectTunnelsLastFetch
-} from '../store/greTunnelsSelectors';
-import { GreTunnelCreateParams } from '../services/containerManager/containerManagerService';
+  selectTunnelsLastFetch,
+} from "../store/greTunnelsSelectors";
+import { GreTunnelCreateParams } from "../services/containerManager/containerManagerService";
 
 export interface UseGreTunnelsOptions {
   /**
@@ -57,12 +57,7 @@ export interface UseGreTunnelsOptions {
 }
 
 export const useGreTunnels = (options: UseGreTunnelsOptions = {}) => {
-  const {
-    pollInterval = 30000,
-    enablePolling = true,
-    fetchOnMount = true,
-    initialSelectedHostIds
-  } = options;
+  const { pollInterval = 30000, enablePolling = true, fetchOnMount = true, initialSelectedHostIds } = options;
 
   const dispatch = useAppDispatch();
   const { managedHosts, enabledManagedHosts } = useLabManager();
@@ -86,50 +81,60 @@ export const useGreTunnels = (options: UseGreTunnelsOptions = {}) => {
       dispatch(setSelectedHostIds(initialSelectedHostIds));
     } else if (selectedHostIds.length === 0 && enabledManagedHosts.length > 0) {
       // Default to all enabled hosts if not set
-      dispatch(setSelectedHostIds(enabledManagedHosts.map(h => h.id)));
+      dispatch(setSelectedHostIds(enabledManagedHosts.map((h) => h.id)));
     }
   }, []); // Only run on mount
 
   // Fetch tunnels
   const refresh = useCallback(() => {
     if (enabledManagedHosts.length > 0 && selectedHostIds.length > 0) {
-      dispatch(fetchGreTunnels({
-        hosts: enabledManagedHosts,
-        selectedHostIds
-      }));
+      dispatch(
+        fetchGreTunnels({
+          hosts: enabledManagedHosts,
+          selectedHostIds,
+        }),
+      );
     }
   }, [dispatch, enabledManagedHosts, selectedHostIds]);
 
   // Get tunnels for a specific host
-  const getTunnelsForHost = useCallback((hostId: string) => {
-    return tunnelsByHost[hostId] || [];
-  }, [tunnelsByHost]);
+  const getTunnelsForHost = useCallback(
+    (hostId: string) => {
+      return tunnelsByHost[hostId] || [];
+    },
+    [tunnelsByHost],
+  );
 
   // Create tunnel
-  const createTunnel = useCallback(async (
-    hostUrl: string,
-    containerName: string,
-    params: GreTunnelCreateParams
-  ) => {
-    const result = await dispatch(createGreTunnel({ hostUrl, containerName, params }));
-    if (createGreTunnel.fulfilled.match(result)) {
-      // Refresh after successful creation
-      refresh();
-      return { success: true };
-    } else {
-      return { success: false, error: result.payload as string };
-    }
-  }, [dispatch, refresh]);
+  const createTunnel = useCallback(
+    async (hostUrl: string, containerName: string, params: GreTunnelCreateParams) => {
+      const result = await dispatch(createGreTunnel({ hostUrl, containerName, params }));
+      if (createGreTunnel.fulfilled.match(result)) {
+        // Refresh after successful creation
+        refresh();
+        return { success: true };
+      } else {
+        return { success: false, error: result.payload as string };
+      }
+    },
+    [dispatch, refresh],
+  );
 
   // Toggle host selection
-  const toggleHost = useCallback((hostId: string) => {
-    dispatch(toggleSelectedHostId(hostId));
-  }, [dispatch]);
+  const toggleHost = useCallback(
+    (hostId: string) => {
+      dispatch(toggleSelectedHostId(hostId));
+    },
+    [dispatch],
+  );
 
   // Set selected hosts
-  const setSelectedHosts = useCallback((hostIds: string[]) => {
-    dispatch(setSelectedHostIds(hostIds));
-  }, [dispatch]);
+  const setSelectedHosts = useCallback(
+    (hostIds: string[]) => {
+      dispatch(setSelectedHostIds(hostIds));
+    },
+    [dispatch],
+  );
 
   // Clear errors
   const clearErrors = useCallback(() => {
@@ -183,6 +188,6 @@ export const useGreTunnels = (options: UseGreTunnelsOptions = {}) => {
     // Actions
     refresh,
     createTunnel,
-    clearErrors
+    clearErrors,
   };
 };

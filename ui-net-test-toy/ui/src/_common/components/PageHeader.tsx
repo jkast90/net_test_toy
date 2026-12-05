@@ -3,8 +3,8 @@
  * Reusable header for pages that don't use PageLayout
  */
 
-import React from 'react';
-import styles from './PageHeader.module.css';
+import React from "react";
+import styles from "./PageHeader.module.css";
 
 interface PageHeaderProps {
   title: string;
@@ -13,12 +13,7 @@ interface PageHeaderProps {
   className?: string;
 }
 
-export const PageHeader: React.FC<PageHeaderProps> = ({
-  title,
-  subtitle,
-  actions,
-  className = ''
-}) => {
+export const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, actions, className = "" }) => {
   return (
     <div className={`${styles.header} ${className}`}>
       <div className={styles.headerText}>

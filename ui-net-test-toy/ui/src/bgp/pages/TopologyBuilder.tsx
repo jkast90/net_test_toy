@@ -5,13 +5,13 @@
  * This is a refactored version using extracted hooks and components
  */
 
-import React, { useRef, useCallback, useEffect, useState } from 'react';
-import { PageLayout, NavBarPageHeader } from '../../_common/components';
-import { useContainerManager, useConfig } from '../../_common/contexts/ConfigContext';
-import { topologyService } from '../../_common/services/topology/topologyService';
-import { netflowService } from '../../_common/services/netflow/netflowService';
-import { useNetworkTesting } from '../../_common/hooks/useNetworkTesting';
-import { useNetFlowStream } from '../../_common/hooks/useNetFlow';
+import React, { useRef, useCallback, useEffect, useState } from "react";
+import { PageLayout, NavBarPageHeader } from "../../_common/components";
+import { useContainerManager, useConfig } from "../../_common/contexts/ConfigContext";
+import { topologyService } from "../../_common/services/topology/topologyService";
+import { netflowService } from "../../_common/services/netflow/netflowService";
+import { useNetworkTesting } from "../../_common/hooks/useNetworkTesting";
+import { useNetFlowStream } from "../../_common/hooks/useNetFlow";
 
 // Import extracted hooks
 import {
@@ -25,8 +25,8 @@ import {
   useTopologyNeighbors,
   useTopologyPanelActions,
   useTopologyGRENodes,
-  useTopologyDialogHandlers
-} from '../hooks';
+  useTopologyDialogHandlers,
+} from "../hooks";
 
 // Import extracted components
 import {
@@ -34,21 +34,21 @@ import {
   TopologyMapItemsPanel,
   TopologyDialogs,
   TopologyFixedControls,
-  TapDialog
-} from '../components/TopologyBuilder';
-import { TopologyCanvas, CanvasBottomControls, TopTalkersOverlay } from '../components/Topology';
-import { TestOutputPane } from '../components/NetworkTesting/TestOutputPane';
+  TapDialog,
+} from "../components/TopologyBuilder";
+import { TopologyCanvas, CanvasBottomControls, TopTalkersOverlay } from "../components/Topology";
+import { TestOutputPane } from "../components/NetworkTesting/TestOutputPane";
 
 // Import utilities
-import { getAllIPs } from '../../_common/utils/networkUtils';
-import { tapService } from '../services/tapService';
+import { getAllIPs } from "../../_common/utils/networkUtils";
+import { tapService } from "../services/tapService";
 
 const TopologyBuilder: React.FC = () => {
   const canvasRef = useRef<HTMLDivElement>(null);
 
   // Get Container Manager URL
   const containerManager = useContainerManager();
-  const containerManagerUrl = containerManager?.url || '';
+  const containerManagerUrl = containerManager?.url || "";
   const { config: appConfig } = useConfig();
 
   // Topology selection state
@@ -68,7 +68,7 @@ const TopologyBuilder: React.FC = () => {
     canvasNodes: canvasHook.nodes,
     canvasLinks: canvasHook.links,
     onNodesChange: canvasHook.setNodes,
-    onLinksChange: canvasHook.setLinks
+    onLinksChange: canvasHook.setLinks,
   });
 
   // Data transformation - pass current nodes/links to preserve local state during updates
@@ -78,7 +78,7 @@ const TopologyBuilder: React.FC = () => {
     canvasHook.setNodes,
     canvasHook.setLinks,
     canvasHook.nodes,
-    canvasHook.links
+    canvasHook.links,
   );
 
   // Connection handlers (links, BGP, GRE, taps, quick tests)
@@ -101,7 +101,7 @@ const TopologyBuilder: React.FC = () => {
     pendingLink: dialogsHook.pendingLink,
     topologyDetails: operations.topologyDetails,
     daemonsWithInterfaces: operations.daemonsWithInterfaces,
-    loadTopologyDetails: operations.loadTopologyDetails
+    loadTopologyDetails: operations.loadTopologyDetails,
   });
 
   // Export handlers
@@ -110,26 +110,26 @@ const TopologyBuilder: React.FC = () => {
     nodes: canvasHook.nodes,
     links: canvasHook.links,
     networks: canvasHook.networks,
-    topologyName: selectedTopologyName
+    topologyName: selectedTopologyName,
   });
 
   // Forms hook for all dialog form state
   const formsHook = useTopologyForms({
     topologies: operations.topologies,
-    selectedTopologyName
+    selectedTopologyName,
   });
 
   // Panel actions hook for deploy/stop/edit operations
   const panelActions = useTopologyPanelActions({
     containerManagerUrl,
     appConfig,
-    refetchConfig: operations.refetchConfig
+    refetchConfig: operations.refetchConfig,
   });
 
   // GRE available nodes computation
   const availableNodesForGRE = useTopologyGRENodes({
     daemonsWithInterfaces: operations.daemonsWithInterfaces,
-    topologyDetails: operations.topologyDetails
+    topologyDetails: operations.topologyDetails,
   });
 
   // Dialog handlers (consolidated async submit handlers)
@@ -166,7 +166,7 @@ const TopologyBuilder: React.FC = () => {
     editingHostName: formsHook.editingHostName,
     triggerFormState: formsHook.triggerFormState,
     editingTriggerId: formsHook.editingTriggerId,
-    createTopology: operations.createTopology
+    createTopology: operations.createTopology,
   });
 
   // UI state
@@ -176,53 +176,59 @@ const TopologyBuilder: React.FC = () => {
   // Arc drag handlers for BGP links
   const handleArcDragStart = useCallback((linkId: string) => {
     // Optional: Could add visual feedback here
-    console.log('Arc drag started for link:', linkId);
+    console.log("Arc drag started for link:", linkId);
   }, []);
 
-  const handleArcDrag = useCallback((linkId: string, newArc: number) => {
-    // Update local state for live preview
-    canvasHook.updateLinkArc(linkId, newArc);
-  }, [canvasHook]);
+  const handleArcDrag = useCallback(
+    (linkId: string, newArc: number) => {
+      // Update local state for live preview
+      canvasHook.updateLinkArc(linkId, newArc);
+    },
+    [canvasHook],
+  );
 
-  const handleArcDragEnd = useCallback(async (linkId: string, finalArc: number) => {
-    if (!selectedTopologyName) return;
+  const handleArcDragEnd = useCallback(
+    async (linkId: string, finalArc: number) => {
+      if (!selectedTopologyName) return;
 
-    // Find the link to get the session/link ID
-    const link = canvasHook.findLink(linkId);
-    if (!link) {
-      console.warn('Cannot persist arc: link not found', linkId);
-      return;
-    }
-
-    try {
-      let result;
-      if (link.type === 'bgp' && link.data?.sessionId) {
-        result = await topologyService.updateBGPSessionArc(
-          selectedTopologyName,
-          link.data.sessionId,
-          finalArc,
-          containerManagerUrl
-        );
-      } else if (link.type === 'gre' && link.data?.linkId) {
-        result = await topologyService.updateGRELinkArc(
-          selectedTopologyName,
-          link.data.linkId,
-          finalArc,
-          containerManagerUrl
-        );
-      } else {
-        console.warn('Cannot persist arc: link type not supported or missing ID', link.type);
+      // Find the link to get the session/link ID
+      const link = canvasHook.findLink(linkId);
+      if (!link) {
+        console.warn("Cannot persist arc: link not found", linkId);
         return;
       }
 
-      if (!result.success) {
-        console.error('Failed to persist arc:', result.error);
-        // Optionally revert local state here
+      try {
+        let result;
+        if (link.type === "bgp" && link.data?.sessionId) {
+          result = await topologyService.updateBGPSessionArc(
+            selectedTopologyName,
+            link.data.sessionId,
+            finalArc,
+            containerManagerUrl,
+          );
+        } else if (link.type === "gre" && link.data?.linkId) {
+          result = await topologyService.updateGRELinkArc(
+            selectedTopologyName,
+            link.data.linkId,
+            finalArc,
+            containerManagerUrl,
+          );
+        } else {
+          console.warn("Cannot persist arc: link type not supported or missing ID", link.type);
+          return;
+        }
+
+        if (!result.success) {
+          console.error("Failed to persist arc:", result.error);
+          // Optionally revert local state here
+        }
+      } catch (error) {
+        console.error("Failed to persist arc:", error);
       }
-    } catch (error) {
-      console.error('Failed to persist arc:', error);
-    }
-  }, [selectedTopologyName, containerManagerUrl, canvasHook]);
+    },
+    [selectedTopologyName, containerManagerUrl, canvasHook],
+  );
 
   // Configure netflowService
   useEffect(() => {
@@ -234,11 +240,20 @@ const TopologyBuilder: React.FC = () => {
   // Load neighbors for BGP session status (extracted to hook)
   useTopologyNeighbors({
     containerManagerUrl,
-    daemons: appConfig?.daemons
+    daemons: appConfig?.daemons,
   });
 
   // Network testing hook for quick tests
-  const { runTest, currentTest, selectSourceHost, selectTargetHost, selectSourceIP, selectTargetIP, stopCurrentTest, labHosts } = useNetworkTesting();
+  const {
+    runTest,
+    currentTest,
+    selectSourceHost,
+    selectTargetHost,
+    selectSourceIP,
+    selectTargetIP,
+    stopCurrentTest,
+    labHosts,
+  } = useNetworkTesting();
 
   // Auto-load active topology
   useEffect(() => {
@@ -251,19 +266,21 @@ const TopologyBuilder: React.FC = () => {
   // Handle Escape key
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        if (canvasHook.interactionMode === 'add-link' ||
-            canvasHook.interactionMode === 'add-bgp-neighbor' ||
-            canvasHook.interactionMode === 'quick-test') {
+      if (event.key === "Escape") {
+        if (
+          canvasHook.interactionMode === "add-link" ||
+          canvasHook.interactionMode === "add-bgp-neighbor" ||
+          canvasHook.interactionMode === "quick-test"
+        ) {
           canvasHook.setFirstSelectedForLink(null);
-          canvasHook.changeMode('select');
+          canvasHook.changeMode("select");
           dialogsHook.closeNetworkSelectionDialog();
         }
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
   }, [canvasHook.interactionMode]);
 
   // Deploy topology handler
@@ -271,26 +288,23 @@ const TopologyBuilder: React.FC = () => {
     if (!selectedTopologyName) return;
 
     const confirmed = window.confirm(
-      `Deploy topology "${selectedTopologyName}"?\n\nThis will create all networks, containers, and configure BGP peers.`
+      `Deploy topology "${selectedTopologyName}"?\n\nThis will create all networks, containers, and configure BGP peers.`,
     );
 
     if (!confirmed) return;
 
     try {
-      const result = await topologyService.activateTopology(
-        selectedTopologyName,
-        containerManagerUrl
-      );
+      const result = await topologyService.activateTopology(selectedTopologyName, containerManagerUrl);
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to deploy topology');
+        throw new Error(result.error || "Failed to deploy topology");
       }
 
-      alert('Topology deployed successfully!');
+      alert("Topology deployed successfully!");
       await operations.loadTopologies();
       await operations.loadTopologyDetails(selectedTopologyName);
     } catch (error) {
-      console.error('Failed to deploy topology:', error);
+      console.error("Failed to deploy topology:", error);
       alert(`Failed to deploy topology: ${error}`);
     }
   }, [selectedTopologyName, operations, containerManagerUrl]);
@@ -300,172 +314,181 @@ const TopologyBuilder: React.FC = () => {
     if (!selectedTopologyName) return;
 
     const confirmed = window.confirm(
-      `Stop topology "${selectedTopologyName}"?\n\nThis will stop all containers but keep them in the topology. Use Deploy to restart.`
+      `Stop topology "${selectedTopologyName}"?\n\nThis will stop all containers but keep them in the topology. Use Deploy to restart.`,
     );
 
     if (!confirmed) return;
 
     try {
-      const result = await topologyService.stopTopology(
-        selectedTopologyName,
-        containerManagerUrl
-      );
+      const result = await topologyService.stopTopology(selectedTopologyName, containerManagerUrl);
 
       if (!result.success) {
-        throw new Error(result.error || 'Failed to stop topology');
+        throw new Error(result.error || "Failed to stop topology");
       }
 
-      alert('Topology stopped successfully!');
+      alert("Topology stopped successfully!");
       await operations.loadTopologies();
       await operations.loadTopologyDetails(selectedTopologyName);
     } catch (error) {
-      console.error('Failed to stop topology:', error);
+      console.error("Failed to stop topology:", error);
       alert(`Failed to stop topology: ${error}`);
     }
   }, [selectedTopologyName, operations, containerManagerUrl]);
 
   // Tap deploy handler
-  const handleDeployTap = useCallback(async (tap: any) => {
-    const containerName = tap.container_name || tap.target_container;
-    const interfaceName = tap.interface_name || tap.target_interface;
+  const handleDeployTap = useCallback(
+    async (tap: any) => {
+      const containerName = tap.container_name || tap.target_container;
+      const interfaceName = tap.interface_name || tap.target_interface;
 
-    try {
-      const result = await tapService.startTap(containerManagerUrl, containerName, interfaceName);
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to start tap');
+      try {
+        const result = await tapService.startTap(containerManagerUrl, containerName, interfaceName);
+        if (!result.success) {
+          throw new Error(result.error || "Failed to start tap");
+        }
+        // Refresh topology details to update tap status
+        if (selectedTopologyName) {
+          await operations.loadTopologyDetails(selectedTopologyName);
+        }
+      } catch (error) {
+        console.error("Failed to start tap:", error);
+        alert(`Failed to start tap: ${error}`);
       }
-      // Refresh topology details to update tap status
-      if (selectedTopologyName) {
-        await operations.loadTopologyDetails(selectedTopologyName);
-      }
-    } catch (error) {
-      console.error('Failed to start tap:', error);
-      alert(`Failed to start tap: ${error}`);
-    }
-  }, [containerManagerUrl, selectedTopologyName, operations]);
+    },
+    [containerManagerUrl, selectedTopologyName, operations],
+  );
 
   // Tap stop handler
-  const handleStopTap = useCallback(async (tap: any) => {
-    const containerName = tap.container_name || tap.target_container;
-    const interfaceName = tap.interface_name || tap.target_interface;
+  const handleStopTap = useCallback(
+    async (tap: any) => {
+      const containerName = tap.container_name || tap.target_container;
+      const interfaceName = tap.interface_name || tap.target_interface;
 
-    try {
-      const result = await tapService.stopTap(containerManagerUrl, containerName, interfaceName);
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to stop tap');
+      try {
+        const result = await tapService.stopTap(containerManagerUrl, containerName, interfaceName);
+        if (!result.success) {
+          throw new Error(result.error || "Failed to stop tap");
+        }
+        // Refresh topology details to update tap status
+        if (selectedTopologyName) {
+          await operations.loadTopologyDetails(selectedTopologyName);
+        }
+      } catch (error) {
+        console.error("Failed to stop tap:", error);
+        alert(`Failed to stop tap: ${error}`);
       }
-      // Refresh topology details to update tap status
-      if (selectedTopologyName) {
-        await operations.loadTopologyDetails(selectedTopologyName);
-      }
-    } catch (error) {
-      console.error('Failed to stop tap:', error);
-      alert(`Failed to stop tap: ${error}`);
-    }
-  }, [containerManagerUrl, selectedTopologyName, operations]);
+    },
+    [containerManagerUrl, selectedTopologyName, operations],
+  );
 
   // BGP session delete handler - deletes a session by ID
-  const handleDeleteBGPSession = useCallback(async (session: any) => {
-    if (!selectedTopologyName || !session?.id) return;
+  const handleDeleteBGPSession = useCallback(
+    async (session: any) => {
+      if (!selectedTopologyName || !session?.id) return;
 
-    const confirmMsg = `Delete BGP session between ${session.daemon1} and ${session.daemon2}?`;
-    if (!window.confirm(confirmMsg)) return;
+      const confirmMsg = `Delete BGP session between ${session.daemon1} and ${session.daemon2}?`;
+      if (!window.confirm(confirmMsg)) return;
 
-    try {
-      const result = await topologyService.deleteBGPSession(
-        selectedTopologyName,
-        session.id,
-        containerManagerUrl
-      );
+      try {
+        const result = await topologyService.deleteBGPSession(selectedTopologyName, session.id, containerManagerUrl);
 
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to delete BGP session');
+        if (!result.success) {
+          throw new Error(result.error || "Failed to delete BGP session");
+        }
+
+        // Refresh topology details
+        await operations.loadTopologyDetails(selectedTopologyName);
+      } catch (error) {
+        console.error("Failed to delete BGP session:", error);
+        alert(`Failed to delete BGP session: ${error}`);
       }
-
-      // Refresh topology details
-      await operations.loadTopologyDetails(selectedTopologyName);
-    } catch (error) {
-      console.error('Failed to delete BGP session:', error);
-      alert(`Failed to delete BGP session: ${error}`);
-    }
-  }, [containerManagerUrl, selectedTopologyName, operations]);
+    },
+    [containerManagerUrl, selectedTopologyName, operations],
+  );
 
   // GRE link delete handler
-  const handleDeleteGRETunnel = useCallback(async (linkData: any) => {
-    if (!selectedTopologyName) return;
+  const handleDeleteGRETunnel = useCallback(
+    async (linkData: any) => {
+      if (!selectedTopologyName) return;
 
-    // Handle both old format (from canvas link.data) and new format (GRELink)
-    const link = linkData.link || linkData;
-    const linkId = linkData.linkId || link?.id;
+      // Handle both old format (from canvas link.data) and new format (GRELink)
+      const link = linkData.link || linkData;
+      const linkId = linkData.linkId || link?.id;
 
-    if (!linkId) {
-      console.warn('No link ID found for GRE tunnel deletion');
-      return;
-    }
-
-    const confirmMsg = link?.container1 && link?.container2
-      ? `Delete GRE link between ${link.container1} and ${link.container2}?`
-      : 'Delete GRE link?';
-
-    if (!window.confirm(confirmMsg)) return;
-
-    try {
-      const result = await topologyService.deleteGRELink(
-        selectedTopologyName,
-        linkId,
-        containerManagerUrl
-      );
-
-      if (!result.success) {
-        throw new Error(result.error || 'Failed to delete GRE link');
+      if (!linkId) {
+        console.warn("No link ID found for GRE tunnel deletion");
+        return;
       }
 
-      // Refresh topology details
-      await operations.loadTopologyDetails(selectedTopologyName);
-    } catch (error) {
-      console.error('Failed to delete GRE link:', error);
-      alert(`Failed to delete GRE link: ${error}`);
-    }
-  }, [containerManagerUrl, selectedTopologyName, operations]);
+      const confirmMsg =
+        link?.container1 && link?.container2
+          ? `Delete GRE link between ${link.container1} and ${link.container2}?`
+          : "Delete GRE link?";
+
+      if (!window.confirm(confirmMsg)) return;
+
+      try {
+        const result = await topologyService.deleteGRELink(selectedTopologyName, linkId, containerManagerUrl);
+
+        if (!result.success) {
+          throw new Error(result.error || "Failed to delete GRE link");
+        }
+
+        // Refresh topology details
+        await operations.loadTopologyDetails(selectedTopologyName);
+      } catch (error) {
+        console.error("Failed to delete GRE link:", error);
+        alert(`Failed to delete GRE link: ${error}`);
+      }
+    },
+    [containerManagerUrl, selectedTopologyName, operations],
+  );
 
   // Trigger delete handler
-  const handleDeleteTrigger = useCallback(async (trigger: any) => {
-    if (!selectedTopologyName || !trigger.id) return;
+  const handleDeleteTrigger = useCallback(
+    async (trigger: any) => {
+      if (!selectedTopologyName || !trigger.id) return;
 
-    if (!window.confirm(`Delete trigger "${trigger.name}"?`)) return;
+      if (!window.confirm(`Delete trigger "${trigger.name}"?`)) return;
 
-    try {
-      const response = await fetch(
-        `${containerManagerUrl}/topologies/${selectedTopologyName}/triggers/${trigger.id}`,
-        { method: 'DELETE' }
-      );
-      if (!response.ok) {
-        throw new Error('Failed to delete trigger');
+      try {
+        const response = await fetch(
+          `${containerManagerUrl}/topologies/${selectedTopologyName}/triggers/${trigger.id}`,
+          { method: "DELETE" },
+        );
+        if (!response.ok) {
+          throw new Error("Failed to delete trigger");
+        }
+        // Refresh topology details
+        await operations.loadTopologyDetails(selectedTopologyName);
+      } catch (error) {
+        console.error("Failed to delete trigger:", error);
+        alert(`Failed to delete trigger: ${error}`);
       }
-      // Refresh topology details
-      await operations.loadTopologyDetails(selectedTopologyName);
-    } catch (error) {
-      console.error('Failed to delete trigger:', error);
-      alert(`Failed to delete trigger: ${error}`);
-    }
-  }, [containerManagerUrl, selectedTopologyName, operations]);
+    },
+    [containerManagerUrl, selectedTopologyName, operations],
+  );
 
   return (
     <PageLayout useDashboardGrid={false}>
       <NavBarPageHeader
         title="Topology Builder"
-        subtitle={selectedTopologyName
-          ? `Visual network topology designer • Topology: ${selectedTopologyName}`
-          : "Visual network topology designer"}
+        subtitle={
+          selectedTopologyName
+            ? `Visual network topology designer • Topology: ${selectedTopologyName}`
+            : "Visual network topology designer"
+        }
       />
 
-      <div style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: 'calc(100vh - 200px)',
-        minHeight: '750px',
-        minWidth: 0
-      }}>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          height: "calc(100vh - 200px)",
+          minHeight: "750px",
+          minWidth: 0,
+        }}
+      >
         <TopologyHeader
           topologyError={operations.error}
           successMessage={operations.successMessage}
@@ -481,13 +504,15 @@ const TopologyBuilder: React.FC = () => {
         />
 
         {/* Main content area */}
-        <div style={{
-          position: 'relative',
-          flex: 1,
-          minHeight: '600px',
-          width: '100%',
-          overflow: 'hidden'
-        }}>
+        <div
+          style={{
+            position: "relative",
+            flex: 1,
+            minHeight: "600px",
+            width: "100%",
+            overflow: "hidden",
+          }}
+        >
           {/* Canvas */}
           <TopologyCanvas
             ref={canvasRef}
@@ -542,7 +567,7 @@ const TopologyBuilder: React.FC = () => {
                 onStartTest={(srcIp, dstIp, testType) => {
                   // Find which host owns each IP
                   const findHostForIP = (ip: string) => {
-                    return labHosts?.find(host => {
+                    return labHosts?.find((host) => {
                       const hostIPs = getAllIPs(host).map(({ ip }) => ip);
                       return hostIPs.includes(ip);
                     });
@@ -552,7 +577,7 @@ const TopologyBuilder: React.FC = () => {
                   const targetHost = findHostForIP(dstIp);
 
                   if (!sourceHost || !targetHost) {
-                    console.error('Could not find host for IP addresses', { srcIp, dstIp, sourceHost, targetHost });
+                    console.error("Could not find host for IP addresses", { srcIp, dstIp, sourceHost, targetHost });
                     return;
                   }
 
@@ -570,38 +595,38 @@ const TopologyBuilder: React.FC = () => {
                     };
 
                     switch (testType) {
-                      case 'ping':
+                      case "ping":
                         return { ...baseParams, count: 5 };
-                      case 'traceroute':
+                      case "traceroute":
                         return { ...baseParams, maxHops: 30 };
-                      case 'iperf':
+                      case "iperf":
                         return { ...baseParams, server: dstIp, duration: 10 };
-                      case 'curl':
+                      case "curl":
                         return { ...baseParams, host: `http://${dstIp}`, count: 5, sleep: 0.5 };
-                      case 'hping':
-                        return { ...baseParams, count: 5, protocol: 'icmp' };
+                      case "hping":
+                        return { ...baseParams, count: 5, protocol: "icmp" };
                       default:
                         return baseParams;
                     }
                   };
 
                   // Run the test with explicit host names (bypasses stale store state)
-                  runTest({
-                    tool: testType,
-                    params: buildTestParams()
-                  }, {
-                    sourceHost: sourceHost.name,
-                    targetHost: targetHost.name
-                  });
+                  runTest(
+                    {
+                      tool: testType,
+                      params: buildTestParams(),
+                    },
+                    {
+                      sourceHost: sourceHost.name,
+                      targetHost: targetHost.name,
+                    },
+                  );
                 }}
               />
             )}
 
             {/* Top Talkers Overlay */}
-            <TopTalkersOverlay
-              isOpen={showTopTalkers}
-              onClose={() => setShowTopTalkers(false)}
-            />
+            <TopTalkersOverlay isOpen={showTopTalkers} onClose={() => setShowTopTalkers(false)} />
 
             {/* Canvas Bottom Controls */}
             <CanvasBottomControls
@@ -643,32 +668,32 @@ const TopologyBuilder: React.FC = () => {
             onEditDaemon={formsHook.openEditDaemonDialog}
             onEditHost={formsHook.openEditHostDialog}
             onEditNetwork={(network) => {
-              alert('Network editing coming soon. Network: ' + network.name);
+              alert("Network editing coming soon. Network: " + network.name);
             }}
             onEditBGPSession={(bgpData) => {
               // Open BGP form with existing data for editing
-              const sourceNode = canvasHook.nodes.find(n => n.id === bgpData.source);
-              const targetNode = canvasHook.nodes.find(n => n.id === bgpData.target);
+              const sourceNode = canvasHook.nodes.find((n) => n.id === bgpData.source);
+              const targetNode = canvasHook.nodes.find((n) => n.id === bgpData.target);
               if (sourceNode && targetNode) {
                 dialogsHook.openBGPForm(sourceNode.data, targetNode.data);
               }
             }}
             onEditGRETunnel={(greData) => {
               // Open GRE tunnel dialog with existing data for editing
-              const sourceNode = canvasHook.nodes.find(n => n.id === greData.source);
-              const targetNode = canvasHook.nodes.find(n => n.id === greData.target);
+              const sourceNode = canvasHook.nodes.find((n) => n.id === greData.source);
+              const targetNode = canvasHook.nodes.find((n) => n.id === greData.target);
               if (sourceNode && targetNode) {
                 dialogsHook.openGRETunnelForm(
                   {
-                    name: sourceNode.data?.name || '',
-                    type: sourceNode.type as 'daemon' | 'host' | 'external_node',
-                    interfaces: sourceNode.data?.interfaces || []
+                    name: sourceNode.data?.name || "",
+                    type: sourceNode.type as "daemon" | "host" | "external_node",
+                    interfaces: sourceNode.data?.interfaces || [],
                   },
                   {
-                    name: targetNode.data?.name || '',
-                    type: targetNode.type as 'daemon' | 'host' | 'external_node',
-                    interfaces: targetNode.data?.interfaces || []
-                  }
+                    name: targetNode.data?.name || "",
+                    type: targetNode.type as "daemon" | "host" | "external_node",
+                    interfaces: targetNode.data?.interfaces || [],
+                  },
                 );
               }
             }}
@@ -704,14 +729,14 @@ const TopologyBuilder: React.FC = () => {
         onOpenRouteAdvertisementDialog={formsHook.openRouteAdvertisementDialog}
         onOpenTriggerDialog={formsHook.openTriggerDialog}
         onChangeMode={(mode) => {
-          if (mode === 'quick-test') {
+          if (mode === "quick-test") {
             // Open quick test pane immediately without node selection
             connectionHandlers.openQuickTestDirect();
           } else {
             canvasHook.changeMode(mode as any);
           }
         }}
-        onOpenGRETunnelDialog={() => canvasHook.changeMode('add-gre-tunnel')}
+        onOpenGRETunnelDialog={() => canvasHook.changeMode("add-gre-tunnel")}
         onExportJSON={exportHook.handleExportJSON}
         onExportPNG={exportHook.handleExportPNG}
         onExportSVG={exportHook.handleExportSVG}
@@ -840,7 +865,6 @@ const TopologyBuilder: React.FC = () => {
         onGRETunnelSuccess={dialogHandlers.handleGRETunnelSuccess}
         availableNodesForGRE={availableNodesForGRE}
       />
-
 
       {/* Tap Dialog */}
       <TapDialog

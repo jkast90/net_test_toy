@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { useAppSelector } from '../../_common/store/hooks';
-import { selectAllEnabledDaemons } from '../../_common/store/connectionSelectors';
-import { advertiseRouteToTargets } from '../../_common/services/multiClientBgpApi';
-import { topologyService } from '../../_common/services/topology/topologyService';
-import { Button } from '../../_common/components/ui';
-import buttonCss from '../../_common/styles/Button.module.css';
-import styles from './Forms.module.css';
+import React, { useState, useEffect } from "react";
+import { useAppSelector } from "../../_common/store/hooks";
+import { selectAllEnabledDaemons } from "../../_common/store/connectionSelectors";
+import { advertiseRouteToTargets } from "../../_common/services/multiClientBgpApi";
+import { topologyService } from "../../_common/services/topology/topologyService";
+import { Button } from "../../_common/components/ui";
+import buttonCss from "../../_common/styles/Button.module.css";
+import styles from "./Forms.module.css";
 
 interface RouteAdvertisementFormProps {
   onSuccess?: () => void;
@@ -16,15 +16,15 @@ interface RouteAdvertisementFormProps {
 const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
   onSuccess,
   onCancel,
-  forceTopologyMode = false
+  forceTopologyMode = false,
 }) => {
   const allTargets = useAppSelector(selectAllEnabledDaemons);
-  const [selectedTargetId, setSelectedTargetId] = useState<string>('');
-  const [prefixCidr, setPrefixCidr] = useState('');
-  const [nextHop, setNextHop] = useState('');
-  const [community, setCommunity] = useState('');
-  const [med, setMed] = useState('');
-  const [asPath, setAsPath] = useState('');
+  const [selectedTargetId, setSelectedTargetId] = useState<string>("");
+  const [prefixCidr, setPrefixCidr] = useState("");
+  const [nextHop, setNextHop] = useState("");
+  const [community, setCommunity] = useState("");
+  const [med, setMed] = useState("");
+  const [asPath, setAsPath] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -58,25 +58,23 @@ const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
     setSuccessMessage(null);
 
     if (!selectedTargetId) {
-      setError('Please select a target daemon.');
+      setError("Please select a target daemon.");
       setLoading(false);
       return;
     }
 
-    const selectedTarget = allTargets.find(t =>
-      `${t.client.id}-${t.daemon.type}` === selectedTargetId
-    );
+    const selectedTarget = allTargets.find((t) => `${t.client.id}-${t.daemon.type}` === selectedTargetId);
 
     if (!selectedTarget) {
-      setError('Selected target not found.');
+      setError("Selected target not found.");
       setLoading(false);
       return;
     }
 
     // Parse prefix/CIDR
-    const parts = prefixCidr.split('/');
+    const parts = prefixCidr.split("/");
     if (parts.length !== 2) {
-      setError('Prefix must be in format: 192.0.2.0/24');
+      setError("Prefix must be in format: 192.0.2.0/24");
       setLoading(false);
       return;
     }
@@ -87,16 +85,18 @@ const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
       const attributes: any = {};
 
       if (nextHop) attributes.next_hop = nextHop;
-      if (community) attributes.community = community.split(',').map(s => s.trim());
+      if (community) attributes.community = community.split(",").map((s) => s.trim());
       if (med) attributes.med = parseInt(med);
-      if (asPath) attributes.as_path = asPath.split(' ').map(n => parseInt(n.trim()));
+      if (asPath) attributes.as_path = asPath.split(" ").map((n) => parseInt(n.trim()));
 
       const result = await advertiseRouteToTargets([selectedTarget], prefix, cidr, attributes);
 
       if (result.failed > 0) {
-        setError(`Failed to advertise route: ${result.errors.join(', ')}`);
+        setError(`Failed to advertise route: ${result.errors.join(", ")}`);
       } else {
-        setSuccessMessage(`Successfully advertised route to ${selectedTarget.client.name} (${selectedTarget.daemon.type.toUpperCase()})`);
+        setSuccessMessage(
+          `Successfully advertised route to ${selectedTarget.client.name} (${selectedTarget.daemon.type.toUpperCase()})`,
+        );
       }
 
       // Save to topology if checkbox is checked and topology is active
@@ -111,36 +111,36 @@ const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
               next_hop: nextHop || undefined,
               communities: community || undefined,
               med: med ? parseInt(med) : undefined,
-              as_path: asPath || undefined
+              as_path: asPath || undefined,
             },
-            selectedTarget.client.baseUrl
+            selectedTarget.client.baseUrl,
           );
 
           if (saveResult.success) {
-            setSuccessMessage(
-              `Successfully advertised route and saved to topology '${activeTopology}'`
-            );
+            setSuccessMessage(`Successfully advertised route and saved to topology '${activeTopology}'`);
           } else {
             setError(`Route advertised but failed to save to topology: ${saveResult.error}`);
           }
         } catch (err) {
-          setError(`Route advertised but failed to save to topology: ${err instanceof Error ? err.message : 'Unknown error'}`);
+          setError(
+            `Route advertised but failed to save to topology: ${err instanceof Error ? err.message : "Unknown error"}`,
+          );
         }
       }
 
       // Reset form on full success
       if (result.failed === 0) {
-        setPrefixCidr('');
-        setNextHop('');
-        setCommunity('');
-        setMed('');
-        setAsPath('');
+        setPrefixCidr("");
+        setNextHop("");
+        setCommunity("");
+        setMed("");
+        setAsPath("");
         setSaveToTopology(false);
 
         if (onSuccess) onSuccess();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to advertise route');
+      setError(err instanceof Error ? err.message : "Failed to advertise route");
     } finally {
       setLoading(false);
     }
@@ -243,13 +243,13 @@ const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
       {activeTopology && !forceTopologyMode && (
         <div className={styles.formRow}>
           <div className={styles.formGroup}>
-            <label htmlFor="saveToTopology" style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <label htmlFor="saveToTopology" style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
               <input
                 id="saveToTopology"
                 type="checkbox"
                 checked={saveToTopology}
                 onChange={(e) => setSaveToTopology(e.target.checked)}
-                style={{ width: 'auto', height: '20px' }}
+                style={{ width: "auto", height: "20px" }}
               />
               <span>Save to active topology ({activeTopology})</span>
             </label>
@@ -261,19 +261,11 @@ const RouteAdvertisementForm: React.FC<RouteAdvertisementFormProps> = ({
       {successMessage && <div className={styles.success}>{successMessage}</div>}
 
       <div className={buttonCss.buttonGroup}>
-        <Button
-          type="submit"
-          disabled={loading}
-          className={buttonCss.buttonPrimary}
-        >
-          {loading ? 'Advertising...' : 'Advertise Route'}
+        <Button type="submit" disabled={loading} className={buttonCss.buttonPrimary}>
+          {loading ? "Advertising..." : "Advertise Route"}
         </Button>
         {onCancel && (
-          <Button
-            type="button"
-            onClick={onCancel}
-            className={buttonCss.buttonSecondary}
-          >
+          <Button type="button" onClick={onCancel} className={buttonCss.buttonSecondary}>
             Cancel
           </Button>
         )}

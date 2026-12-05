@@ -3,10 +3,10 @@
  * Wraps neighbor operations with automatic success/error feedback
  */
 
-import { useCallback } from 'react';
-import { useNeighborOperations } from './useNeighbors';
-import { useOperationWithFeedback } from './useOperationWithFeedback';
-import { AggregatedNeighbor, ClientDaemonPair } from '../services/multiClientBgpApi';
+import { useCallback } from "react";
+import { useNeighborOperations } from "./useNeighbors";
+import { useOperationWithFeedback } from "./useOperationWithFeedback";
+import { AggregatedNeighbor, ClientDaemonPair } from "../services/multiClientBgpApi";
 
 export const useNeighborOperationsWithFeedback = (targets: ClientDaemonPair[]) => {
   const { loadNeighbors, removeNeighbor } = useNeighborOperations();
@@ -14,12 +14,10 @@ export const useNeighborOperationsWithFeedback = (targets: ClientDaemonPair[]) =
 
   const handleDeleteNeighbor = wrapOperation(
     async (neighbor: AggregatedNeighbor) => {
-      const target = targets.find(
-        t => t.client.id === neighbor.clientId && t.daemon.type === neighbor.backend
-      );
+      const target = targets.find((t) => t.client.id === neighbor.clientId && t.daemon.type === neighbor.backend);
 
       if (!target) {
-        throw new Error('Could not find target for neighbor');
+        throw new Error("Could not find target for neighbor");
       }
 
       await removeNeighbor(target, neighbor.neighbor_ip);
@@ -27,8 +25,8 @@ export const useNeighborOperationsWithFeedback = (targets: ClientDaemonPair[]) =
     },
     {
       successMessage: (result: AggregatedNeighbor) => `Neighbor ${result.neighbor_ip} deleted successfully`,
-      errorMessage: (error: Error) => error.message
-    }
+      errorMessage: (error: Error) => error.message,
+    },
   );
 
   const refreshNeighbors = useCallback(() => {
@@ -39,6 +37,6 @@ export const useNeighborOperationsWithFeedback = (targets: ClientDaemonPair[]) =
     handleDeleteNeighbor,
     refreshNeighbors,
     feedback,
-    clearFeedback
+    clearFeedback,
   };
 };

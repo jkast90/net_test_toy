@@ -1,5 +1,5 @@
-import React from 'react';
-import styles from './DataTable.module.css';
+import React from "react";
+import styles from "./DataTable.module.css";
 
 export interface Column<T> {
   key: string;
@@ -18,8 +18,8 @@ interface DataTableProps<T> {
 export function DataTable<T extends Record<string, any>>({
   data,
   columns,
-  emptyMessage = 'No data available',
-  className = '',
+  emptyMessage = "No data available",
+  className = "",
 }: DataTableProps<T>) {
   if (data.length === 0) {
     return (
@@ -35,10 +35,7 @@ export function DataTable<T extends Record<string, any>>({
         <thead>
           <tr>
             {columns.map((column) => (
-              <th
-                key={column.key}
-                style={{ width: column.width }}
-              >
+              <th key={column.key} style={{ width: column.width }}>
                 {column.header}
               </th>
             ))}
@@ -48,11 +45,7 @@ export function DataTable<T extends Record<string, any>>({
           {data.map((item, index) => (
             <tr key={index}>
               {columns.map((column) => (
-                <td key={column.key}>
-                  {column.render
-                    ? column.render(item)
-                    : item[column.key]}
-                </td>
+                <td key={column.key}>{column.render ? column.render(item) : item[column.key]}</td>
               ))}
             </tr>
           ))}

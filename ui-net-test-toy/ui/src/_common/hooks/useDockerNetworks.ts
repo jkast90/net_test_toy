@@ -3,16 +3,16 @@
  * Provides Docker network data with automatic polling
  */
 
-import { useEffect, useCallback } from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { useLabManager } from './useLabManager';
+import { useEffect, useCallback } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { useLabManager } from "./useLabManager";
 import {
   fetchDockerNetworks,
   createDockerNetwork,
   deleteDockerNetwork,
   clearError,
-  clearMutationError
-} from '../store/slices/dockerNetworksSlice';
+  clearMutationError,
+} from "../store/slices/dockerNetworksSlice";
 import {
   selectNetworksByHost,
   selectNetworksForHost,
@@ -24,9 +24,9 @@ import {
   selectIsMutatingNetwork,
   selectNetworksError,
   selectNetworksMutationError,
-  selectNetworksLastFetch
-} from '../store/dockerNetworksSelectors';
-import { NetworkCreateParams } from '../services/containerManager/containerManagerService';
+  selectNetworksLastFetch,
+} from "../store/dockerNetworksSelectors";
+import { NetworkCreateParams } from "../services/containerManager/containerManagerService";
 
 export interface UseDockerNetworksOptions {
   /**
@@ -49,11 +49,7 @@ export interface UseDockerNetworksOptions {
 }
 
 export const useDockerNetworks = (options: UseDockerNetworksOptions = {}) => {
-  const {
-    pollInterval = 30000,
-    enablePolling = true,
-    fetchOnMount = true
-  } = options;
+  const { pollInterval = 30000, enablePolling = true, fetchOnMount = true } = options;
 
   const dispatch = useAppDispatch();
   const { managedHosts, enabledManagedHosts } = useLabManager();
@@ -78,66 +74,69 @@ export const useDockerNetworks = (options: UseDockerNetworksOptions = {}) => {
   }, [dispatch, enabledManagedHosts]);
 
   // Get networks for a specific host
-  const getNetworksForHost = useCallback((hostId: string) => {
-    return networksByHost[hostId] || [];
-  }, [networksByHost]);
+  const getNetworksForHost = useCallback(
+    (hostId: string) => {
+      return networksByHost[hostId] || [];
+    },
+    [networksByHost],
+  );
 
   // Create network
-  const createNetwork = useCallback(async (
-    hostUrl: string,
-    params: NetworkCreateParams
-  ) => {
-    const result = await dispatch(createDockerNetwork({ hostUrl, params }));
-    if (createDockerNetwork.fulfilled.match(result)) {
-      // Refresh after successful creation
-      refresh();
-      return { success: true };
-    } else {
-      return { success: false, error: result.payload as string };
-    }
-  }, [dispatch, refresh]);
+  const createNetwork = useCallback(
+    async (hostUrl: string, params: NetworkCreateParams) => {
+      const result = await dispatch(createDockerNetwork({ hostUrl, params }));
+      if (createDockerNetwork.fulfilled.match(result)) {
+        // Refresh after successful creation
+        refresh();
+        return { success: true };
+      } else {
+        return { success: false, error: result.payload as string };
+      }
+    },
+    [dispatch, refresh],
+  );
 
   // Create network for a managed host by ID - handles validation
-  const createNetworkForHost = useCallback(async (
-    hostId: string,
-    params: NetworkCreateParams
-  ) => {
-    // Find the target host
-    const targetHost = managedHosts.find(h => h.id === hostId);
-    if (!targetHost) {
-      return { success: false, error: 'No host selected' };
-    }
+  const createNetworkForHost = useCallback(
+    async (hostId: string, params: NetworkCreateParams) => {
+      // Find the target host
+      const targetHost = managedHosts.find((h) => h.id === hostId);
+      if (!targetHost) {
+        return { success: false, error: "No host selected" };
+      }
 
-    // Validate network parameters
-    if (!params.name || !params.subnet || !params.gateway) {
-      return { success: false, error: 'Please provide network name, subnet, and gateway' };
-    }
+      // Validate network parameters
+      if (!params.name || !params.subnet || !params.gateway) {
+        return { success: false, error: "Please provide network name, subnet, and gateway" };
+      }
 
-    // Create the network
-    const result = await dispatch(createDockerNetwork({ hostUrl: targetHost.url, params }));
-    if (createDockerNetwork.fulfilled.match(result)) {
-      // Refresh after successful creation
-      refresh();
-      return { success: true };
-    } else {
-      return { success: false, error: result.payload as string };
-    }
-  }, [dispatch, refresh, managedHosts]);
+      // Create the network
+      const result = await dispatch(createDockerNetwork({ hostUrl: targetHost.url, params }));
+      if (createDockerNetwork.fulfilled.match(result)) {
+        // Refresh after successful creation
+        refresh();
+        return { success: true };
+      } else {
+        return { success: false, error: result.payload as string };
+      }
+    },
+    [dispatch, refresh, managedHosts],
+  );
 
   // Delete network
-  const deleteNetwork = useCallback(async (
-    hostUrl: string,
-    networkName: string
-  ) => {
-    const result = await dispatch(deleteDockerNetwork({ hostUrl, networkName }));
-    if (deleteDockerNetwork.fulfilled.match(result)) {
-      // Refresh after successful deletion
-      refresh();
-      return { success: true };
-    } else {
-      return { success: false, error: result.payload as string };
-    }
-  }, [dispatch, refresh]);
+  const deleteNetwork = useCallback(
+    async (hostUrl: string, networkName: string) => {
+      const result = await dispatch(deleteDockerNetwork({ hostUrl, networkName }));
+      if (deleteDockerNetwork.fulfilled.match(result)) {
+        // Refresh after successful deletion
+        refresh();
+        return { success: true };
+      } else {
+        return { success: false, error: result.payload as string };
+      }
+    },
+    [dispatch, refresh],
+  );
 
   // Clear errors
   const clearErrors = useCallback(() => {
@@ -188,6 +187,6 @@ export const useDockerNetworks = (options: UseDockerNetworksOptions = {}) => {
     createNetwork,
     createNetworkForHost,
     deleteNetwork,
-    clearErrors
+    clearErrors,
   };
 };

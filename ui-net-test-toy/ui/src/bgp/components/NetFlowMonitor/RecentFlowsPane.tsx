@@ -2,11 +2,11 @@
  * Recent Flows Pane
  */
 
-import React, { useState, useEffect } from 'react';
-import { DataTablePane } from '../../../_common/components';
-import { flowColumns, type Flow } from '../../pages/NetFlowMonitor.columns';
+import React, { useState, useEffect } from "react";
+import { DataTablePane } from "../../../_common/components";
+import { flowColumns, type Flow } from "../../pages/NetFlowMonitor.columns";
 
-const FLOWS_LIMIT_STORAGE_KEY = 'netflow-recent-flows-limit';
+const FLOWS_LIMIT_STORAGE_KEY = "netflow-recent-flows-limit";
 const DEFAULT_FLOWS_LIMIT = 100;
 
 interface RecentFlowsPaneProps {
@@ -16,12 +16,7 @@ interface RecentFlowsPaneProps {
   onLimitChange?: (limit: number) => void;
 }
 
-export const RecentFlowsPane: React.FC<RecentFlowsPaneProps> = ({
-  flows,
-  isLoading,
-  dataFreshness,
-  onLimitChange
-}) => {
+export const RecentFlowsPane: React.FC<RecentFlowsPaneProps> = ({ flows, isLoading, dataFreshness, onLimitChange }) => {
   const [limit, setLimit] = useState<number>(() => {
     const stored = localStorage.getItem(FLOWS_LIMIT_STORAGE_KEY);
     return stored ? parseInt(stored, 10) : DEFAULT_FLOWS_LIMIT;
@@ -40,8 +35,8 @@ export const RecentFlowsPane: React.FC<RecentFlowsPaneProps> = ({
   };
 
   const limitControl = (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-      <label htmlFor="flows-limit" style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+    <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+      <label htmlFor="flows-limit" style={{ fontSize: "0.85rem", color: "var(--text-muted)" }}>
         Show:
       </label>
       <input
@@ -52,13 +47,13 @@ export const RecentFlowsPane: React.FC<RecentFlowsPaneProps> = ({
         value={limit}
         onChange={handleLimitChange}
         style={{
-          width: '60px',
-          padding: '0.25rem 0.5rem',
-          borderRadius: '4px',
-          border: '1px solid var(--border)',
-          backgroundColor: 'var(--background-primary)',
-          color: 'var(--text)',
-          fontSize: '0.85rem'
+          width: "60px",
+          padding: "0.25rem 0.5rem",
+          borderRadius: "4px",
+          border: "1px solid var(--border)",
+          backgroundColor: "var(--background-primary)",
+          color: "var(--text)",
+          fontSize: "0.85rem",
         }}
       />
     </div>
@@ -91,8 +86,8 @@ export const useRecentFlowsLimit = () => {
       }
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    return () => window.removeEventListener('storage', handleStorageChange);
+    window.addEventListener("storage", handleStorageChange);
+    return () => window.removeEventListener("storage", handleStorageChange);
   }, []);
 
   return limit;

@@ -9,7 +9,7 @@ export interface Position {
 
 export interface TopologyNode {
   id: string;
-  type: 'daemon' | 'host' | 'network' | 'external_node';
+  type: "daemon" | "host" | "network" | "external_node";
   label: string;
   position: Position;
   data: any;
@@ -21,14 +21,14 @@ export interface TopologyLink {
   id: string;
   source: string;
   target: string;
-  type: 'network' | 'bgp' | 'gre';
+  type: "network" | "bgp" | "gre";
   label?: string;
   color?: string;
   width?: number;
-  sourceLabel?: string;  // Label to show 1/3 from source
-  targetLabel?: string;  // Label to show 1/3 from target
-  arc?: number;          // Custom arc value for line curvature (BGP sessions only)
-  data?: any;  // Link-specific data (e.g., BGP peer info for deployment, GRE tunnel info)
+  sourceLabel?: string; // Label to show 1/3 from source
+  targetLabel?: string; // Label to show 1/3 from target
+  arc?: number; // Custom arc value for line curvature (BGP sessions only)
+  data?: any; // Link-specific data (e.g., BGP peer info for deployment, GRE tunnel info)
 }
 
 export interface TopologyNetwork {
@@ -69,4 +69,5 @@ export interface LabHost {
   created: string;
 }
 
-export type InteractionMode = 'select' | 'add-link' | 'add-bgp-neighbor' | 'add-network' | 'add-gre-tunnel' | 'quick-test';
+export type InteractionMode =
+  "select" | "add-link" | "add-bgp-neighbor" | "add-network" | "add-gre-tunnel" | "quick-test";

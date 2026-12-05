@@ -1,85 +1,59 @@
-import React, { useState, useCallback } from 'react';
-import { DashboardBuilder } from '../../_common/components';
-import { useAppSelector } from '../../_common/store/hooks';
-import { selectAllEnabledDaemons, selectAllClients } from '../../_common/store/connectionSelectors';
-import { useFlowSpec } from '../../_common/hooks/useFlowSpec';
-import { useBMP } from '../../_common/hooks/useBMP';
-import { useNetFlow } from '../../_common/hooks/useNetFlow';
-import { useBGP } from '../../_common/hooks/useBGP';
-import { useLabManager } from '../../_common/hooks/useLabManager';
-import { useDockerNetworks } from '../../_common/hooks/useDockerNetworks';
-import CreateNetworkDialog from '../components/CreateNetworkDialog';
-import { useDialogManager, useDashboardLayout } from '../../_common/hooks';
-import { useBuilderPaneConfigs } from '../hooks/useBuilderPaneConfigs';
-import type { TriggeredEvent } from '../components/Builder';
-import styles from './SharedBGPPages.module.css';
-import { NavBarPageHeader } from '../../_common/components/layout';
+import React, { useState, useCallback } from "react";
+import { DashboardBuilder } from "../../_common/components";
+import { useAppSelector } from "../../_common/store/hooks";
+import { selectAllEnabledDaemons, selectAllClients } from "../../_common/store/connectionSelectors";
+import { useFlowSpec } from "../../_common/hooks/useFlowSpec";
+import { useBMP } from "../../_common/hooks/useBMP";
+import { useNetFlow } from "../../_common/hooks/useNetFlow";
+import { useBGP } from "../../_common/hooks/useBGP";
+import { useLabManager } from "../../_common/hooks/useLabManager";
+import { useDockerNetworks } from "../../_common/hooks/useDockerNetworks";
+import CreateNetworkDialog from "../components/CreateNetworkDialog";
+import { useDialogManager, useDashboardLayout } from "../../_common/hooks";
+import { useBuilderPaneConfigs } from "../hooks/useBuilderPaneConfigs";
+import type { TriggeredEvent } from "../components/Builder";
+import styles from "./SharedBGPPages.module.css";
+import { NavBarPageHeader } from "../../_common/components/layout";
 
 const Builder: React.FC = () => {
   const targets = useAppSelector(selectAllEnabledDaemons);
-  const {
-    cancelMitigationForEvent,
-    cancelingMitigation
-  } = useFlowSpec();
+  const { cancelMitigationForEvent, cancelingMitigation } = useFlowSpec();
 
   // Use hooks to access BMP data from Redux instead of local state
-  const {
-    peers: bmpPeers,
-    flowSpecRules: flowspecRules,
-    loading: bmpLoading
-  } = useBMP();
+  const { peers: bmpPeers, flowSpecRules: flowspecRules, loading: bmpLoading } = useBMP();
 
   // Use hooks to access NetFlow data from Redux instead of local state
-  const {
-    stats: netflowStatsFromHook,
-    records: netflowRecordsFromHook
-  } = useNetFlow();
+  const { stats: netflowStatsFromHook, records: netflowRecordsFromHook } = useNetFlow();
 
   // Use BGP hook for routes and neighbors
-  const {
-    neighbors,
-    routes,
-    loadRoutes,
-    isLoadingRoutes,
-    isLoadingNeighbors
-  } = useBGP();
+  const { neighbors, routes, loadRoutes, isLoadingRoutes, isLoadingNeighbors } = useBGP();
 
   // Use lab manager hook for managed hosts
-  const {
-    selectedHostId
-  } = useLabManager();
+  const { selectedHostId } = useLabManager();
 
   // Use Docker networks hook for network operations
-  const {
-    createNetworkForHost
-  } = useDockerNetworks();
+  const { createNetworkForHost } = useDockerNetworks();
 
   // Dashboard layout state with localStorage persistence
-  const {
-    selectedPanes,
-    paneOrder,
-    previewColumns,
-    setSelectedPanes,
-    setPaneOrder,
-    setPreviewColumns
-  } = useDashboardLayout({
-    storageKey: 'customDashboardPanes',
-    defaultPanes: [],
-    defaultColumns: 3
-  });
+  const { selectedPanes, paneOrder, previewColumns, setSelectedPanes, setPaneOrder, setPreviewColumns } =
+    useDashboardLayout({
+      storageKey: "customDashboardPanes",
+      defaultPanes: [],
+      defaultColumns: 3,
+    });
 
   // Route view mode - UI state only
-  const [routeViewMode, setRouteViewMode] = useState<'count' | 'list'>('count');
+  const [routeViewMode, setRouteViewMode] = useState<"count" | "list">("count");
 
   // Network creation dialog state
   const { dialogs } = useDialogManager({
-    createNetwork: {}
+    createNetwork: {},
   });
   const [newNetwork, setNewNetwork] = useState({
-    name: '',
-    subnet: '',
-    gateway: '',
-    driver: 'bridge'
+    name: "",
+    subnet: "",
+    gateway: "",
+    driver: "bridge",
   });
 
   const allClients = useAppSelector(selectAllClients);
@@ -97,14 +71,14 @@ const Builder: React.FC = () => {
     if (result.success) {
       dialogs.createNetwork.close();
       setNewNetwork({
-        name: '',
-        subnet: '',
-        gateway: '',
-        driver: 'bridge'
+        name: "",
+        subnet: "",
+        gateway: "",
+        driver: "bridge",
       });
-      alert('Network created successfully');
+      alert("Network created successfully");
     } else {
-      alert(`Failed to create network: ${result.error || 'Unknown error'}`);
+      alert(`Failed to create network: ${result.error || "Unknown error"}`);
     }
   }, [selectedHostId, newNetwork, dialogs.createNetwork, createNetworkForHost]);
 
@@ -132,9 +106,8 @@ const Builder: React.FC = () => {
     onRouteViewModeChange: setRouteViewMode,
     onLoadRoutes: loadRoutes,
     onCancelFlowSpecMitigation: cancelFlowSpecMitigation,
-    onOpenCreateNetworkDialog: dialogs.createNetwork.open
+    onOpenCreateNetworkDialog: dialogs.createNetwork.open,
   });
-
 
   return (
     <>
@@ -169,10 +142,10 @@ const Builder: React.FC = () => {
         onClose={() => {
           dialogs.createNetwork.close();
           setNewNetwork({
-            name: '',
-            subnet: '',
-            gateway: '',
-            driver: 'bridge'
+            name: "",
+            subnet: "",
+            gateway: "",
+            driver: "bridge",
           });
         }}
         onChange={(field, value) => setNewNetwork({ ...newNetwork, [field]: value })}

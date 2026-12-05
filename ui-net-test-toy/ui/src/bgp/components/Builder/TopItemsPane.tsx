@@ -1,5 +1,5 @@
-import React from 'react';
-import DataTable, { Column } from '../../../_common/components/DataTable';
+import React from "react";
+import DataTable, { Column } from "../../../_common/components/DataTable";
 
 interface TopItemsPaneProps<T> {
   title: string;
@@ -22,17 +22,11 @@ function TopItemsPane<T>({
   columns,
   limit,
   onLimitChange,
-  emptyMessage = 'No data available',
+  emptyMessage = "No data available",
   minLimit = 1,
-  maxLimit = 50
+  maxLimit = 50,
 }: TopItemsPaneProps<T>) {
-  return (
-    <DataTable
-      data={data}
-      columns={columns}
-      emptyMessage={emptyMessage}
-    />
-  );
+  return <DataTable data={data} columns={columns} emptyMessage={emptyMessage} />;
 }
 
 export default TopItemsPane;

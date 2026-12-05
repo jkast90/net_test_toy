@@ -61,11 +61,7 @@ export function logApiCall(callData: Partial<ApiCallEntry>): void {
       response: callData.response,
       duration: callData.duration,
       error: callData.error || null,
-      success:
-        !callData.error &&
-        !!callData.status &&
-        callData.status >= 200 &&
-        callData.status < 300,
+      success: !callData.error && !!callData.status && callData.status >= 200 && callData.status < 300,
     };
 
     // Add to beginning of array (most recent first)
@@ -134,9 +130,7 @@ export function downloadApiCallHistory(): void {
 
     const link = document.createElement("a");
     link.href = url;
-    link.download = `netstream_api_history_${
-      new Date().toISOString().split("T")[0]
-    }.json`;
+    link.download = `netstream_api_history_${new Date().toISOString().split("T")[0]}.json`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -169,36 +163,28 @@ export function getApiCallStats(): ApiCallStats {
 
   if (history.length > 0) {
     // Calculate average duration
-    const durationsSum = history
-      .filter((call) => call.duration)
-      .reduce((sum, call) => sum + (call.duration || 0), 0);
+    const durationsSum = history.filter((call) => call.duration).reduce((sum, call) => sum + (call.duration || 0), 0);
     const durationsCount = history.filter((call) => call.duration).length;
-    stats.averageDuration =
-      durationsCount > 0 ? Math.round(durationsSum / durationsCount) : 0;
+    stats.averageDuration = durationsCount > 0 ? Math.round(durationsSum / durationsCount) : 0;
 
     // Count methods, statuses, and endpoints
     history.forEach((call) => {
       // Method counts
-      stats.methodCounts[call.method] =
-        (stats.methodCounts[call.method] || 0) + 1;
+      stats.methodCounts[call.method] = (stats.methodCounts[call.method] || 0) + 1;
 
       // Status counts
       if (call.status) {
         const statusGroup = Math.floor(call.status / 100) * 100;
-        stats.statusCounts[`${statusGroup}xx`] =
-          (stats.statusCounts[`${statusGroup}xx`] || 0) + 1;
+        stats.statusCounts[`${statusGroup}xx`] = (stats.statusCounts[`${statusGroup}xx`] || 0) + 1;
       }
 
       // Endpoint counts
-      stats.endpointCounts[call.endpoint] =
-        (stats.endpointCounts[call.endpoint] || 0) + 1;
+      stats.endpointCounts[call.endpoint] = (stats.endpointCounts[call.endpoint] || 0) + 1;
     });
 
     // Recent calls (last 24 hours)
     const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
-    stats.recentCallsLast24h = history.filter(
-      (call) => call.timestamp > oneDayAgo,
-    ).length;
+    stats.recentCallsLast24h = history.filter((call) => call.timestamp > oneDayAgo).length;
 
     // Oldest and newest calls
     stats.oldestCall = new Date(history[history.length - 1].timestamp);

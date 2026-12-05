@@ -3,13 +3,7 @@ import { createPortal } from "react-dom";
 import DialogBanner from "./DialogBanner";
 import dialogCss from "../../styles/Dialog.module.css";
 
-export default function BaseDialog({
-  open,
-  onClose,
-  children,
-  className = "",
-  "data-testid": testId = undefined,
-}) {
+export default function BaseDialog({ open, onClose, children, className = "", "data-testid": testId = undefined }) {
   // Escape key handler
   useEffect(() => {
     if (!open) return;

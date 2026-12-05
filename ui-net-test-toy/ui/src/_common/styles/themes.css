@@ -639,8 +639,7 @@
   --transition-base: all var(--duration-normal) ease;
   --transition-fast: all var(--duration-fast) ease;
   --transition-slow: all var(--duration-slow) ease;
-  --transition-colors: background-color var(--duration-normal) ease,
-    color var(--duration-normal) ease;
+  --transition-colors: background-color var(--duration-normal) ease, color var(--duration-normal) ease;
   --transition-transform: transform var(--duration-normal) ease;
   --transition-opacity: opacity var(--duration-normal) ease;
 }

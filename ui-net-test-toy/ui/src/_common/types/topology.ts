@@ -5,7 +5,7 @@ export interface Position {
 
 export interface TopologyNode {
   id: string;
-  type: 'daemon' | 'host' | 'network';
+  type: "daemon" | "host" | "network";
   label: string;
   position: Position;
   data: any;
@@ -17,7 +17,7 @@ export interface TopologyLink {
   id: string;
   source: string;
   target: string;
-  type: 'network' | 'bgp';
+  type: "network" | "bgp";
   label?: string;
 }
 

@@ -3,8 +3,8 @@
  * Manages all dialog states for topology builder
  */
 
-import { useState, useCallback } from 'react';
-import { fetchWrapper } from '../../_common/utils/fetchWrapper';
+import { useState, useCallback } from "react";
+import { fetchWrapper } from "../../_common/utils/fetchWrapper";
 
 interface UseTopologyDialogsOptions {
   hostUrl: string;
@@ -31,9 +31,9 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
   // Network Dialog
   const [showNetworkDialog, setShowNetworkDialog] = useState(false);
   const [networkForm, setNetworkForm] = useState<NetworkFormData>({
-    name: '',
-    subnet: '',
-    gateway: ''
+    name: "",
+    subnet: "",
+    gateway: "",
   });
 
   // Network Selection Dialog
@@ -45,30 +45,30 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
 
   // Create Topology Dialog
   const [showCreateTopologyDialog, setShowCreateTopologyDialog] = useState(false);
-  const [newBackendTopologyName, setNewBackendTopologyName] = useState('');
-  const [newBackendTopologyDescription, setNewBackendTopologyDescription] = useState('');
-  const [newBackendTopologyMgmtNetwork, setNewBackendTopologyMgmtNetwork] = useState('');
-  const [availableNetworks, setAvailableNetworks] = useState<Array<{name: string, subnet: string}>>([]);
+  const [newBackendTopologyName, setNewBackendTopologyName] = useState("");
+  const [newBackendTopologyDescription, setNewBackendTopologyDescription] = useState("");
+  const [newBackendTopologyMgmtNetwork, setNewBackendTopologyMgmtNetwork] = useState("");
+  const [availableNetworks, setAvailableNetworks] = useState<Array<{ name: string; subnet: string }>>([]);
 
   // External Node Dialog
   const [showExternalNodeDialog, setShowExternalNodeDialog] = useState(false);
   const [externalNodeForm, setExternalNodeForm] = useState({
-    name: ''
+    name: "",
   });
 
   // External Network Dialog
   const [showExternalNetworkDialog, setShowExternalNetworkDialog] = useState(false);
   const [externalNetworkForm, setExternalNetworkForm] = useState<NetworkFormData>({
-    name: '',
-    subnet: '',
-    gateway: ''
+    name: "",
+    subnet: "",
+    gateway: "",
   });
 
   // GRE Tunnel Dialog
   const [showGRETunnelDialog, setShowGRETunnelDialog] = useState(false);
   const [greTunnelFormData, setGRETunnelFormData] = useState<{
-    source: { name: string; type: 'daemon' | 'host' | 'external_node'; interfaces?: any[] };
-    target: { name: string; type: 'daemon' | 'host' | 'external_node'; interfaces?: any[] };
+    source: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
+    target: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
   } | null>(null);
 
   // BGP Form actions
@@ -91,16 +91,16 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
     setShowNetworkDialog(false);
     // Only clear form if not coming from pending link
     if (!pendingLink) {
-      setNetworkForm({ name: '', subnet: '', gateway: '' });
+      setNetworkForm({ name: "", subnet: "", gateway: "" });
     }
   }, [pendingLink]);
 
   const updateNetworkForm = useCallback((updates: Partial<NetworkFormData>) => {
-    setNetworkForm(prev => ({ ...prev, ...updates }));
+    setNetworkForm((prev) => ({ ...prev, ...updates }));
   }, []);
 
   const resetNetworkForm = useCallback(() => {
-    setNetworkForm({ name: '', subnet: '', gateway: '' });
+    setNetworkForm({ name: "", subnet: "", gateway: "" });
   }, []);
 
   // Network Selection Dialog actions
@@ -128,12 +128,14 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
     // Fetch available networks from the host
     try {
       const networks = await fetchWrapper(`${hostUrl}/networks`);
-      setAvailableNetworks(networks.map((n: any) => ({
-        name: n.name,
-        subnet: n.subnet || 'N/A'
-      })));
+      setAvailableNetworks(
+        networks.map((n: any) => ({
+          name: n.name,
+          subnet: n.subnet || "N/A",
+        })),
+      );
     } catch (error) {
-      console.error('Failed to fetch networks:', error);
+      console.error("Failed to fetch networks:", error);
       setAvailableNetworks([]);
     }
     setShowCreateTopologyDialog(true);
@@ -141,9 +143,9 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
 
   const closeCreateTopologyDialog = useCallback(() => {
     setShowCreateTopologyDialog(false);
-    setNewBackendTopologyName('');
-    setNewBackendTopologyDescription('');
-    setNewBackendTopologyMgmtNetwork('');
+    setNewBackendTopologyName("");
+    setNewBackendTopologyDescription("");
+    setNewBackendTopologyMgmtNetwork("");
   }, []);
 
   const updateTopologyName = useCallback((name: string) => {
@@ -165,11 +167,11 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
 
   const closeExternalNodeDialog = useCallback(() => {
     setShowExternalNodeDialog(false);
-    setExternalNodeForm({ name: '' });
+    setExternalNodeForm({ name: "" });
   }, []);
 
   const updateExternalNodeForm = useCallback((updates: Partial<typeof externalNodeForm>) => {
-    setExternalNodeForm(prev => ({ ...prev, ...updates }));
+    setExternalNodeForm((prev) => ({ ...prev, ...updates }));
   }, []);
 
   // External Network Dialog actions
@@ -179,11 +181,11 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
 
   const closeExternalNetworkDialog = useCallback(() => {
     setShowExternalNetworkDialog(false);
-    setExternalNetworkForm({ name: '', subnet: '', gateway: '' });
+    setExternalNetworkForm({ name: "", subnet: "", gateway: "" });
   }, []);
 
   const updateExternalNetworkForm = useCallback((updates: Partial<NetworkFormData>) => {
-    setExternalNetworkForm(prev => ({ ...prev, ...updates }));
+    setExternalNetworkForm((prev) => ({ ...prev, ...updates }));
   }, []);
 
   // GRE Tunnel Dialog actions
@@ -191,13 +193,16 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
     setShowGRETunnelDialog(true);
   }, []);
 
-  const openGRETunnelForm = useCallback((
-    sourceData: { name: string; type: 'daemon' | 'host' | 'external_node'; interfaces?: any[] },
-    targetData: { name: string; type: 'daemon' | 'host' | 'external_node'; interfaces?: any[] }
-  ) => {
-    setGRETunnelFormData({ source: sourceData, target: targetData });
-    setShowGRETunnelDialog(true);
-  }, []);
+  const openGRETunnelForm = useCallback(
+    (
+      sourceData: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] },
+      targetData: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] },
+    ) => {
+      setGRETunnelFormData({ source: sourceData, target: targetData });
+      setShowGRETunnelDialog(true);
+    },
+    [],
+  );
 
   const closeGRETunnelDialog = useCallback(() => {
     setShowGRETunnelDialog(false);
@@ -263,6 +268,6 @@ export const useTopologyDialogs = (options: UseTopologyDialogsOptions) => {
     greTunnelFormData,
     openGRETunnelDialog,
     openGRETunnelForm,
-    closeGRETunnelDialog
+    closeGRETunnelDialog,
   };
 };

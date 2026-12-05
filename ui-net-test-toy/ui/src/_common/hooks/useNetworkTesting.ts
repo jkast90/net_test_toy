@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { useLabManager } from './useLabManager';
+import { useCallback, useEffect, useRef } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import { useLabManager } from "./useLabManager";
 import {
   setActiveTests,
   clearActiveTests,
@@ -17,8 +17,8 @@ import {
   setSelectedSourceIP,
   setSelectedTargetHost,
   setSelectedTargetIP,
-  setActiveTab
-} from '../store/networkTestingSlice';
+  setActiveTab,
+} from "../store/networkTestingSlice";
 import {
   selectActiveTests,
   selectCurrentTest,
@@ -31,10 +31,10 @@ import {
   selectSelectedTargetIP,
   selectActiveTab,
   selectIsTestRunning,
-  selectTestConfiguration
-} from '../store/networkTestingSelectors';
-import { networkTestingService, TestParameters } from '../services/networkTestingService';
-import { getAllIPs } from '../utils/networkUtils';
+  selectTestConfiguration,
+} from "../store/networkTestingSelectors";
+import { networkTestingService, TestParameters } from "../services/networkTestingService";
+import { getAllIPs } from "../utils/networkUtils";
 
 export const useNetworkTesting = () => {
   const dispatch = useAppDispatch();
@@ -60,138 +60,143 @@ export const useNetworkTesting = () => {
   const testConfig = useAppSelector(selectTestConfiguration);
 
   // Get current host URL (from Lab Manager)
-  const currentHostUrl = managedHosts.find(h => h.id === selectedHostId)?.url || '';
+  const currentHostUrl = managedHosts.find((h) => h.id === selectedHostId)?.url || "";
 
   // Run a network test
   // Optional sourceHost/targetHost params allow direct host specification (bypasses store state)
-  const runTest = useCallback(async (params: TestParameters, options?: { sourceHost?: string; targetHost?: string }) => {
-    if (!currentHostUrl) {
-      dispatch(setTestError('No host URL configured'));
-      return;
-    }
+  const runTest = useCallback(
+    async (params: TestParameters, options?: { sourceHost?: string; targetHost?: string }) => {
+      if (!currentHostUrl) {
+        dispatch(setTestError("No host URL configured"));
+        return;
+      }
 
-    // Use explicit hosts if provided, otherwise fall back to store state
-    const effectiveSourceHost = options?.sourceHost || selectedSourceHost;
-    const effectiveTargetHost = options?.targetHost || selectedTargetHost;
+      // Use explicit hosts if provided, otherwise fall back to store state
+      const effectiveSourceHost = options?.sourceHost || selectedSourceHost;
+      const effectiveTargetHost = options?.targetHost || selectedTargetHost;
 
-    if (!effectiveSourceHost) {
-      dispatch(setTestError('No source host selected'));
-      return;
-    }
+      if (!effectiveSourceHost) {
+        dispatch(setTestError("No source host selected"));
+        return;
+      }
 
-    // Close existing test WebSocket if any
-    if (testWsRef.current) {
-      testWsRef.current.close();
-    }
+      // Close existing test WebSocket if any
+      if (testWsRef.current) {
+        testWsRef.current.close();
+      }
 
-    const testId = `test-${Date.now()}`;
-    dispatch(startTest({
-      id: testId,
-      tool: params.tool,
-      sourceIP: params.params.source_ip || '',
-      targetIP: params.params.server || params.params.host || ''
-    }));
+      const testId = `test-${Date.now()}`;
+      dispatch(
+        startTest({
+          id: testId,
+          tool: params.tool,
+          sourceIP: params.params.source_ip || "",
+          targetIP: params.params.server || params.params.host || "",
+        }),
+      );
 
-    console.log('[useNetworkTesting] Starting test:', { testId, params, effectiveSourceHost, effectiveTargetHost });
+      console.log("[useNetworkTesting] Starting test:", { testId, params, effectiveSourceHost, effectiveTargetHost });
 
-    // Special handling for iperf: start server on target first
-    if (params.tool === 'iperf') {
-      console.log('[useNetworkTesting] Starting iperf server on target host...');
-      console.log('[useNetworkTesting] Target host:', effectiveTargetHost);
-      console.log('[useNetworkTesting] Server IP to bind:', params.params.server);
-      dispatch(appendTestOutput('Starting iperf server on target host...'));
+      // Special handling for iperf: start server on target first
+      if (params.tool === "iperf") {
+        console.log("[useNetworkTesting] Starting iperf server on target host...");
+        console.log("[useNetworkTesting] Target host:", effectiveTargetHost);
+        console.log("[useNetworkTesting] Server IP to bind:", params.params.server);
+        dispatch(appendTestOutput("Starting iperf server on target host..."));
 
-      // Start server on target
-      const serverParams: TestParameters = {
-        tool: 'iperf',
-        params: {
-          source_ip: params.params.server, // Target's IP to bind to
-          host: params.params.server,      // Required field
-          server: params.params.server,
-          port: params.params.port,
-          server_mode: true
-        }
-      };
+        // Start server on target
+        const serverParams: TestParameters = {
+          tool: "iperf",
+          params: {
+            source_ip: params.params.server, // Target's IP to bind to
+            host: params.params.server, // Required field
+            server: params.params.server,
+            port: params.params.port,
+            server_mode: true,
+          },
+        };
 
-      // Start server and monitor for confirmation
-      let serverReady = false;
-      networkTestingService.startTest(
-        currentHostUrl,
-        effectiveTargetHost || '',
-        serverParams,
-        (msg) => {
-          console.log('[useNetworkTesting] Server message:', msg);
-          if (msg.output) {
-            // Server outputs "Server listening on ..." when ready
-            if (msg.output.includes('Server listening') || msg.output.includes('Accepted connection')) {
-              serverReady = true;
+        // Start server and monitor for confirmation
+        let serverReady = false;
+        networkTestingService.startTest(
+          currentHostUrl,
+          effectiveTargetHost || "",
+          serverParams,
+          (msg) => {
+            console.log("[useNetworkTesting] Server message:", msg);
+            if (msg.output) {
+              // Server outputs "Server listening on ..." when ready
+              if (msg.output.includes("Server listening") || msg.output.includes("Accepted connection")) {
+                serverReady = true;
+              }
+              // Also show server output for debugging
+              dispatch(appendTestOutput(`[Server] ${msg.output}`));
             }
-            // Also show server output for debugging
-            dispatch(appendTestOutput(`[Server] ${msg.output}`));
+            if (msg.error) {
+              console.error("[useNetworkTesting] Server error:", msg.error);
+              dispatch(setTestError(`Server error: ${msg.error}`));
+            }
+          },
+          (error) => {
+            console.error("[useNetworkTesting] Server WebSocket error:", error);
+            dispatch(setTestError(`Server WebSocket error: ${error.message}`));
+          },
+          () => {
+            console.log("[useNetworkTesting] Server WebSocket closed");
+          },
+        );
+
+        // Wait for server to start (with timeout)
+        dispatch(appendTestOutput("Waiting for iperf server to be ready..."));
+        const startTime = Date.now();
+        while (!serverReady && Date.now() - startTime < 5000) {
+          await new Promise((resolve) => setTimeout(resolve, 200));
+        }
+
+        if (!serverReady) {
+          console.warn("[useNetworkTesting] Server did not report ready status, proceeding anyway...");
+          dispatch(appendTestOutput("Warning: Server did not confirm ready status"));
+        }
+
+        dispatch(appendTestOutput("Starting iperf client..."));
+      }
+
+      testWsRef.current = networkTestingService.startTest(
+        currentHostUrl,
+        effectiveSourceHost,
+        params,
+        (msg) => {
+          console.log("[useNetworkTesting] Received message:", msg);
+          if (msg.output) {
+            dispatch(appendTestOutput(msg.output));
+            // Auto-finish test when process exits
+            if (msg.output.includes("process exited")) {
+              console.log("[useNetworkTesting] Test process exited, finishing test");
+              dispatch(finishTest());
+            }
           }
           if (msg.error) {
-            console.error('[useNetworkTesting] Server error:', msg.error);
-            dispatch(setTestError(`Server error: ${msg.error}`));
+            console.error("[useNetworkTesting] Test error:", msg.error);
+            dispatch(setTestError(msg.error));
+          }
+          if (msg.status === "finished") {
+            console.log("[useNetworkTesting] Test finished by server");
+            dispatch(finishTest());
           }
         },
         (error) => {
-          console.error('[useNetworkTesting] Server WebSocket error:', error);
-          dispatch(setTestError(`Server WebSocket error: ${error.message}`));
+          console.error("[useNetworkTesting] WebSocket error:", error);
+          dispatch(setTestError(error.message));
         },
         () => {
-          console.log('[useNetworkTesting] Server WebSocket closed');
-        }
-      );
-
-      // Wait for server to start (with timeout)
-      dispatch(appendTestOutput('Waiting for iperf server to be ready...'));
-      const startTime = Date.now();
-      while (!serverReady && Date.now() - startTime < 5000) {
-        await new Promise(resolve => setTimeout(resolve, 200));
-      }
-
-      if (!serverReady) {
-        console.warn('[useNetworkTesting] Server did not report ready status, proceeding anyway...');
-        dispatch(appendTestOutput('Warning: Server did not confirm ready status'));
-      }
-
-      dispatch(appendTestOutput('Starting iperf client...'));
-    }
-
-    testWsRef.current = networkTestingService.startTest(
-      currentHostUrl,
-      effectiveSourceHost,
-      params,
-      (msg) => {
-        console.log('[useNetworkTesting] Received message:', msg);
-        if (msg.output) {
-          dispatch(appendTestOutput(msg.output));
-          // Auto-finish test when process exits
-          if (msg.output.includes('process exited')) {
-            console.log('[useNetworkTesting] Test process exited, finishing test');
-            dispatch(finishTest());
-          }
-        }
-        if (msg.error) {
-          console.error('[useNetworkTesting] Test error:', msg.error);
-          dispatch(setTestError(msg.error));
-        }
-        if (msg.status === 'finished') {
-          console.log('[useNetworkTesting] Test finished by server');
+          console.log("[useNetworkTesting] WebSocket closed");
           dispatch(finishTest());
-        }
-      },
-      (error) => {
-        console.error('[useNetworkTesting] WebSocket error:', error);
-        dispatch(setTestError(error.message));
-      },
-      () => {
-        console.log('[useNetworkTesting] WebSocket closed');
-        dispatch(finishTest());
-        testWsRef.current = null;
-      }
-    );
-  }, [dispatch, selectedSourceHost, selectedTargetHost]);
+          testWsRef.current = null;
+        },
+      );
+    },
+    [dispatch, selectedSourceHost, selectedTargetHost],
+  );
 
   // Stop current test
   const stopCurrentTest = useCallback(() => {
@@ -203,43 +208,49 @@ export const useNetworkTesting = () => {
   }, [dispatch]);
 
   // Stop any test by ID
-  const stopTest = useCallback(async (testId: string) => {
-    if (!currentHostUrl || !selectedSourceHost) return;
-    try {
-      await networkTestingService.stopTest(currentHostUrl, selectedSourceHost, testId);
-      console.log(`[useNetworkTesting] Stopped test ${testId}`);
-    } catch (error) {
-      console.error(`[useNetworkTesting] Failed to stop test ${testId}:`, error);
-    }
-  }, [currentHostUrl, selectedSourceHost]);
+  const stopTest = useCallback(
+    async (testId: string) => {
+      if (!currentHostUrl || !selectedSourceHost) return;
+      try {
+        await networkTestingService.stopTest(currentHostUrl, selectedSourceHost, testId);
+        console.log(`[useNetworkTesting] Stopped test ${testId}`);
+      } catch (error) {
+        console.error(`[useNetworkTesting] Failed to stop test ${testId}:`, error);
+      }
+    },
+    [currentHostUrl, selectedSourceHost],
+  );
 
   // View test output
-  const viewTestOutput = useCallback((testId: string) => {
-    if (!currentHostUrl || !selectedSourceHost) return;
+  const viewTestOutput = useCallback(
+    (testId: string) => {
+      if (!currentHostUrl || !selectedSourceHost) return;
 
-    // Close existing view WebSocket if any
-    if (viewWsRef.current) {
-      viewWsRef.current.close();
-    }
-
-    dispatch(startViewingTest(testId));
-
-    viewWsRef.current = networkTestingService.viewTestOutput(
-      currentHostUrl,
-      selectedSourceHost,
-      testId,
-      (output) => {
-        dispatch(appendViewingOutput(output));
-      },
-      (error) => {
-        console.error('Error viewing test:', error);
-        dispatch(stopViewingTest());
-      },
-      () => {
-        viewWsRef.current = null;
+      // Close existing view WebSocket if any
+      if (viewWsRef.current) {
+        viewWsRef.current.close();
       }
-    );
-  }, [dispatch, currentHostUrl, selectedSourceHost]);
+
+      dispatch(startViewingTest(testId));
+
+      viewWsRef.current = networkTestingService.viewTestOutput(
+        currentHostUrl,
+        selectedSourceHost,
+        testId,
+        (output) => {
+          dispatch(appendViewingOutput(output));
+        },
+        (error) => {
+          console.error("Error viewing test:", error);
+          dispatch(stopViewingTest());
+        },
+        () => {
+          viewWsRef.current = null;
+        },
+      );
+    },
+    [dispatch, currentHostUrl, selectedSourceHost],
+  );
 
   // Stop viewing test
   const stopViewingTestOutput = useCallback(() => {
@@ -266,9 +277,9 @@ export const useNetworkTesting = () => {
         dispatch(setActiveTests({ hostPort: currentHostUrl, tests }));
       },
       (error) => {
-        console.error('Error monitoring active tests:', error);
+        console.error("Error monitoring active tests:", error);
         dispatch(clearActiveTests(currentHostUrl));
-      }
+      },
     );
   }, [dispatch, currentHostUrl, selectedSourceHost]);
 
@@ -283,40 +294,53 @@ export const useNetworkTesting = () => {
   // Build test parameters helper
   const buildTestParameters = useCallback(
     (options: Record<string, any>): TestParameters => {
-      return networkTestingService.buildTestParameters(
-        selectedTool,
-        selectedSourceIP,
-        selectedTargetIP,
-        options
-      );
+      return networkTestingService.buildTestParameters(selectedTool, selectedSourceIP, selectedTargetIP, options);
     },
-    [selectedTool, selectedSourceIP, selectedTargetIP]
+    [selectedTool, selectedSourceIP, selectedTargetIP],
   );
 
   // UI setters
-  const selectTool = useCallback((tool: TestParameters['tool']) => {
-    dispatch(setSelectedTool(tool));
-  }, [dispatch]);
+  const selectTool = useCallback(
+    (tool: TestParameters["tool"]) => {
+      dispatch(setSelectedTool(tool));
+    },
+    [dispatch],
+  );
 
-  const selectSourceHost = useCallback((host: string) => {
-    dispatch(setSelectedSourceHost(host));
-  }, [dispatch]);
+  const selectSourceHost = useCallback(
+    (host: string) => {
+      dispatch(setSelectedSourceHost(host));
+    },
+    [dispatch],
+  );
 
-  const selectSourceIP = useCallback((ip: string) => {
-    dispatch(setSelectedSourceIP(ip));
-  }, [dispatch]);
+  const selectSourceIP = useCallback(
+    (ip: string) => {
+      dispatch(setSelectedSourceIP(ip));
+    },
+    [dispatch],
+  );
 
-  const selectTargetHost = useCallback((host: string) => {
-    dispatch(setSelectedTargetHost(host));
-  }, [dispatch]);
+  const selectTargetHost = useCallback(
+    (host: string) => {
+      dispatch(setSelectedTargetHost(host));
+    },
+    [dispatch],
+  );
 
-  const selectTargetIP = useCallback((ip: string) => {
-    dispatch(setSelectedTargetIP(ip));
-  }, [dispatch]);
+  const selectTargetIP = useCallback(
+    (ip: string) => {
+      dispatch(setSelectedTargetIP(ip));
+    },
+    [dispatch],
+  );
 
-  const changeActiveTab = useCallback((tab: 'test' | 'active' | 'hosts') => {
-    dispatch(setActiveTab(tab));
-  }, [dispatch]);
+  const changeActiveTab = useCallback(
+    (tab: "test" | "active" | "hosts") => {
+      dispatch(setActiveTab(tab));
+    },
+    [dispatch],
+  );
 
   // Cleanup on unmount
   useEffect(() => {
@@ -386,6 +410,6 @@ export const useNetworkTesting = () => {
     selectSourceIP,
     selectTargetHost,
     selectTargetIP,
-    changeActiveTab
+    changeActiveTab,
   };
 };

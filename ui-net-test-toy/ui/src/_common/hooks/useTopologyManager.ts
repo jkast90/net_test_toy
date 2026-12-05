@@ -1,5 +1,5 @@
-import { useCallback, useEffect } from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
+import { useCallback, useEffect } from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
 import {
   fetchTopologies,
   fetchTopologyDetails,
@@ -10,8 +10,8 @@ import {
   selectTopology,
   clearError,
   clearSuccessMessage,
-  resetTopologyState
-} from '../store/topologyManagerSlice';
+  resetTopologyState,
+} from "../store/topologyManagerSlice";
 import {
   selectTopologies,
   selectActiveTopology,
@@ -25,8 +25,8 @@ import {
   selectDetailsError,
   selectSuccessMessage,
   selectTopologyDetailsSummary,
-  selectTopologyManagerUIState
-} from '../store/topologyManagerSelectors';
+  selectTopologyManagerUIState,
+} from "../store/topologyManagerSelectors";
 
 export interface UseTopologyManagerOptions {
   hostUrl: string;
@@ -37,11 +37,7 @@ export interface UseTopologyManagerOptions {
 export const useTopologyManager = (options: UseTopologyManagerOptions) => {
   const dispatch = useAppDispatch();
 
-  const {
-    hostUrl,
-    autoRefresh = false,
-    refreshInterval = 30000
-  } = options;
+  const { hostUrl, autoRefresh = false, refreshInterval = 30000 } = options;
 
   // Selectors
   const topologies = useAppSelector(selectTopologies);
@@ -66,30 +62,45 @@ export const useTopologyManager = (options: UseTopologyManagerOptions) => {
   }, [dispatch, hostUrl, currentHostUrl]);
 
   // Load topologies
-  const loadTopologies = useCallback((suppressLogs = false) => {
-    return dispatch(fetchTopologies({ hostUrl, suppressLogs }));
-  }, [dispatch, hostUrl]);
+  const loadTopologies = useCallback(
+    (suppressLogs = false) => {
+      return dispatch(fetchTopologies({ hostUrl, suppressLogs }));
+    },
+    [dispatch, hostUrl],
+  );
 
   // Load topology details
-  const loadTopologyDetails = useCallback((name: string, suppressLogs = false) => {
-    dispatch(selectTopology(name));
-    return dispatch(fetchTopologyDetails({ hostUrl, name, suppressLogs }));
-  }, [dispatch, hostUrl]);
+  const loadTopologyDetails = useCallback(
+    (name: string, suppressLogs = false) => {
+      dispatch(selectTopology(name));
+      return dispatch(fetchTopologyDetails({ hostUrl, name, suppressLogs }));
+    },
+    [dispatch, hostUrl],
+  );
 
   // Create a new topology
-  const createNewTopology = useCallback((name: string, description: string = '', managementNetwork?: string) => {
-    return dispatch(createTopology({ hostUrl, name, description, managementNetwork }));
-  }, [dispatch, hostUrl]);
+  const createNewTopology = useCallback(
+    (name: string, description: string = "", managementNetwork?: string) => {
+      return dispatch(createTopology({ hostUrl, name, description, managementNetwork }));
+    },
+    [dispatch, hostUrl],
+  );
 
   // Activate a topology
-  const activateTopologyByName = useCallback((name: string) => {
-    return dispatch(activateTopology({ hostUrl, name }));
-  }, [dispatch, hostUrl]);
+  const activateTopologyByName = useCallback(
+    (name: string) => {
+      return dispatch(activateTopology({ hostUrl, name }));
+    },
+    [dispatch, hostUrl],
+  );
 
   // Delete a topology
-  const deleteTopologyByName = useCallback((name: string) => {
-    return dispatch(deleteTopology({ hostUrl, name }));
-  }, [dispatch, hostUrl]);
+  const deleteTopologyByName = useCallback(
+    (name: string) => {
+      return dispatch(deleteTopology({ hostUrl, name }));
+    },
+    [dispatch, hostUrl],
+  );
 
   // Clear selected topology
   const clearSelectedTopology = useCallback(() => {
@@ -173,6 +184,6 @@ export const useTopologyManager = (options: UseTopologyManagerOptions) => {
     resetState,
 
     // Helper data
-    currentHostUrl
+    currentHostUrl,
   };
 };

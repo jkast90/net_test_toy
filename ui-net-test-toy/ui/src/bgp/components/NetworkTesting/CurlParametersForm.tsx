@@ -1,9 +1,9 @@
-import React from 'react';
-import { InputField, SelectField } from '../../../_common/components/ui';
-import styles from '../../pages/NetworkTesting.module.css';
+import React from "react";
+import { InputField, SelectField } from "../../../_common/components/ui";
+import styles from "../../pages/NetworkTesting.module.css";
 
 interface CurlParametersFormProps {
-  method: 'GET' | 'POST' | 'DELETE';
+  method: "GET" | "POST" | "DELETE";
   path: string;
   count: number;
   sleep: string;
@@ -16,7 +16,7 @@ interface CurlParametersFormProps {
   showHeaders: boolean;
   veryVerbose: boolean;
   insecure: boolean;
-  onMethodChange: (value: 'GET' | 'POST' | 'DELETE') => void;
+  onMethodChange: (value: "GET" | "POST" | "DELETE") => void;
   onPathChange: (value: string) => void;
   onCountChange: (value: number) => void;
   onSleepChange: (value: string) => void;
@@ -57,7 +57,7 @@ const CurlParametersForm: React.FC<CurlParametersFormProps> = ({
   onVerboseChange,
   onShowHeadersChange,
   onVeryVerboseChange,
-  onInsecureChange
+  onInsecureChange,
 }) => {
   return (
     <>
@@ -65,11 +65,11 @@ const CurlParametersForm: React.FC<CurlParametersFormProps> = ({
         <SelectField
           label="Method"
           value={method}
-          onChange={(e) => onMethodChange(e.target.value as 'GET' | 'POST' | 'DELETE')}
+          onChange={(e) => onMethodChange(e.target.value as "GET" | "POST" | "DELETE")}
           options={[
-            { value: 'GET', label: 'GET' },
-            { value: 'POST', label: 'POST' },
-            { value: 'DELETE', label: 'DELETE' }
+            { value: "GET", label: "GET" },
+            { value: "POST", label: "POST" },
+            { value: "DELETE", label: "DELETE" },
           ]}
         />
         <InputField
@@ -129,7 +129,7 @@ const CurlParametersForm: React.FC<CurlParametersFormProps> = ({
         onChange={(e) => onDataBinaryChange(e.target.value)}
         placeholder="Request body data"
       />
-      <div className={styles.formGrid2} style={{ marginBottom: '1.5rem' }}>
+      <div className={styles.formGrid2} style={{ marginBottom: "1.5rem" }}>
         <label className={styles.checkboxLabel}>
           <input type="checkbox" checked={verbose} onChange={(e) => onVerboseChange(e.target.checked)} />
           Verbose

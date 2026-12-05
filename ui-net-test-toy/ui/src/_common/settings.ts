@@ -13,7 +13,7 @@ export function getWorkspaceApiBaseUrl(): string {
       // If we're NOT on localhost but localStorage has a localhost URL, clear it
       const isStoredUrlLocalhost = ls.includes("localhost") || ls.includes("127.0.0.1");
       if (!isCurrentHostLocalhost && isStoredUrlLocalhost) {
-        console.log('[settings] Clearing stale localhost API URL from localStorage');
+        console.log("[settings] Clearing stale localhost API URL from localStorage");
         window.localStorage.removeItem("dashboard_api_url");
       } else {
         url = ls;

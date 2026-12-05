@@ -3,10 +3,10 @@
  * Toolbar for topology interaction modes and actions
  */
 
-import React from 'react';
-import { Button, ButtonGroup } from '../../../_common/components';
-import { InteractionMode } from '../../types/topology';
-import buttonCss from '../../../_common/styles/Button.module.css';
+import React from "react";
+import { Button, ButtonGroup } from "../../../_common/components";
+import { InteractionMode } from "../../types/topology";
+import buttonCss from "../../../_common/styles/Button.module.css";
 
 interface TopologyControlBarProps {
   interactionMode: InteractionMode;
@@ -29,57 +29,53 @@ export const TopologyControlBar: React.FC<TopologyControlBarProps> = ({
   onLoad,
   onClear,
   onAddNetwork,
-  onAddExternalNode
+  onAddExternalNode,
 }) => {
   return (
-    <div style={{
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      padding: '1rem',
-      backgroundColor: 'var(--background-secondary)',
-      borderRadius: '8px',
-      marginBottom: '1rem',
-      flexShrink: 0
-    }}>
+    <div
+      style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: "1rem",
+        backgroundColor: "var(--background-secondary)",
+        borderRadius: "8px",
+        marginBottom: "1rem",
+        flexShrink: 0,
+      }}
+    >
       {/* Mode Selection Buttons */}
       <ButtonGroup>
         <Button
-          onClick={() => onModeChange('select')}
-          className={interactionMode === 'select' ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
+          onClick={() => onModeChange("select")}
+          className={interactionMode === "select" ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
         >
           ✋ Select
         </Button>
         <Button
-          onClick={() => onModeChange('add-link')}
-          className={interactionMode === 'add-link' ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
+          onClick={() => onModeChange("add-link")}
+          className={interactionMode === "add-link" ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
         >
           🔗 Add Link
         </Button>
         <Button
-          onClick={() => onModeChange('add-bgp-neighbor')}
-          className={interactionMode === 'add-bgp-neighbor' ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
+          onClick={() => onModeChange("add-bgp-neighbor")}
+          className={interactionMode === "add-bgp-neighbor" ? buttonCss.buttonPrimary : buttonCss.buttonSecondary}
         >
           🤝 BGP Peer
         </Button>
-        <Button
-          onClick={onAddNetwork}
-          className={buttonCss.buttonSecondary}
-        >
+        <Button onClick={onAddNetwork} className={buttonCss.buttonSecondary}>
           🌐 Add Network
         </Button>
-        <Button
-          onClick={onAddExternalNode}
-          className={buttonCss.buttonSecondary}
-        >
+        <Button onClick={onAddExternalNode} className={buttonCss.buttonSecondary}>
           🔌 Add External Node
         </Button>
       </ButtonGroup>
 
       {/* Mode Indicator */}
-      <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-        Mode: <strong>{interactionMode.replace('-', ' ').toUpperCase()}</strong>
-        {firstSelectedForLink && ' - Click second node to connect'}
+      <div style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>
+        Mode: <strong>{interactionMode.replace("-", " ").toUpperCase()}</strong>
+        {firstSelectedForLink && " - Click second node to connect"}
       </div>
 
       {/* Action Buttons */}

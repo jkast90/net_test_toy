@@ -1,5 +1,5 @@
-import { createSlice, PayloadAction } from '@reduxjs/toolkit';
-import { ActiveTest, TestParameters } from '../services/networkTestingService';
+import { createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { ActiveTest, TestParameters } from "../services/networkTestingService";
 
 export interface TestResult {
   id: string;
@@ -8,7 +8,7 @@ export interface TestResult {
   targetIP: string;
   startTime: string;
   endTime?: string;
-  status: 'running' | 'finished' | 'error';
+  status: "running" | "finished" | "error";
   output: string[];
   error?: string;
 }
@@ -20,7 +20,7 @@ export interface NetworkTestingState {
   // Current test being run
   currentTest: {
     id: string | null;
-    tool: TestParameters['tool'] | null;
+    tool: TestParameters["tool"] | null;
     sourceIP: string | null;
     targetIP: string | null;
     isRunning: boolean;
@@ -38,12 +38,12 @@ export interface NetworkTestingState {
   testHistory: TestResult[];
 
   // UI state
-  selectedTool: TestParameters['tool'];
+  selectedTool: TestParameters["tool"];
   selectedSourceHost: string;
   selectedSourceIP: string;
   selectedTargetHost: string;
   selectedTargetIP: string;
-  activeTab: 'test' | 'active' | 'hosts';
+  activeTab: "test" | "active" | "hosts";
 }
 
 const initialState: NetworkTestingState = {
@@ -55,23 +55,23 @@ const initialState: NetworkTestingState = {
     targetIP: null,
     isRunning: false,
     output: [],
-    error: null
+    error: null,
   },
   viewingTest: {
     id: null,
-    output: []
+    output: [],
   },
   testHistory: [],
-  selectedTool: 'ping',
-  selectedSourceHost: '',
-  selectedSourceIP: '',
-  selectedTargetHost: '',
-  selectedTargetIP: '',
-  activeTab: 'test'
+  selectedTool: "ping",
+  selectedSourceHost: "",
+  selectedSourceIP: "",
+  selectedTargetHost: "",
+  selectedTargetIP: "",
+  activeTab: "test",
 };
 
 const networkTestingSlice = createSlice({
-  name: 'networkTesting',
+  name: "networkTesting",
   initialState,
   reducers: {
     // Active tests management
@@ -84,12 +84,15 @@ const networkTestingSlice = createSlice({
     },
 
     // Current test management
-    startTest: (state, action: PayloadAction<{
-      id: string;
-      tool: TestParameters['tool'];
-      sourceIP: string;
-      targetIP: string;
-    }>) => {
+    startTest: (
+      state,
+      action: PayloadAction<{
+        id: string;
+        tool: TestParameters["tool"];
+        sourceIP: string;
+        targetIP: string;
+      }>,
+    ) => {
       state.currentTest = {
         id: action.payload.id,
         tool: action.payload.tool,
@@ -97,7 +100,7 @@ const networkTestingSlice = createSlice({
         targetIP: action.payload.targetIP,
         isRunning: true,
         output: [],
-        error: null
+        error: null,
       };
     },
 
@@ -119,9 +122,9 @@ const networkTestingSlice = createSlice({
           sourceIP: state.currentTest.sourceIP!,
           targetIP: state.currentTest.targetIP!,
           startTime: new Date().toISOString(),
-          status: state.currentTest.error ? 'error' : 'finished',
+          status: state.currentTest.error ? "error" : "finished",
           output: [...state.currentTest.output],
-          error: state.currentTest.error || undefined
+          error: state.currentTest.error || undefined,
         };
 
         state.testHistory.unshift(result);
@@ -143,7 +146,7 @@ const networkTestingSlice = createSlice({
         targetIP: null,
         isRunning: false,
         output: [],
-        error: null
+        error: null,
       };
     },
 
@@ -151,7 +154,7 @@ const networkTestingSlice = createSlice({
     startViewingTest: (state, action: PayloadAction<string>) => {
       state.viewingTest = {
         id: action.payload,
-        output: []
+        output: [],
       };
     },
 
@@ -162,12 +165,12 @@ const networkTestingSlice = createSlice({
     stopViewingTest: (state) => {
       state.viewingTest = {
         id: null,
-        output: []
+        output: [],
       };
     },
 
     // UI state management
-    setSelectedTool: (state, action: PayloadAction<TestParameters['tool']>) => {
+    setSelectedTool: (state, action: PayloadAction<TestParameters["tool"]>) => {
       state.selectedTool = action.payload;
     },
 
@@ -187,15 +190,15 @@ const networkTestingSlice = createSlice({
       state.selectedTargetIP = action.payload;
     },
 
-    setActiveTab: (state, action: PayloadAction<'test' | 'active' | 'hosts'>) => {
+    setActiveTab: (state, action: PayloadAction<"test" | "active" | "hosts">) => {
       state.activeTab = action.payload;
     },
 
     // Clear all state
     clearAllTestingState: (state) => {
       return initialState;
-    }
-  }
+    },
+  },
 });
 
 export const {
@@ -215,7 +218,7 @@ export const {
   setSelectedTargetHost,
   setSelectedTargetIP,
   setActiveTab,
-  clearAllTestingState
+  clearAllTestingState,
 } = networkTestingSlice.actions;
 
 export default networkTestingSlice.reducer;

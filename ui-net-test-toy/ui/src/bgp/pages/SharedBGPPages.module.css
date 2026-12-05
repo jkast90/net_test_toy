@@ -180,8 +180,8 @@
   color: var(--text);
 }
 
-.neighGrid span:nth-child(4n+1),
-.neighGrid span:nth-child(4n+3) {
+.neighGrid span:nth-child(4n + 1),
+.neighGrid span:nth-child(4n + 3) {
   font-weight: 600;
   color: var(--accent-light);
 }

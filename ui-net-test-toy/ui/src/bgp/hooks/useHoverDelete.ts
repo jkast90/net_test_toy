@@ -3,7 +3,7 @@
  * Used by topology items (nodes, links, etc.) to show/hide delete buttons with delay
  */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from "react";
 
 interface UseHoverDeleteOptions {
   isHovered: boolean;
@@ -38,12 +38,7 @@ interface UseHoverDeleteReturn {
  * )}
  */
 export function useHoverDelete(options: UseHoverDeleteOptions): UseHoverDeleteReturn {
-  const {
-    isHovered,
-    isSelected,
-    enabled = true,
-    delay = 500
-  } = options;
+  const { isHovered, isSelected, enabled = true, delay = 500 } = options;
 
   const [showButton, setShowButton] = useState(false);
   const [isButtonHovered, setIsButtonHovered] = useState(false);
@@ -78,7 +73,7 @@ export function useHoverDelete(options: UseHoverDeleteOptions): UseHoverDeleteRe
     showDeleteButton: showButton,
     deleteButtonProps: {
       onMouseEnter: () => setIsButtonHovered(true),
-      onMouseLeave: () => setIsButtonHovered(false)
-    }
+      onMouseLeave: () => setIsButtonHovered(false),
+    },
   };
 }

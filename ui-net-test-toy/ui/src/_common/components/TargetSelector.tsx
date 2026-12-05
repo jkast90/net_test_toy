@@ -1,9 +1,13 @@
-import React from 'react';
-import { useAppDispatch, useAppSelector } from '../store/hooks';
-import { selectAllClients, selectSelectedClientIds, selectEnabledDaemonsForSelectedClients } from '../store/connectionSelectors';
-import { toggleSelectedClient, toggleDaemon, setSelectedClients } from '../store/connectionSlice';
-import { DaemonConfig } from '../store/connectionSlice';
-import styles from './TargetSelector.module.css';
+import React from "react";
+import { useAppDispatch, useAppSelector } from "../store/hooks";
+import {
+  selectAllClients,
+  selectSelectedClientIds,
+  selectEnabledDaemonsForSelectedClients,
+} from "../store/connectionSelectors";
+import { toggleSelectedClient, toggleDaemon, setSelectedClients } from "../store/connectionSlice";
+import { DaemonConfig } from "../store/connectionSlice";
+import styles from "./TargetSelector.module.css";
 
 interface TargetSelectorProps {
   label?: string;
@@ -20,12 +24,12 @@ export default function TargetSelector({ label = "Select Targets", showDaemonFil
     dispatch(toggleSelectedClient(clientId));
   };
 
-  const handleDaemonToggle = (clientId: string, daemonType: DaemonConfig['type']) => {
+  const handleDaemonToggle = (clientId: string, daemonType: DaemonConfig["type"]) => {
     dispatch(toggleDaemon({ clientId, daemonType }));
   };
 
   const handleSelectAll = () => {
-    dispatch(setSelectedClients(allClients.map(c => c.id)));
+    dispatch(setSelectedClients(allClients.map((c) => c.id)));
   };
 
   const handleDeselectAll = () => {
@@ -75,9 +79,7 @@ export default function TargetSelector({ label = "Select Targets", showDaemonFil
                         onChange={() => handleDaemonToggle(client.id, daemon.type)}
                         className={styles.checkbox}
                       />
-                      <span className={styles.daemonName}>
-                        {daemon.type.toUpperCase()}
-                      </span>
+                      <span className={styles.daemonName}>{daemon.type.toUpperCase()}</span>
                     </label>
                   ))}
                 </div>
@@ -87,15 +89,13 @@ export default function TargetSelector({ label = "Select Targets", showDaemonFil
         })}
 
         {allClients.length === 0 && (
-          <div className={styles.emptyState}>
-            No API clients configured. Add clients in the Environment Manager.
-          </div>
+          <div className={styles.emptyState}>No API clients configured. Add clients in the Environment Manager.</div>
         )}
       </div>
 
       {selectedDaemons.length > 0 && (
         <div className={styles.summary}>
-          Selected: {selectedDaemons.length} daemon{selectedDaemons.length !== 1 ? 's' : ''}
+          Selected: {selectedDaemons.length} daemon{selectedDaemons.length !== 1 ? "s" : ""}
         </div>
       )}
     </div>

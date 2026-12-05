@@ -3,8 +3,8 @@
  * State management for BGP Monitoring Protocol data
  */
 
-import { createSlice, createAsyncThunk, PayloadAction } from '@reduxjs/toolkit';
-import { bmpService } from '../../services/bmp/bmpService';
+import { createSlice, createAsyncThunk, PayloadAction } from "@reduxjs/toolkit";
+import { bmpService } from "../../services/bmp/bmpService";
 import {
   BMPData,
   BMPPeer,
@@ -13,8 +13,8 @@ import {
   BMPServerConfig,
   BMPFilter,
   BMPStats,
-  BMPMessage
-} from '../../services/bmp/types';
+  BMPMessage,
+} from "../../services/bmp/types";
 
 interface BMPState {
   // Data
@@ -26,7 +26,7 @@ interface BMPState {
 
   // Server config
   serverConfig: BMPServerConfig | null;
-  serverStatus: 'running' | 'stopped' | 'unknown';
+  serverStatus: "running" | "stopped" | "unknown";
 
   // Multi-client data
   clientData: Record<string, BMPData>;
@@ -69,7 +69,7 @@ const initialState: BMPState = {
   messages: [],
   stats: null,
   serverConfig: null,
-  serverStatus: 'unknown',
+  serverStatus: "unknown",
   clientData: {},
   selectedPeer: null,
   filter: {},
@@ -79,32 +79,29 @@ const initialState: BMPState = {
     flowSpec: false,
     messages: false,
     stats: false,
-    config: false
+    config: false,
   },
   errors: {},
   wsConnected: false,
   wsUrl: null,
   pollInterval: 15000, // Increased from 5s to 15s to reduce server load
-  lastUpdate: null
+  lastUpdate: null,
 };
 
 // Async thunks
 export const fetchBMPData = createAsyncThunk(
-  'bmp/fetchData',
+  "bmp/fetchData",
   async ({ clientUrl, filter }: { clientUrl?: string; filter?: BMPFilter }) => {
     return await bmpService.getBMPData(clientUrl, filter);
-  }
+  },
 );
 
-export const fetchBMPPeers = createAsyncThunk(
-  'bmp/fetchPeers',
-  async (clientUrl?: string) => {
-    return await bmpService.getBMPPeers(clientUrl);
-  }
-);
+export const fetchBMPPeers = createAsyncThunk("bmp/fetchPeers", async (clientUrl?: string) => {
+  return await bmpService.getBMPPeers(clientUrl);
+});
 
 export const fetchBMPRoutes = createAsyncThunk(
-  'bmp/fetchRoutes',
+  "bmp/fetchRoutes",
   async ({ peerAddress, clientUrl }: { peerAddress?: string; clientUrl?: string }) => {
     if (peerAddress) {
       // If specific peer requested, get routes for that peer
@@ -115,97 +112,82 @@ export const fetchBMPRoutes = createAsyncThunk(
       const routesMap = await bmpService.getBMPRoutesMap(clientUrl);
       return { peerAddress, routes: routesMap };
     }
-  }
+  },
 );
 
-export const fetchBMPFlowSpecRules = createAsyncThunk(
-  'bmp/fetchFlowSpecRules',
-  async (clientUrl?: string) => {
-    return await bmpService.getBMPFlowSpecRules(clientUrl);
-  }
-);
+export const fetchBMPFlowSpecRules = createAsyncThunk("bmp/fetchFlowSpecRules", async (clientUrl?: string) => {
+  return await bmpService.getBMPFlowSpecRules(clientUrl);
+});
 
-export const fetchBMPStats = createAsyncThunk(
-  'bmp/fetchStats',
-  async (clientUrl?: string) => {
-    return await bmpService.getBMPStats(clientUrl);
-  }
-);
+export const fetchBMPStats = createAsyncThunk("bmp/fetchStats", async (clientUrl?: string) => {
+  return await bmpService.getBMPStats(clientUrl);
+});
 
 export const fetchBMPMessages = createAsyncThunk(
-  'bmp/fetchMessages',
+  "bmp/fetchMessages",
   async ({ limit = 100, clientUrl }: { limit?: number; clientUrl?: string }) => {
     return await bmpService.getBMPMessages(limit, clientUrl);
-  }
+  },
 );
 
-export const fetchBMPServerConfig = createAsyncThunk(
-  'bmp/fetchServerConfig',
-  async (clientUrl?: string) => {
-    return await bmpService.getBMPServerConfig(clientUrl);
-  }
-);
+export const fetchBMPServerConfig = createAsyncThunk("bmp/fetchServerConfig", async (clientUrl?: string) => {
+  return await bmpService.getBMPServerConfig(clientUrl);
+});
 
 export const startBMPServer = createAsyncThunk(
-  'bmp/startServer',
+  "bmp/startServer",
   async ({ config, clientUrl }: { config: Partial<BMPServerConfig>; clientUrl?: string }) => {
     return await bmpService.startBMPServer(config, clientUrl);
-  }
+  },
 );
 
-export const stopBMPServer = createAsyncThunk(
-  'bmp/stopServer',
-  async (clientUrl?: string) => {
-    return await bmpService.stopBMPServer(clientUrl);
-  }
-);
+export const stopBMPServer = createAsyncThunk("bmp/stopServer", async (clientUrl?: string) => {
+  return await bmpService.stopBMPServer(clientUrl);
+});
 
 export const updateBMPServerConfig = createAsyncThunk(
-  'bmp/updateServerConfig',
+  "bmp/updateServerConfig",
   async ({ config, clientUrl }: { config: Partial<BMPServerConfig>; clientUrl?: string }) => {
     return await bmpService.updateBMPServerConfig(config, clientUrl);
-  }
+  },
 );
 
-export const clearBMPData = createAsyncThunk(
-  'bmp/clearData',
-  async (clientUrl?: string) => {
-    return await bmpService.clearBMPData(clientUrl);
-  }
-);
+export const clearBMPData = createAsyncThunk("bmp/clearData", async (clientUrl?: string) => {
+  return await bmpService.clearBMPData(clientUrl);
+});
 
 export const deleteBMPFlowSpecRule = createAsyncThunk(
-  'bmp/deleteFlowSpecRule',
+  "bmp/deleteFlowSpecRule",
   async ({ ruleId, clientUrl }: { ruleId: string; clientUrl?: string }) => {
     const result = await bmpService.deleteBMPFlowSpecRule(ruleId, clientUrl);
     if (result.success) {
       return ruleId;
     }
-    throw new Error(result.error || 'Failed to delete FlowSpec rule');
-  }
+    throw new Error(result.error || "Failed to delete FlowSpec rule");
+  },
 );
 
 export const addBMPFlowSpecRule = createAsyncThunk(
-  'bmp/addFlowSpecRule',
-  async ({ rule, clientUrl }: { rule: Omit<BMPFlowSpecRule, 'id' | 'timestamp'>; clientUrl?: string }) => {
+  "bmp/addFlowSpecRule",
+  async ({ rule, clientUrl }: { rule: Omit<BMPFlowSpecRule, "id" | "timestamp">; clientUrl?: string }) => {
     const result = await bmpService.addBMPFlowSpecRule(rule, clientUrl);
     if (result.success && result.data) {
       return result.data;
     }
-    throw new Error(result.error || 'Failed to add FlowSpec rule');
-  }
+    throw new Error(result.error || "Failed to add FlowSpec rule");
+  },
 );
 
 export const fetchMultiClientBMPData = createAsyncThunk(
-  'bmp/fetchMultiClientData',
+  "bmp/fetchMultiClientData",
   async ({ clientUrls, filter }: { clientUrls: string[]; filter?: BMPFilter }) => {
     return await bmpService.getBMPDataFromMultipleClients(clientUrls, filter);
-  }
+  },
 );
 
 // Slice
 const bmpSlice = createSlice({
-  name: 'bmp',
+  name: "bmp",
   initialState,
   reducers: {
     // Direct state updates
@@ -224,7 +206,7 @@ const bmpSlice = createSlice({
     },
 
     updateBMPPeer: (state, action: PayloadAction<BMPPeer>) => {
-      const index = state.peers.findIndex(p => p.id === action.payload.id);
+      const index = state.peers.findIndex((p) => p.id === action.payload.id);
       if (index !== -1) {
         state.peers[index] = action.payload;
       } else {
@@ -256,7 +238,7 @@ const bmpSlice = createSlice({
       state.errors = {};
     },
 
-    resetBMPState: () => initialState
+    resetBMPState: () => initialState,
   },
 
   extraReducers: (builder) => {
@@ -286,7 +268,7 @@ const bmpSlice = createSlice({
       state.loading.routes = false;
       state.loading.flowSpec = false;
       state.loading.stats = false;
-      const error = action.error.message || 'Failed to fetch BMP data';
+      const error = action.error.message || "Failed to fetch BMP data";
       state.errors.peers = error;
       state.errors.routes = error;
       state.errors.flowSpec = error;
@@ -305,7 +287,7 @@ const bmpSlice = createSlice({
     });
     builder.addCase(fetchBMPPeers.rejected, (state, action) => {
       state.loading.peers = false;
-      state.errors.peers = action.error.message || 'Failed to fetch BMP peers';
+      state.errors.peers = action.error.message || "Failed to fetch BMP peers";
     });
 
     // fetchBMPRoutes
@@ -317,10 +299,10 @@ const bmpSlice = createSlice({
       const { peerAddress, routes } = action.payload;
       if (peerAddress && Array.isArray(routes)) {
         // Specific peer requested - routes is an array
-        const advertised = routes.filter(r => r.route_type === 'advertised');
-        const received = routes.filter(r => r.route_type === 'received');
+        const advertised = routes.filter((r) => r.route_type === "advertised");
+        const received = routes.filter((r) => r.route_type === "received");
         state.routes[peerAddress] = { advertised, received };
-      } else if (!peerAddress && typeof routes === 'object') {
+      } else if (!peerAddress && typeof routes === "object") {
         // All routes requested - routes is a map
         state.routes = routes as Record<string, { advertised: BMPRoute[]; received: BMPRoute[] }>;
       }
@@ -329,7 +311,7 @@ const bmpSlice = createSlice({
     });
     builder.addCase(fetchBMPRoutes.rejected, (state, action) => {
       state.loading.routes = false;
-      state.errors.routes = action.error.message || 'Failed to fetch BMP routes';
+      state.errors.routes = action.error.message || "Failed to fetch BMP routes";
     });
 
     // fetchBMPFlowSpecRules
@@ -344,7 +326,7 @@ const bmpSlice = createSlice({
     });
     builder.addCase(fetchBMPFlowSpecRules.rejected, (state, action) => {
       state.loading.flowSpec = false;
-      state.errors.flowSpec = action.error.message || 'Failed to fetch FlowSpec rules';
+      state.errors.flowSpec = action.error.message || "Failed to fetch FlowSpec rules";
     });
 
     // fetchBMPStats
@@ -359,7 +341,7 @@ const bmpSlice = createSlice({
     });
     builder.addCase(fetchBMPStats.rejected, (state, action) => {
       state.loading.stats = false;
-      state.errors.stats = action.error.message || 'Failed to fetch BMP stats';
+      state.errors.stats = action.error.message || "Failed to fetch BMP stats";
     });
 
     // fetchBMPMessages
@@ -374,7 +356,7 @@ const bmpSlice = createSlice({
     });
     builder.addCase(fetchBMPMessages.rejected, (state, action) => {
       state.loading.messages = false;
-      state.errors.messages = action.error.message || 'Failed to fetch BMP messages';
+      state.errors.messages = action.error.message || "Failed to fetch BMP messages";
     });
 
     // Server config operations
@@ -388,15 +370,15 @@ const bmpSlice = createSlice({
     });
     builder.addCase(fetchBMPServerConfig.rejected, (state, action) => {
       state.loading.config = false;
-      state.errors.config = action.error.message || 'Failed to fetch server config';
+      state.errors.config = action.error.message || "Failed to fetch server config";
     });
 
     // Start/stop server
     builder.addCase(startBMPServer.fulfilled, (state) => {
-      state.serverStatus = 'running';
+      state.serverStatus = "running";
     });
     builder.addCase(stopBMPServer.fulfilled, (state) => {
-      state.serverStatus = 'stopped';
+      state.serverStatus = "stopped";
       state.wsConnected = false;
     });
 
@@ -419,7 +401,7 @@ const bmpSlice = createSlice({
 
     // FlowSpec rule operations
     builder.addCase(deleteBMPFlowSpecRule.fulfilled, (state, action) => {
-      state.flowSpecRules = state.flowSpecRules.filter(rule => rule.id !== action.payload);
+      state.flowSpecRules = state.flowSpecRules.filter((rule) => rule.id !== action.payload);
     });
     builder.addCase(addBMPFlowSpecRule.fulfilled, (state, action) => {
       state.flowSpecRules.push(action.payload);
@@ -434,7 +416,7 @@ const bmpSlice = createSlice({
       });
       state.lastUpdate = new Date().toISOString();
     });
-  }
+  },
 });
 
 // Export actions
@@ -447,7 +429,7 @@ export const {
   setWebSocketConnected,
   setPollInterval,
   clearErrors,
-  resetBMPState
+  resetBMPState,
 } = bmpSlice.actions;
 
 // Export reducer

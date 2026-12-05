@@ -1,5 +1,5 @@
-import { useEffect, useState, useCallback, useRef } from 'react';
-import { useContainerManager } from '../contexts/ConfigContext';
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useContainerManager } from "../contexts/ConfigContext";
 
 export interface NotificationEvent {
   type: string;
@@ -13,7 +13,7 @@ export interface NotificationEvent {
     mbps: number;
   };
   message: string;
-  severity?: 'info' | 'warning' | 'error';
+  severity?: "info" | "warning" | "error";
 }
 
 export interface UseNotificationsOptions {
@@ -23,11 +23,7 @@ export interface UseNotificationsOptions {
 }
 
 export function useNotifications(options: UseNotificationsOptions = {}) {
-  const {
-    onNotification,
-    autoConnect = true,
-    reconnectInterval = 5000
-  } = options;
+  const { onNotification, autoConnect = true, reconnectInterval = 5000 } = options;
 
   const containerManager = useContainerManager();
   const [connected, setConnected] = useState(false);
@@ -42,7 +38,7 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
     }
 
     if (!containerManager?.url) {
-      console.log('Container Manager URL not yet available, waiting...');
+      console.log("Container Manager URL not yet available, waiting...");
       return;
     }
 
@@ -54,7 +50,7 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
       }
 
       // Connect to Container Manager's NetFlow WebSocket proxy
-      const wsUrl = containerManager.url.replace(/^http/, 'ws') + '/ws/netflow';
+      const wsUrl = containerManager.url.replace(/^http/, "ws") + "/ws/netflow";
 
       const ws = new WebSocket(wsUrl);
       wsRef.current = ws;
@@ -62,7 +58,7 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
       ws.onopen = () => {
         setConnected(true);
         setError(null);
-        console.log('[useNotifications] WebSocket connected to NetFlow notifications via Container Manager');
+        console.log("[useNotifications] WebSocket connected to NetFlow notifications via Container Manager");
       };
 
       ws.onmessage = (event) => {
@@ -70,17 +66,17 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
           const notification: NotificationEvent = JSON.parse(event.data);
 
           // Only call onNotification for actual trigger events
-          if (notification.type === 'trigger_event' && onNotification) {
+          if (notification.type === "trigger_event" && onNotification) {
             onNotification(notification);
           }
         } catch (err) {
-          console.error('Failed to parse notification:', err);
+          console.error("Failed to parse notification:", err);
         }
       };
 
       ws.onerror = (event) => {
-        console.error('WebSocket error:', event);
-        setError('WebSocket connection error');
+        console.error("WebSocket error:", event);
+        setError("WebSocket connection error");
       };
 
       ws.onclose = () => {
@@ -96,8 +92,8 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
         }
       };
     } catch (err) {
-      console.error('Failed to create WebSocket:', err);
-      setError('Failed to create WebSocket connection');
+      console.error("Failed to create WebSocket:", err);
+      setError("Failed to create WebSocket connection");
 
       // Retry connection
       if (shouldConnectRef.current) {
@@ -138,6 +134,6 @@ export function useNotifications(options: UseNotificationsOptions = {}) {
     connected,
     error,
     connect,
-    disconnect
+    disconnect,
   };
 }

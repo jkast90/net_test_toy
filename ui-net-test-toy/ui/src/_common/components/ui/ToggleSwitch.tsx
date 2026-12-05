@@ -2,13 +2,7 @@
 // Styling
 import styles from "./ToggleSwitch.module.css";
 
-export default function ToggleSwitch({
-  labelLeft,
-  labelRight,
-  checked,
-  onChange,
-  id,
-}) {
+export default function ToggleSwitch({ labelLeft, labelRight, checked, onChange, id }) {
   return (
     <div className={styles.toggleContainer}>
       <span className={styles.label}>{labelLeft}</span>

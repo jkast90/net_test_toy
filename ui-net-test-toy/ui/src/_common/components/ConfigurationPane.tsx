@@ -1,9 +1,9 @@
-import React from 'react';
-import { DashboardPane } from './DashboardPane';
-import Button from './ui/Button';
-import Alert from './ui/Alert';
-import TargetSelector from './TargetSelector';
-import buttonCss from '../styles/Button.module.css';
+import React from "react";
+import { DashboardPane } from "./DashboardPane";
+import Button from "./ui/Button";
+import Alert from "./ui/Alert";
+import TargetSelector from "./TargetSelector";
+import buttonCss from "../styles/Button.module.css";
 
 interface ConfigurationPaneProps {
   title?: string;
@@ -28,10 +28,10 @@ export const ConfigurationPane: React.FC<ConfigurationPaneProps> = ({
   targetsCount,
   showDaemonFilter = false,
   targetSelectorLabel,
-  disabled = false
+  disabled = false,
 }) => {
   const paneTitle = title || `${serviceName} Configuration`;
-  const buttonLabel = configuring ? 'Configuring...' : 'Configure';
+  const buttonLabel = configuring ? "Configuring..." : "Configure";
   const selectorLabel = targetSelectorLabel || `Configure ${serviceName} On:`;
 
   return (
@@ -47,13 +47,10 @@ export const ConfigurationPane: React.FC<ConfigurationPaneProps> = ({
         </Button>
       }
     >
-      <TargetSelector
-        label={selectorLabel}
-        showDaemonFilter={showDaemonFilter}
-      />
+      <TargetSelector label={selectorLabel} showDaemonFilter={showDaemonFilter} />
       {configMessage && (
         <Alert
-          type={configMessage.includes('failed') ? 'error' : 'success'}
+          type={configMessage.includes("failed") ? "error" : "success"}
           message={configMessage}
           onClose={onClearMessage}
         />

@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
-import styles from './NotificationToast.module.css';
-import type { NotificationEvent } from '../hooks/useNotifications';
-import { formatDecimal } from '../utils/networkUtils';
+import { useEffect, useState } from "react";
+import styles from "./NotificationToast.module.css";
+import type { NotificationEvent } from "../hooks/useNotifications";
+import { formatDecimal } from "../utils/networkUtils";
 
 interface NotificationToastProps {
   notification: NotificationEvent;
@@ -9,11 +9,7 @@ interface NotificationToastProps {
   autoCloseDuration?: number;
 }
 
-export function NotificationToast({
-  notification,
-  onClose,
-  autoCloseDuration = 8000
-}: NotificationToastProps) {
+export function NotificationToast({ notification, onClose, autoCloseDuration = 8000 }: NotificationToastProps) {
   const [isExiting, setIsExiting] = useState(false);
 
   useEffect(() => {
@@ -30,29 +26,23 @@ export function NotificationToast({
     setTimeout(onClose, 300);
   };
 
-  const severityClass = notification.severity === 'warning'
-    ? styles.warning
-    : notification.severity === 'error'
-    ? styles.error
-    : styles.info;
+  const severityClass =
+    notification.severity === "warning"
+      ? styles.warning
+      : notification.severity === "error"
+        ? styles.error
+        : styles.info;
 
   return (
-    <div
-      className={`${styles.toast} ${severityClass} ${isExiting ? styles.exiting : ''}`}
-      role="alert"
-    >
+    <div className={`${styles.toast} ${severityClass} ${isExiting ? styles.exiting : ""}`} role="alert">
       <div className={styles.header}>
         <div className={styles.title}>
-          {notification.severity === 'warning' && '⚠️ '}
-          {notification.severity === 'error' && '❌ '}
-          {notification.severity === 'info' && 'ℹ️ '}
-          {notification.trigger_name || 'Notification'}
+          {notification.severity === "warning" && "⚠️ "}
+          {notification.severity === "error" && "❌ "}
+          {notification.severity === "info" && "ℹ️ "}
+          {notification.trigger_name || "Notification"}
         </div>
-        <button
-          className={styles.closeBtn}
-          onClick={handleClose}
-          aria-label="Close notification"
-        >
+        <button className={styles.closeBtn} onClick={handleClose} aria-label="Close notification">
           ✕
         </button>
       </div>
@@ -78,9 +68,7 @@ export function NotificationToast({
         )}
       </div>
 
-      <div className={styles.timestamp}>
-        {new Date(notification.timestamp).toLocaleTimeString()}
-      </div>
+      <div className={styles.timestamp}>{new Date(notification.timestamp).toLocaleTimeString()}</div>
     </div>
   );
 }

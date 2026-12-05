@@ -3,8 +3,8 @@
  * Manages tool-specific parameter state for network testing tools
  */
 
-import { useState, useCallback } from 'react';
-import { buildToolOptions, applyHpingPreset } from '../utils/networkUtils';
+import { useState, useCallback } from "react";
+import { buildToolOptions, applyHpingPreset } from "../utils/networkUtils";
 
 export interface PingParams {
   count: number;
@@ -20,12 +20,12 @@ export interface TraceParams {
 
 export interface IperfParams {
   duration: number;
-  protocol: 'tcp' | 'udp';
+  protocol: "tcp" | "udp";
   port: number;
 }
 
 export interface HpingParams {
-  protocol: 'tcp' | 'udp' | 'icmp';
+  protocol: "tcp" | "udp" | "icmp";
   count: number;
   flood: boolean;
   verbose: boolean;
@@ -43,7 +43,7 @@ export interface HpingParams {
 
 export interface CurlParams {
   path: string;
-  method: 'GET' | 'POST' | 'DELETE';
+  method: "GET" | "POST" | "DELETE";
   resolve: string;
   interface: string;
   count: number;
@@ -62,50 +62,50 @@ const DEFAULT_PING_PARAMS: PingParams = {
   interval: 0.2,
   size: 56,
   flood: false,
-  verbose: false
+  verbose: false,
 };
 
 const DEFAULT_TRACE_PARAMS: TraceParams = {
-  maxHops: 30
+  maxHops: 30,
 };
 
 const DEFAULT_IPERF_PARAMS: IperfParams = {
   duration: 5,
-  protocol: 'tcp',
-  port: 5201
+  protocol: "tcp",
+  port: 5201,
 };
 
 const DEFAULT_HPING_PARAMS: HpingParams = {
-  protocol: 'tcp',
+  protocol: "tcp",
   count: 1000000,
   flood: false,
   verbose: false,
   frag: false,
   syn: false,
   ttl: 64,
-  interval: 'u12',
+  interval: "u12",
   data: 8000,
   randSource: false,
   sourcePort: 12345,
   destPort: 12345,
   firewallId: 0,
-  preset: ''
+  preset: "",
 };
 
 const DEFAULT_CURL_PARAMS: CurlParams = {
-  path: '/',
-  method: 'GET',
-  resolve: '',
-  interface: '',
+  path: "/",
+  method: "GET",
+  resolve: "",
+  interface: "",
   count: 10000,
-  sleep: '0.001',
-  caCert: '',
-  header: '',
-  dataBinary: '',
+  sleep: "0.001",
+  caCert: "",
+  header: "",
+  dataBinary: "",
   verbose: false,
   showHeaders: false,
   veryVerbose: false,
-  insecure: false
+  insecure: false,
 };
 
 export const useNetworkTestingParams = () => {
@@ -116,22 +116,21 @@ export const useNetworkTestingParams = () => {
   const [curlParams, setCurlParams] = useState<CurlParams>(DEFAULT_CURL_PARAMS);
 
   // Apply hping preset
-  const applyPreset = useCallback((preset: string) => {
-    const updated = applyHpingPreset(preset, hpingParams);
-    setHpingParams(updated);
-  }, [hpingParams]);
+  const applyPreset = useCallback(
+    (preset: string) => {
+      const updated = applyHpingPreset(preset, hpingParams);
+      setHpingParams(updated);
+    },
+    [hpingParams],
+  );
 
   // Build options for the selected tool
-  const getToolOptions = useCallback((selectedTool: string) => {
-    return buildToolOptions(
-      selectedTool,
-      pingParams,
-      traceParams,
-      iperfParams,
-      hpingParams,
-      curlParams
-    );
-  }, [pingParams, traceParams, iperfParams, hpingParams, curlParams]);
+  const getToolOptions = useCallback(
+    (selectedTool: string) => {
+      return buildToolOptions(selectedTool, pingParams, traceParams, iperfParams, hpingParams, curlParams);
+    },
+    [pingParams, traceParams, iperfParams, hpingParams, curlParams],
+  );
 
   // Reset all params to defaults
   const resetAllParams = useCallback(() => {
@@ -166,6 +165,6 @@ export const useNetworkTestingParams = () => {
 
     // Utilities
     getToolOptions,
-    resetAllParams
+    resetAllParams,
   };
 };

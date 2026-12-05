@@ -178,7 +178,8 @@ h3 {
   bottom: 0;
   pointer-events: none;
   background-image:
-    /* Fine linen weave */ repeating-linear-gradient(
+    /* Fine linen weave */
+    repeating-linear-gradient(
       0deg,
       transparent,
       transparent 1px,

@@ -11,10 +11,7 @@ test.describe.skip("Search and Filter", () => {
       localStorage.setItem("auth_id_token", "mock-id-token");
       localStorage.setItem("auth_refresh_token", "mock-refresh-token");
       localStorage.setItem("userEmail", "test@example.com");
-      localStorage.setItem(
-        "selectedWorkspace",
-        JSON.stringify({ id: 1, name: "Test Workspace" }),
-      );
+      localStorage.setItem("selectedWorkspace", JSON.stringify({ id: 1, name: "Test Workspace" }));
     });
     await page.goto("/links");
   });
@@ -23,9 +20,7 @@ test.describe.skip("Search and Filter", () => {
     await page.waitForLoadState("networkidle");
 
     // Find the search input
-    const searchInput = page.locator(
-      'input[placeholder*="Search"], input[placeholder*="search"]',
-    );
+    const searchInput = page.locator('input[placeholder*="Search"], input[placeholder*="search"]');
 
     if (await searchInput.isVisible()) {
       // Get initial tile count
@@ -56,9 +51,7 @@ test.describe.skip("Search and Filter", () => {
   test("search highlights matching text", async ({ page }) => {
     await page.waitForLoadState("networkidle");
 
-    const searchInput = page.locator(
-      'input[placeholder*="Search"], input[placeholder*="search"]',
-    );
+    const searchInput = page.locator('input[placeholder*="Search"], input[placeholder*="search"]');
 
     if (await searchInput.isVisible()) {
       // Type a search term
@@ -83,9 +76,7 @@ test.describe.skip("Search and Filter", () => {
   test("clears search results", async ({ page }) => {
     await page.waitForLoadState("networkidle");
 
-    const searchInput = page.locator(
-      'input[placeholder*="Search"], input[placeholder*="search"]',
-    );
+    const searchInput = page.locator('input[placeholder*="Search"], input[placeholder*="search"]');
 
     if (await searchInput.isVisible()) {
       // Get initial count

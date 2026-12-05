@@ -1,4 +1,4 @@
-import { fetchWrapper } from '../../utils/fetchWrapper';
+import { fetchWrapper } from "../../utils/fetchWrapper";
 
 export interface NetworkInfo {
   name: string;
@@ -62,14 +62,11 @@ class LabManagerService {
    * Fetch both daemons and hosts from a lab manager host
    */
   async getLabData(baseUrl: string): Promise<LabData> {
-    const [daemons, hosts] = await Promise.all([
-      this.getDaemons(baseUrl),
-      this.getHosts(baseUrl)
-    ]);
+    const [daemons, hosts] = await Promise.all([this.getDaemons(baseUrl), this.getHosts(baseUrl)]);
 
     return {
       daemons: daemons || [],
-      hosts: hosts || []
+      hosts: hosts || [],
     };
   }
 
@@ -81,11 +78,11 @@ class LabManagerService {
       hostId: string;
       daemons: LabDaemon[];
       hosts: LabHost[];
-      status: 'connected' | 'error';
+      status: "connected" | "error";
       error?: string;
     }>
   > {
-    const enabledHosts = hosts.filter(h => h.enabled);
+    const enabledHosts = hosts.filter((h) => h.enabled);
 
     const results = await Promise.all(
       enabledHosts.map(async (host) => {
@@ -95,18 +92,18 @@ class LabManagerService {
             hostId: host.id,
             daemons: data.daemons,
             hosts: data.hosts,
-            status: 'connected' as const
+            status: "connected" as const,
           };
         } catch (error) {
           return {
             hostId: host.id,
             daemons: [],
             hosts: [],
-            status: 'error' as const,
-            error: error instanceof Error ? error.message : 'Unknown error'
+            status: "error" as const,
+            error: error instanceof Error ? error.message : "Unknown error",
           };
         }
-      })
+      }),
     );
 
     return results;
@@ -120,30 +117,26 @@ class LabManagerService {
     baseUrl: string,
     config: {
       name: string;
-      daemon_type: 'gobgp' | 'frr' | 'exabgp';
+      daemon_type: "gobgp" | "frr" | "exabgp";
       asn?: string;
       router_id?: string;
-    }
+    },
   ): Promise<LabDaemon> {
     return fetchWrapper(`${baseUrl}/daemons`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
     });
   }
 
   /**
    * Update an existing daemon
    */
-  async updateDaemon(
-    baseUrl: string,
-    daemonId: string,
-    config: Partial<LabDaemon>
-  ): Promise<LabDaemon> {
+  async updateDaemon(baseUrl: string, daemonId: string, config: Partial<LabDaemon>): Promise<LabDaemon> {
     return fetchWrapper(`${baseUrl}/daemons/${daemonId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config)
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
     });
   }
 
@@ -152,7 +145,7 @@ class LabManagerService {
    */
   async deleteDaemon(baseUrl: string, daemonId: string): Promise<void> {
     return fetchWrapper(`${baseUrl}/daemons/${daemonId}`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
   }
 
@@ -166,12 +159,12 @@ class LabManagerService {
       name: string;
       gateway_daemon?: string;
       loopback_network?: string;
-    }
+    },
   ): Promise<LabHost> {
     return fetchWrapper(`${baseUrl}/hosts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(config)
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(config),
     });
   }
 
@@ -180,7 +173,7 @@ class LabManagerService {
    */
   async deleteHost(baseUrl: string, hostId: string): Promise<void> {
     return fetchWrapper(`${baseUrl}/hosts/${hostId}`, {
-      method: 'DELETE'
+      method: "DELETE",
     });
   }
 
@@ -188,33 +181,25 @@ class LabManagerService {
   /**
    * Execute a command in a container
    */
-  async execCommand(
-    baseUrl: string,
-    containerId: string,
-    command: string
-  ): Promise<ExecCommandResult> {
+  async execCommand(baseUrl: string, containerId: string, command: string): Promise<ExecCommandResult> {
     return fetchWrapper(`${baseUrl}/exec/${containerId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ command })
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command }),
     });
   }
 
   /**
    * Associate a network with a container
    */
-  async associateNetwork(
-    baseUrl: string,
-    containerId: string,
-    networkName: string
-  ): Promise<void> {
+  async associateNetwork(baseUrl: string, containerId: string, networkName: string): Promise<void> {
     return fetchWrapper(`${baseUrl}/network/associate`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         container_id: containerId,
-        network_name: networkName
-      })
+        network_name: networkName,
+      }),
     });
   }
 
@@ -223,7 +208,7 @@ class LabManagerService {
    */
   async restoreLab(baseUrl: string): Promise<void> {
     return fetchWrapper(`${baseUrl}/restore-lab`, {
-      method: 'POST'
+      method: "POST",
     });
   }
 }

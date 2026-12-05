@@ -1,21 +1,21 @@
-import React, { useState, useEffect, useRef } from 'react';
-import styles from './ConnectionManager.module.css';
-import { useMonitoring } from '../../_common/contexts/ConfigContext';
-import { bmpService } from '../../_common/services/bmp/bmpService';
+import React, { useState, useEffect, useRef } from "react";
+import styles from "./ConnectionManager.module.css";
+import { useMonitoring } from "../../_common/contexts/ConfigContext";
+import { bmpService } from "../../_common/services/bmp/bmpService";
 
 interface DaemonConnection {
   name: string;
   host: string;
   port: number;
-  status: 'connected' | 'disconnected' | 'error';
-  type: 'exabgp' | 'gobgp' | 'frr' | 'bmp';
+  status: "connected" | "disconnected" | "error";
+  type: "exabgp" | "gobgp" | "frr" | "bmp";
 }
 
 interface LogEntry {
   timestamp: string;
   daemon: string;
   message: string;
-  type: 'route' | 'info' | 'error';
+  type: "route" | "info" | "error";
 }
 
 interface BMPRoute {
@@ -38,20 +38,20 @@ interface BMPRoute {
 const ConnectionManager: React.FC = () => {
   const monitoring = useMonitoring();
   const [daemons] = useState<DaemonConnection[]>([
-    { name: 'ExaBGP', host: 'localhost', port: 5000, status: 'connected', type: 'exabgp' },
-    { name: 'GoBGP', host: 'localhost', port: 50071, status: 'connected', type: 'gobgp' },
-    { name: 'FRR_1', host: 'localhost', port: 50051, status: 'connected', type: 'frr' },
-    { name: 'FRR_2', host: 'localhost', port: 50052, status: 'connected', type: 'frr' },
-    { name: 'BMP Monitor', host: 'localhost', port: 5002, status: 'connected', type: 'bmp' },
+    { name: "ExaBGP", host: "localhost", port: 5000, status: "connected", type: "exabgp" },
+    { name: "GoBGP", host: "localhost", port: 50071, status: "connected", type: "gobgp" },
+    { name: "FRR_1", host: "localhost", port: 50051, status: "connected", type: "frr" },
+    { name: "FRR_2", host: "localhost", port: 50052, status: "connected", type: "frr" },
+    { name: "BMP Monitor", host: "localhost", port: 5002, status: "connected", type: "bmp" },
   ]);
 
   const [selectedDaemon, setSelectedDaemon] = useState<string | null>(null);
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [watchedPrefixes, setWatchedPrefixes] = useState<string[]>([]);
-  const [newPrefix, setNewPrefix] = useState('');
+  const [newPrefix, setNewPrefix] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
   const logContainerRef = useRef<HTMLDivElement>(null);
-  const previousRoutesRef = useRef<{[key: string]: Set<string>}>({});
+  const previousRoutesRef = useRef<{ [key: string]: Set<string> }>({});
 
   // Auto-scroll to bottom when new logs arrive
   useEffect(() => {
@@ -62,10 +62,10 @@ const ConnectionManager: React.FC = () => {
 
   // Helper to extract prefix from route
   const getRoutePrefix = (route: BMPRoute): string => {
-    if (route.type === 'flowspec' && route.rule) {
-      return route.rule.destination || route.rule.source || 'unknown';
+    if (route.type === "flowspec" && route.rule) {
+      return route.rule.destination || route.rule.source || "unknown";
     }
-    return route.prefix || 'unknown';
+    return route.prefix || "unknown";
   };
 
   // Helper to check if prefix matches watched list
@@ -73,10 +73,10 @@ const ConnectionManager: React.FC = () => {
     if (watchedPrefixes.length === 0) return true; // If no filters, show all
 
     // Check if prefix matches any watched prefix (simple contains check)
-    return watchedPrefixes.some(watched => {
+    return watchedPrefixes.some((watched) => {
       // Remove CIDR notation for comparison
-      const prefixBase = prefix.split('/')[0];
-      const watchedBase = watched.split('/')[0];
+      const prefixBase = prefix.split("/")[0];
+      const watchedBase = watched.split("/")[0];
       return prefix.includes(watchedBase) || prefixBase.includes(watchedBase);
     });
   };
@@ -85,30 +85,30 @@ const ConnectionManager: React.FC = () => {
   const getDaemonFromPeer = (peerAddress: string, peerAS: number): string => {
     // Map known peer addresses to daemon names based on configuration
     // This is a heuristic - adjust based on your actual topology
-    if (peerAddress.includes('192.168.70.10') || peerAS === 65001) return 'GoBGP';
-    if (peerAddress.includes('192.168.70.20') || peerAS === 65002) return 'FRR_1';
-    if (peerAddress.includes('192.168.70.30') || peerAS === 65003) return 'FRR_2';
-    if (peerAddress.includes('192.168.70.40') || peerAS === 65004) return 'ExaBGP';
+    if (peerAddress.includes("192.168.70.10") || peerAS === 65001) return "GoBGP";
+    if (peerAddress.includes("192.168.70.20") || peerAS === 65002) return "FRR_1";
+    if (peerAddress.includes("192.168.70.30") || peerAS === 65003) return "FRR_2";
+    if (peerAddress.includes("192.168.70.40") || peerAS === 65004) return "ExaBGP";
     return `Peer ${peerAddress}`;
   };
 
   // Format route info for logging
   const formatRouteInfo = (route: BMPRoute): string => {
-    if (route.type === 'flowspec' && route.rule) {
+    if (route.type === "flowspec" && route.rule) {
       const parts = [];
       if (route.rule.destination) parts.push(`Dst:${route.rule.destination}`);
       if (route.rule.source) parts.push(`Src:${route.rule.source}`);
       if (route.rule.protocol) parts.push(`Proto:${route.rule.protocol}`);
       if (route.rule.dest_port) parts.push(`DPort:${route.rule.dest_port}`);
-      return `FlowSpec ${parts.join(' ')}`;
+      return `FlowSpec ${parts.join(" ")}`;
     }
 
-    if (route.type === 'vpn' && route.rd) {
+    if (route.type === "vpn" && route.rd) {
       return `VPN ${route.rd} ${route.prefix}`;
     }
 
-    const nhop = route.next_hop ? ` via ${route.next_hop}` : '';
-    const aspath = route.as_path && route.as_path.length > 0 ? ` AS-Path:[${route.as_path.join(' ')}]` : '';
+    const nhop = route.next_hop ? ` via ${route.next_hop}` : "";
+    const aspath = route.as_path && route.as_path.length > 0 ? ` AS-Path:[${route.as_path.join(" ")}]` : "";
     return `${route.prefix}${nhop}${aspath}`;
   };
 
@@ -124,7 +124,7 @@ const ConnectionManager: React.FC = () => {
         const [peers, routes, flowspecRules] = await Promise.all([
           bmpService.getBMPPeers(),
           bmpService.getBMPRoutesMap(),
-          bmpService.getBMPFlowSpecRules().catch(() => [])
+          bmpService.getBMPFlowSpecRules().catch(() => []),
         ]);
 
         peers.forEach((peer: any) => {
@@ -135,7 +135,7 @@ const ConnectionManager: React.FC = () => {
           if (!peerRoutes) return;
 
           // Track routes per peer per direction
-          ['advertised', 'received'].forEach((direction) => {
+          ["advertised", "received"].forEach((direction) => {
             const routeList = peerRoutes[direction] || [];
             const trackingKey = `${peerKey}_${direction}`;
 
@@ -167,15 +167,15 @@ const ConnectionManager: React.FC = () => {
               const prefix = getRoutePrefix(route);
               if (isPrefixWatched(prefix)) {
                 const routeInfo = formatRouteInfo(route);
-                const directionLabel = direction === 'advertised' ? 'advertised' : 'received';
-                addLog('route', daemonName, `${directionLabel.toUpperCase()}: ${routeInfo}`);
+                const directionLabel = direction === "advertised" ? "advertised" : "received";
+                addLog("route", daemonName, `${directionLabel.toUpperCase()}: ${routeInfo}`);
               }
             });
           });
         });
 
         // Track FlowSpec rules
-        const trackingKey = 'flowspec_rules';
+        const trackingKey = "flowspec_rules";
 
         if (!previousRoutesRef.current[trackingKey]) {
           previousRoutesRef.current[trackingKey] = new Set();
@@ -198,22 +198,21 @@ const ConnectionManager: React.FC = () => {
               if (rule.match.source) parts.push(`Src:${rule.match.source}`);
               if (rule.match.protocol) parts.push(`Proto:${rule.match.protocol}`);
               if (rule.match.dest_port) parts.push(`DPort:${rule.match.dest_port}`);
-              const ruleDesc = parts.join(' ');
+              const ruleDesc = parts.join(" ");
 
-              const action = rule.actions.action || 'unknown';
-              const rate = rule.actions.rate ? ` ${rule.actions.rate}Mbps` : '';
+              const action = rule.actions.action || "unknown";
+              const rate = rule.actions.rate ? ` ${rule.actions.rate}Mbps` : "";
 
               // Check if rule matches watched prefixes
-              const prefix = rule.match.destination || rule.match.source || '';
+              const prefix = rule.match.destination || rule.match.source || "";
               if (isPrefixWatched(prefix)) {
-                addLog('route', 'GoBGP', `NEW FLOWSPEC: ${ruleDesc} Action:${action}${rate}`);
+                addLog("route", "GoBGP", `NEW FLOWSPEC: ${ruleDesc} Action:${action}${rate}`);
               }
             }
           });
         }
-
       } catch (err) {
-        console.error('Error polling BMP:', err);
+        console.error("Error polling BMP:", err);
       }
     };
 
@@ -230,24 +229,24 @@ const ConnectionManager: React.FC = () => {
   const addWatchedPrefix = () => {
     if (newPrefix && !watchedPrefixes.includes(newPrefix)) {
       setWatchedPrefixes([...watchedPrefixes, newPrefix]);
-      setNewPrefix('');
-      addLog('info', 'System', `Now watching prefix: ${newPrefix}`);
+      setNewPrefix("");
+      addLog("info", "System", `Now watching prefix: ${newPrefix}`);
     }
   };
 
   const removeWatchedPrefix = (prefix: string) => {
-    setWatchedPrefixes(watchedPrefixes.filter(p => p !== prefix));
-    addLog('info', 'System', `Stopped watching prefix: ${prefix}`);
+    setWatchedPrefixes(watchedPrefixes.filter((p) => p !== prefix));
+    addLog("info", "System", `Stopped watching prefix: ${prefix}`);
   };
 
-  const addLog = (type: 'route' | 'info' | 'error', daemon: string, message: string) => {
+  const addLog = (type: "route" | "info" | "error", daemon: string, message: string) => {
     const entry: LogEntry = {
       timestamp: new Date().toLocaleTimeString(),
       daemon,
       message,
-      type
+      type,
     };
-    setLogs(prev => [...prev, entry]);
+    setLogs((prev) => [...prev, entry]);
   };
 
   const clearLogs = () => {
@@ -256,10 +255,14 @@ const ConnectionManager: React.FC = () => {
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'connected': return '#4ade80';
-      case 'disconnected': return '#64748b';
-      case 'error': return '#f87171';
-      default: return '#64748b';
+      case "connected":
+        return "#4ade80";
+      case "disconnected":
+        return "#64748b";
+      case "error":
+        return "#f87171";
+      default:
+        return "#64748b";
     }
   };
 
@@ -267,28 +270,21 @@ const ConnectionManager: React.FC = () => {
     <div className={styles.connectionManager}>
       <div className={styles.header}>
         <h3>Connection Manager</h3>
-        <button
-          className={styles.clearButton}
-          onClick={clearLogs}
-          title="Clear logs"
-        >
+        <button className={styles.clearButton} onClick={clearLogs} title="Clear logs">
           Clear Logs
         </button>
       </div>
 
       {/* Daemon Status */}
       <div className={styles.daemonGrid}>
-        {daemons.map(daemon => (
+        {daemons.map((daemon) => (
           <div
             key={daemon.name}
-            className={`${styles.daemonCard} ${selectedDaemon === daemon.name ? styles.selected : ''}`}
+            className={`${styles.daemonCard} ${selectedDaemon === daemon.name ? styles.selected : ""}`}
             onClick={() => setSelectedDaemon(daemon.name)}
           >
             <div className={styles.daemonHeader}>
-              <span
-                className={styles.statusDot}
-                style={{ backgroundColor: getStatusColor(daemon.status) }}
-              />
+              <span className={styles.statusDot} style={{ backgroundColor: getStatusColor(daemon.status) }} />
               <span className={styles.daemonName}>{daemon.name}</span>
             </div>
             <div className={styles.daemonInfo}>
@@ -309,7 +305,7 @@ const ConnectionManager: React.FC = () => {
             type="text"
             value={newPrefix}
             onChange={(e) => setNewPrefix(e.target.value)}
-            onKeyPress={(e) => e.key === 'Enter' && addWatchedPrefix()}
+            onKeyPress={(e) => e.key === "Enter" && addWatchedPrefix()}
             placeholder="e.g., 10.0.0.0/8"
             className={styles.prefixInput}
           />
@@ -318,20 +314,15 @@ const ConnectionManager: React.FC = () => {
           </button>
         </div>
         <div className={styles.prefixList}>
-          {watchedPrefixes.map(prefix => (
+          {watchedPrefixes.map((prefix) => (
             <div key={prefix} className={styles.prefixTag}>
               <span>{prefix}</span>
-              <button
-                onClick={() => removeWatchedPrefix(prefix)}
-                className={styles.removeButton}
-              >
+              <button onClick={() => removeWatchedPrefix(prefix)} className={styles.removeButton}>
                 ×
               </button>
             </div>
           ))}
-          {watchedPrefixes.length === 0 && (
-            <p className={styles.emptyState}>No prefixes being watched</p>
-          )}
+          {watchedPrefixes.length === 0 && <p className={styles.emptyState}>No prefixes being watched</p>}
         </div>
       </div>
 
@@ -340,26 +331,16 @@ const ConnectionManager: React.FC = () => {
         <div className={styles.logHeader}>
           <h4>Activity Log</h4>
           <label className={styles.autoScrollLabel}>
-            <input
-              type="checkbox"
-              checked={autoScroll}
-              onChange={(e) => setAutoScroll(e.target.checked)}
-            />
+            <input type="checkbox" checked={autoScroll} onChange={(e) => setAutoScroll(e.target.checked)} />
             Auto-scroll
           </label>
         </div>
-        <div
-          ref={logContainerRef}
-          className={styles.logContainer}
-        >
+        <div ref={logContainerRef} className={styles.logContainer}>
           {logs.length === 0 ? (
             <p className={styles.emptyState}>No activity yet</p>
           ) : (
             logs.map((log, idx) => (
-              <div
-                key={idx}
-                className={`${styles.logEntry} ${styles[log.type]}`}
-              >
+              <div key={idx} className={`${styles.logEntry} ${styles[log.type]}`}>
                 <span className={styles.timestamp}>{log.timestamp}</span>
                 <span className={styles.daemon}>[{log.daemon}]</span>
                 <span className={styles.message}>{log.message}</span>

@@ -59,7 +59,7 @@ export interface TriggerConditions {
 }
 
 export interface TriggerAction {
-  type: 'log' | 'alert' | 'flowspec';
+  type: "log" | "alert" | "flowspec";
   message?: string;
   rate_limit_kbps?: number;
 }

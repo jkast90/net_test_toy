@@ -1,11 +1,11 @@
 // Packages
-import React, { useEffect } from 'react';
+import React, { useEffect } from "react";
 
 // Contexts
-import { useNavBarHeader } from '../../contexts/NavBarHeaderContext';
+import { useNavBarHeader } from "../../contexts/NavBarHeaderContext";
 
 // Styling
-import styles from './NavBarPageHeader.module.css';
+import styles from "./NavBarPageHeader.module.css";
 
 interface NavBarPageHeaderProps {
   title: string;
@@ -38,7 +38,7 @@ export default function NavBarPageHeader({ title, subtitle, icon }: NavBarPageHe
           <h1 className={styles.title}>{title}</h1>
           {subtitle && <p className={styles.subtitle}>{subtitle}</p>}
         </div>
-      </div>
+      </div>,
     );
 
     // Clear the header content when component unmounts

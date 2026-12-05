@@ -138,9 +138,7 @@ export function getOppositeTheme(themeName: ThemeName): ThemeName {
   const isDark = isDarkTheme(themeName);
 
   // Find opposite variant
-  const opposite = themes.find(
-    (t) => t.includes(baseName) && isDarkTheme(t) !== isDark,
-  );
+  const opposite = themes.find((t) => t.includes(baseName) && isDarkTheme(t) !== isDark);
 
   return opposite || (isDark ? "netstream-light" : "netstream-dark");
 }

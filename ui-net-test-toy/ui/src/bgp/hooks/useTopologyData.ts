@@ -4,10 +4,10 @@
  * Uses the unified nodes model (nodes, bgp_sessions, gre_links)
  */
 
-import { useEffect } from 'react';
-import { getDaemonColor } from '../utils/topologyUtils';
-import type { TopologyNode, TopologyLink } from '../types/topology';
-import type { TopologyDetails as TopologyDetailsType } from '../../_common/services/topology/types';
+import { useEffect } from "react";
+import { getDaemonColor } from "../utils/topologyUtils";
+import type { TopologyNode, TopologyLink } from "../types/topology";
+import type { TopologyDetails as TopologyDetailsType } from "../../_common/services/topology/types";
 
 // Re-export the type from the service layer for consistency
 export type TopologyDetails = TopologyDetailsType;
@@ -18,7 +18,7 @@ export const useTopologyData = (
   onNodesChange: (nodes: TopologyNode[]) => void,
   onLinksChange: (links: TopologyLink[]) => void,
   currentNodes?: TopologyNode[], // Optional: current nodes to preserve local state (e.g., positions during drag)
-  currentLinks?: TopologyLink[] // Optional: current links to preserve local state (e.g., arc values during drag)
+  currentLinks?: TopologyLink[], // Optional: current links to preserve local state (e.g., arc values during drag)
 ) => {
   useEffect(() => {
     if (!topologyDetails) return;
@@ -29,30 +29,30 @@ export const useTopologyData = (
 
     // Build a map of current node positions for preserving local state during updates
     const currentPositionMap = new Map<string, { x: number; y: number }>();
-    currentNodes?.forEach(node => {
+    currentNodes?.forEach((node) => {
       currentPositionMap.set(node.id, node.position);
     });
 
     // Process unified nodes (daemons, hosts, external nodes are all in nodes array)
     topologyDetails.nodes?.forEach((node, index: number) => {
       let nodeId: string;
-      let nodeType: 'daemon' | 'host' | 'external_node' | 'network';
+      let nodeType: "daemon" | "host" | "external_node" | "network";
       let defaultY: number;
 
       switch (node.node_type) {
-        case 'daemon':
+        case "daemon":
           nodeId = `daemon-${node.name}`;
-          nodeType = 'daemon';
+          nodeType = "daemon";
           defaultY = 250;
           break;
-        case 'host':
+        case "host":
           nodeId = `host-${node.name}`;
-          nodeType = 'host';
+          nodeType = "host";
           defaultY = 400;
           break;
-        case 'external':
+        case "external":
           nodeId = `external-${node.name}`;
-          nodeType = 'external_node';
+          nodeType = "external_node";
           defaultY = 150 + index * 120;
           break;
         default:
@@ -63,18 +63,18 @@ export const useTopologyData = (
 
       // Determine color based on node type
       let color: string;
-      if (node.node_type === 'daemon') {
-        color = node.color || getDaemonColor(node.daemon_type || 'gobgp');
-      } else if (node.node_type === 'host') {
-        color = node.color || '#D7CCC8';
+      if (node.node_type === "daemon") {
+        color = node.color || getDaemonColor(node.daemon_type || "gobgp");
+      } else if (node.node_type === "host") {
+        color = node.color || "#D7CCC8";
       } else {
-        color = node.color || '#FF9800';
+        color = node.color || "#FF9800";
       }
 
       // Build label
       let label: string;
-      if (node.node_type === 'daemon') {
-        label = `${node.name} (${node.daemon_type || 'daemon'})`;
+      if (node.node_type === "daemon") {
+        label = `${node.name} (${node.daemon_type || "daemon"})`;
       } else {
         label = node.name;
       }
@@ -82,8 +82,8 @@ export const useTopologyData = (
       // Prefer local position if it exists (user is actively dragging), otherwise use DB value
       const localPosition = currentPositionMap.get(nodeId);
       const position = localPosition || {
-        x: node.map_x ?? (200 + index * 150),
-        y: node.map_y ?? defaultY
+        x: node.map_x ?? 200 + index * 150,
+        y: node.map_y ?? defaultY,
       };
 
       newNodes.push({
@@ -94,10 +94,10 @@ export const useTopologyData = (
         data: {
           ...node,
           // For daemons, include interfaces from the node's interfaces array
-          interfaces: node.interfaces || []
+          interfaces: node.interfaces || [],
         },
         asn: node.asn,
-        color
+        color,
       });
     });
 
@@ -109,17 +109,17 @@ export const useTopologyData = (
       // Prefer local position if it exists
       const localPosition = currentPositionMap.get(nodeId);
       const position = localPosition || {
-        x: network.map_x ?? (200 + index * 150),
-        y: network.map_y ?? 100
+        x: network.map_x ?? 200 + index * 150,
+        y: network.map_y ?? 100,
       };
 
       newNodes.push({
         id: nodeId,
-        type: 'network',
+        type: "network",
         label: network.name,
         position,
         data: network,
-        color: '#90CAF9'
+        color: "#90CAF9",
       });
     });
 
@@ -137,8 +137,8 @@ export const useTopologyData = (
 
     // Build a map of current link arcs for preserving local state during updates
     const currentArcMap = new Map<string, number>();
-    currentLinks?.forEach(link => {
-      if ((link.type === 'bgp' || link.type === 'gre') && link.arc !== undefined) {
+    currentLinks?.forEach((link) => {
+      if ((link.type === "bgp" || link.type === "gre") && link.arc !== undefined) {
         currentArcMap.set(link.id, link.arc);
       }
     });
@@ -149,11 +149,11 @@ export const useTopologyData = (
       const targetId = nodeMap.get(session.daemon2);
 
       if (!sourceId || !targetId) {
-        console.warn('[useTopologyData] BGP session - node not found:', {
+        console.warn("[useTopologyData] BGP session - node not found:", {
           daemon1: session.daemon1,
           daemon2: session.daemon2,
           sourceId,
-          targetId
+          targetId,
         });
         return;
       }
@@ -168,17 +168,17 @@ export const useTopologyData = (
         id: linkId,
         source: sourceId,
         target: targetId,
-        type: 'bgp' as const,
-        label: 'BGP',
-        color: '#2196F3',
+        type: "bgp" as const,
+        label: "BGP",
+        color: "#2196F3",
         width: 2,
-        sourceLabel: `${session.daemon1}\nAS${session.daemon1_asn || 'N/A'}\n${session.daemon1_ip}`,
-        targetLabel: `${session.daemon2}\nAS${session.daemon2_asn || 'N/A'}\n${session.daemon2_ip}`,
+        sourceLabel: `${session.daemon1}\nAS${session.daemon1_asn || "N/A"}\n${session.daemon1_ip}`,
+        targetLabel: `${session.daemon2}\nAS${session.daemon2_asn || "N/A"}\n${session.daemon2_ip}`,
         arc: arcValue, // Custom arc value for line curvature (preserves local state)
         data: {
           session,
-          sessionId: session.id
-        }
+          sessionId: session.id,
+        },
       };
       newLinks.push(link);
     });
@@ -189,11 +189,11 @@ export const useTopologyData = (
       const targetId = nodeMap.get(link.container2);
 
       if (!sourceId || !targetId) {
-        console.warn('[useTopologyData] GRE link - container not found:', {
+        console.warn("[useTopologyData] GRE link - container not found:", {
           container1: link.container1,
           container2: link.container2,
           sourceId,
-          targetId
+          targetId,
         });
         return;
       }
@@ -204,7 +204,9 @@ export const useTopologyData = (
         tunnelDetails.push(`Key: ${link.gre_key}`);
       }
       tunnelDetails.push(`TTL: ${link.ttl || 64}`);
-      tunnelDetails.push(`${link.tunnel_ip1}/${link.tunnel_network || '30'} ↔ ${link.tunnel_ip2}/${link.tunnel_network || '30'}`);
+      tunnelDetails.push(
+        `${link.tunnel_ip1}/${link.tunnel_network || "30"} ↔ ${link.tunnel_ip2}/${link.tunnel_network || "30"}`,
+      );
 
       const greLinkId = `gre-${link.container1}-${link.container2}`;
 
@@ -216,17 +218,17 @@ export const useTopologyData = (
         id: greLinkId,
         source: sourceId,
         target: targetId,
-        type: 'gre' as const,
-        label: `GRE\n${tunnelDetails.join('\n')}`,
-        color: '#FF9800',
+        type: "gre" as const,
+        label: `GRE\n${tunnelDetails.join("\n")}`,
+        color: "#FF9800",
         width: 2,
         sourceLabel: link.tunnel_ip1,
         targetLabel: link.tunnel_ip2,
         arc: arcValue, // Custom arc value for line curvature (preserves local state)
         data: {
           link,
-          linkId: link.id
-        }
+          linkId: link.id,
+        },
       };
       newLinks.push(greLink);
     });
@@ -243,19 +245,19 @@ export const useTopologyData = (
 
         // Find the network details to get gateway and subnet
         const networkDetails = topologyDetails.networks?.find((n: any) => n.name === iface.network);
-        const gateway = iface.gateway || networkDetails?.gateway || '';
-        const subnet = networkDetails?.subnet || '';
-        const gatewayCidr = subnet ? `${gateway}/${subnet.split('/')[1] || subnet}` : gateway;
-        const nodeIp = iface.ipv4 || '';
+        const gateway = iface.gateway || networkDetails?.gateway || "";
+        const subnet = networkDetails?.subnet || "";
+        const gatewayCidr = subnet ? `${gateway}/${subnet.split("/")[1] || subnet}` : gateway;
+        const nodeIp = iface.ipv4 || "";
 
         newLinks.push({
           id: `${node.node_type}-net-${node.name}-${iface.network}`,
           source: nodeId,
           target: networkNodeId,
-          type: 'network',
+          type: "network",
           label: nodeIp ? `${nodeIp}\n${gatewayCidr}` : gatewayCidr,
-          color: '#4CAF50',
-          width: 2
+          color: "#4CAF50",
+          width: 2,
         });
       });
     });

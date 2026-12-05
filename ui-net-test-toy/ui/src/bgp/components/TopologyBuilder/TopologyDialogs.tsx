@@ -3,19 +3,19 @@
  * Consolidates all dialog components for the topology builder
  */
 
-import React from 'react';
-import BaseDialog from '../../../_common/components/ui/BaseDialog';
-import { Button, ButtonGroup, InputField } from '../../../_common/components';
-import SmartNeighborForm from '../SmartNeighborForm';
-import { CreateDaemonDialog, CreateHostDialog } from '../EnvironmentManager';
-import RouteAdvertisementForm from '../RouteAdvertisementForm';
-import { TriggerForm } from '../FlowRules';
-import GRETunnelForm from '../GRETunnelForm';
-import buttonCss from '../../../_common/styles/Button.module.css';
-import dialogCss from '../../../_common/styles/Dialog.module.css';
-import { getCommonNetworks, getAllAvailableNetworks } from '../../utils/topologyUtils';
-import type { TopologyNode, TopologyNetwork } from '../../types/topology';
-import type { Trigger } from '../../../_common/types/netflow';
+import React from "react";
+import BaseDialog from "../../../_common/components/ui/BaseDialog";
+import { Button, ButtonGroup, InputField } from "../../../_common/components";
+import SmartNeighborForm from "../SmartNeighborForm";
+import { CreateDaemonDialog, CreateHostDialog } from "../EnvironmentManager";
+import RouteAdvertisementForm from "../RouteAdvertisementForm";
+import { TriggerForm } from "../FlowRules";
+import GRETunnelForm from "../GRETunnelForm";
+import buttonCss from "../../../_common/styles/Button.module.css";
+import dialogCss from "../../../_common/styles/Dialog.module.css";
+import { getCommonNetworks, getAllAvailableNetworks } from "../../utils/topologyUtils";
+import type { TopologyNode, TopologyNetwork } from "../../types/topology";
+import type { Trigger } from "../../../_common/types/netflow";
 
 interface TopologyDialogsProps {
   // BGP Dialog
@@ -127,14 +127,14 @@ interface TopologyDialogsProps {
   // GRE Tunnel Dialog
   showGRETunnelDialog: boolean;
   greTunnelFormData: {
-    source: { name: string; type: 'daemon' | 'host' | 'external_node'; interfaces?: any[] };
-    target: { name: string; type: 'daemon' | 'host' | 'external_node'; interfaces?: any[] };
+    source: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
+    target: { name: string; type: "daemon" | "host" | "external_node"; interfaces?: any[] };
   } | null;
   onCloseGRETunnelDialog: () => void;
   onGRETunnelSuccess: () => void;
   availableNodesForGRE?: Array<{
     name: string;
-    type: 'daemon' | 'host' | 'external_node';
+    type: "daemon" | "host" | "external_node";
     networks: Array<{ name: string; ips: string[] }>;
     router_id?: string;
   }>;
@@ -252,14 +252,14 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
   greTunnelFormData,
   onCloseGRETunnelDialog,
   onGRETunnelSuccess,
-  availableNodesForGRE = []
+  availableNodesForGRE = [],
 }) => {
   return (
     <>
       {/* BGP Configuration Dialog */}
       {showBGPForm && bgpFormData && (
         <BaseDialog open={showBGPForm} onClose={onCloseBGPForm}>
-          <div style={{ padding: '1rem' }}>
+          <div style={{ padding: "1rem" }}>
             <SmartNeighborForm
               onSuccess={onBGPSuccess}
               onCancel={onCloseBGPForm}
@@ -278,11 +278,11 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
           open={showNetworkSelectionDialog}
           onClose={() => {
             onCloseNetworkSelectionDialog();
-            onChangeMode('select');
+            onChangeMode("select");
           }}
         >
-          <div style={{ padding: '2rem', minWidth: '400px' }}>
-            <h2 style={{ marginBottom: '1.5rem' }}>Select Network for Link</h2>
+          <div style={{ padding: "2rem", minWidth: "400px" }}>
+            <h2 style={{ marginBottom: "1.5rem" }}>Select Network for Link</h2>
             {(() => {
               const sourceNode = findNode(pendingLink.source);
               const targetNode = findNode(pendingLink.target);
@@ -291,26 +291,32 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
 
               return (
                 <>
-                  <div style={{ marginBottom: '1rem', fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                    <div><strong>From:</strong> {sourceNode?.label || 'Unknown'}</div>
-                    <div><strong>To:</strong> {targetNode?.label || 'Unknown'}</div>
+                  <div style={{ marginBottom: "1rem", fontSize: "0.875rem", color: "var(--text-muted)" }}>
+                    <div>
+                      <strong>From:</strong> {sourceNode?.label || "Unknown"}
+                    </div>
+                    <div>
+                      <strong>To:</strong> {targetNode?.label || "Unknown"}
+                    </div>
                   </div>
 
                   {commonNetworks.length > 0 && (
-                    <div style={{ marginBottom: '1.5rem' }}>
-                      <div style={{
-                        padding: '0.75rem',
-                        backgroundColor: 'rgba(76, 175, 80, 0.1)',
-                        border: '1px solid rgba(76, 175, 80, 0.3)',
-                        borderRadius: '4px',
-                        marginBottom: '1rem'
-                      }}>
-                        <p style={{ fontSize: '0.875rem', color: 'var(--text)' }}>
-                          ✓ These nodes share {commonNetworks.length} network{commonNetworks.length > 1 ? 's' : ''}
+                    <div style={{ marginBottom: "1.5rem" }}>
+                      <div
+                        style={{
+                          padding: "0.75rem",
+                          backgroundColor: "rgba(76, 175, 80, 0.1)",
+                          border: "1px solid rgba(76, 175, 80, 0.3)",
+                          borderRadius: "4px",
+                          marginBottom: "1rem",
+                        }}
+                      >
+                        <p style={{ fontSize: "0.875rem", color: "var(--text)" }}>
+                          ✓ These nodes share {commonNetworks.length} network{commonNetworks.length > 1 ? "s" : ""}
                         </p>
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        <label style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.25rem' }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                        <label style={{ fontSize: "0.875rem", fontWeight: 600, marginBottom: "0.25rem" }}>
                           Common Networks:
                         </label>
                         {commonNetworks.map((network) => (
@@ -318,18 +324,18 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                             key={network}
                             onClick={() => onNetworkSelected(network)}
                             style={{
-                              padding: '0.75rem',
-                              textAlign: 'left',
-                              border: '2px solid rgba(76, 175, 80, 0.5)',
-                              borderRadius: '4px',
-                              backgroundColor: 'var(--background-primary)',
-                              color: 'var(--text)',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s',
-                              fontWeight: 500
+                              padding: "0.75rem",
+                              textAlign: "left",
+                              border: "2px solid rgba(76, 175, 80, 0.5)",
+                              borderRadius: "4px",
+                              backgroundColor: "var(--background-primary)",
+                              color: "var(--text)",
+                              cursor: "pointer",
+                              transition: "all 0.15s",
+                              fontWeight: 500,
                             }}
                           >
-                            {network} <span style={{ fontSize: '0.75rem', opacity: 0.7 }}>(Recommended)</span>
+                            {network} <span style={{ fontSize: "0.75rem", opacity: 0.7 }}>(Recommended)</span>
                           </button>
                         ))}
                       </div>
@@ -337,25 +343,25 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                   )}
 
                   {allNetworks.length > 0 && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      <label style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.25rem' }}>
-                        {commonNetworks.length > 0 ? 'Other Available Networks:' : 'Available Networks:'}
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+                      <label style={{ fontSize: "0.875rem", fontWeight: 600, marginBottom: "0.25rem" }}>
+                        {commonNetworks.length > 0 ? "Other Available Networks:" : "Available Networks:"}
                       </label>
                       {allNetworks
-                        .filter(net => !commonNetworks.includes(net))
+                        .filter((net) => !commonNetworks.includes(net))
                         .map((network) => (
                           <button
                             key={network}
                             onClick={() => onNetworkSelected(network)}
                             style={{
-                              padding: '0.75rem',
-                              textAlign: 'left',
-                              border: '1px solid var(--border)',
-                              borderRadius: '4px',
-                              backgroundColor: 'var(--background-primary)',
-                              color: 'var(--text)',
-                              cursor: 'pointer',
-                              transition: 'all 0.15s'
+                              padding: "0.75rem",
+                              textAlign: "left",
+                              border: "1px solid var(--border)",
+                              borderRadius: "4px",
+                              backgroundColor: "var(--background-primary)",
+                              color: "var(--text)",
+                              cursor: "pointer",
+                              transition: "all 0.15s",
                             }}
                           >
                             {network}
@@ -364,7 +370,7 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                     </div>
                   )}
 
-                  <div style={{ marginTop: '1.5rem', display: 'flex', gap: '0.5rem', justifyContent: 'space-between' }}>
+                  <div style={{ marginTop: "1.5rem", display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
                     <Button
                       onClick={() => {
                         onCloseNetworkSelectionDialog();
@@ -377,7 +383,7 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                     <Button
                       onClick={() => {
                         onCloseNetworkSelectionDialog();
-                        onChangeMode('select');
+                        onChangeMode("select");
                       }}
                       className={buttonCss.buttonSecondary}
                     >
@@ -396,7 +402,12 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
         <BaseDialog open={showNetworkDialog} onClose={onCloseNetworkDialog}>
           <div className={dialogCss.dialogContent}>
             <h2 className={dialogCss.dialogTitle}>Create Network</h2>
-            <form onSubmit={(e) => { e.preventDefault(); onSaveNetwork(); }}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSaveNetwork();
+              }}
+            >
               <InputField
                 label="Network Name"
                 value={networkForm.name}
@@ -443,7 +454,12 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
         <BaseDialog open={showExternalNodeDialog} onClose={onCloseExternalNodeDialog}>
           <div className={dialogCss.dialogContent}>
             <h2 className={dialogCss.dialogTitle}>Create External Node</h2>
-            <form onSubmit={(e) => { e.preventDefault(); onSaveExternalNode(); }}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSaveExternalNode();
+              }}
+            >
               <InputField
                 label="Node Name"
                 value={externalNodeForm.name}
@@ -455,11 +471,7 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                 <Button type="submit" className={buttonCss.buttonPrimary}>
                   Create Node
                 </Button>
-                <Button
-                  type="button"
-                  onClick={onCloseExternalNodeDialog}
-                  className={buttonCss.buttonSecondary}
-                >
+                <Button type="button" onClick={onCloseExternalNodeDialog} className={buttonCss.buttonSecondary}>
                   Cancel
                 </Button>
               </ButtonGroup>
@@ -473,7 +485,12 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
         <BaseDialog open={showExternalNetworkDialog} onClose={onCloseExternalNetworkDialog}>
           <div className={dialogCss.dialogContent}>
             <h2 className={dialogCss.dialogTitle}>Create External Network</h2>
-            <form onSubmit={(e) => { e.preventDefault(); onSaveExternalNetwork(); }}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSaveExternalNetwork();
+              }}
+            >
               <InputField
                 label="Network Name"
                 value={externalNetworkForm.name}
@@ -499,11 +516,7 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                 <Button type="submit" className={buttonCss.buttonPrimary}>
                   Create External Network
                 </Button>
-                <Button
-                  type="button"
-                  onClick={onCloseExternalNetworkDialog}
-                  className={buttonCss.buttonSecondary}
-                >
+                <Button type="button" onClick={onCloseExternalNetworkDialog} className={buttonCss.buttonSecondary}>
                   Cancel
                 </Button>
               </ButtonGroup>
@@ -517,38 +530,32 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
         <BaseDialog open={showLoadDialog} onClose={onCloseLoadDialog}>
           <div className={dialogCss.dialogContent}>
             <h2 className={dialogCss.dialogTitle}>Load Topology</h2>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
               {topologies.map((topo) => (
                 <div
                   key={topo.name}
                   style={{
-                    padding: '1rem',
-                    border: '1px solid var(--border)',
-                    borderRadius: '4px',
-                    backgroundColor: topo.active ? 'rgba(76, 175, 80, 0.1)' : 'var(--background-primary)'
+                    padding: "1rem",
+                    border: "1px solid var(--border)",
+                    borderRadius: "4px",
+                    backgroundColor: topo.active ? "rgba(76, 175, 80, 0.1)" : "var(--background-primary)",
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div>
                       <div style={{ fontWeight: 600 }}>
-                        {topo.name} {topo.active && '(Active)'}
+                        {topo.name} {topo.active && "(Active)"}
                       </div>
-                      <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-                        {topo.description || 'No description'}
+                      <div style={{ fontSize: "0.875rem", color: "var(--text-muted)" }}>
+                        {topo.description || "No description"}
                       </div>
                     </div>
                     <ButtonGroup>
-                      <Button
-                        onClick={() => onLoadTopology(topo.name)}
-                        className={buttonCss.buttonPrimary}
-                      >
+                      <Button onClick={() => onLoadTopology(topo.name)} className={buttonCss.buttonPrimary}>
                         Load
                       </Button>
                       {!topo.active && (
-                        <Button
-                          onClick={() => onActivateTopology(topo.name)}
-                          className={buttonCss.buttonSecondary}
-                        >
+                        <Button onClick={() => onActivateTopology(topo.name)} className={buttonCss.buttonSecondary}>
                           Activate
                         </Button>
                       )}
@@ -567,7 +574,7 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
                 </div>
               ))}
             </div>
-            <div style={{ marginTop: '1rem' }}>
+            <div style={{ marginTop: "1rem" }}>
               <Button onClick={onCloseLoadDialog} className={buttonCss.buttonSecondary}>
                 Close
               </Button>
@@ -598,14 +605,14 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
           onChange={onUpdateNewHostForm}
           onSave={onSaveHost}
           selectedHostId=""
-          localDaemons={{ '': daemonsWithInterfaces || [] }}
+          localDaemons={{ "": daemonsWithInterfaces || [] }}
         />
       )}
 
       {/* Route Advertisement Dialog */}
       {showRouteAdvertisementDialog && (
         <BaseDialog open={showRouteAdvertisementDialog} onClose={onCloseRouteAdvertisementDialog}>
-          <div style={{ padding: '1rem' }}>
+          <div style={{ padding: "1rem" }}>
             <RouteAdvertisementForm onSuccess={onCloseRouteAdvertisementDialog} />
           </div>
         </BaseDialog>
@@ -614,7 +621,7 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
       {/* Trigger Dialog */}
       {showTriggerDialog && (
         <BaseDialog open={showTriggerDialog} onClose={onCloseTriggerDialog}>
-          <div style={{ padding: '1rem' }}>
+          <div style={{ padding: "1rem" }}>
             <TriggerForm
               initialData={triggerFormState}
               onChange={onUpdateTriggerForm}
@@ -629,13 +636,13 @@ export const TopologyDialogs: React.FC<TopologyDialogsProps> = ({
       {/* GRE Tunnel Dialog */}
       {showGRETunnelDialog && (
         <BaseDialog open={showGRETunnelDialog} onClose={onCloseGRETunnelDialog}>
-          <div style={{ padding: '1rem' }}>
+          <div style={{ padding: "1rem" }}>
             <GRETunnelForm
               onSuccess={onGRETunnelSuccess}
               onCancel={onCloseGRETunnelDialog}
               saveToTopologyOnly={true}
               topologyHostUrl={containerManagerUrl}
-              topologyName={selectedTopologyName || 'default'}
+              topologyName={selectedTopologyName || "default"}
               initialSource={greTunnelFormData?.source}
               initialTarget={greTunnelFormData?.target}
               availableNodes={availableNodesForGRE}

@@ -3,13 +3,13 @@
  * Manages toast notifications for user feedback
  */
 
-import { useState, useCallback } from 'react';
-import type { ToastMessage } from '../components/ui/Toast';
+import { useState, useCallback } from "react";
+import type { ToastMessage } from "../components/ui/Toast";
 
 let toastId = 0;
 
 export interface ShowToastOptions {
-  type: 'success' | 'error' | 'info' | 'warning';
+  type: "success" | "error" | "info" | "warning";
   text: string;
   duration?: number;
 }
@@ -23,7 +23,7 @@ export const useToast = () => {
       id,
       type: options.type,
       text: options.text,
-      duration: options.duration
+      duration: options.duration,
     };
 
     setToasts((prev) => [...prev, toast]);
@@ -42,6 +42,6 @@ export const useToast = () => {
     toasts,
     showToast,
     dismissToast,
-    clearAllToasts
+    clearAllToasts,
   };
 };

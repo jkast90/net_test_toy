@@ -3,15 +3,15 @@
  * Simplified version using extracted hooks
  */
 
-import React, { useEffect } from 'react';
-import { useAppSelector } from '../../_common/store/hooks';
-import { selectAllClients } from '../../_common/store/connectionSelectors';
-import { Button } from '../../_common/components/ui';
-import buttonCss from '../../_common/styles/Button.module.css';
-import styles from './Forms.module.css';
-import { useLabManager } from '../../_common/hooks/useLabManager';
-import { useDaemonFetcher, useBGPPeeringForm, type DaemonInfo } from '../hooks';
-import { DaemonSelector, InterfaceSelector, ASNInput } from './SmartNeighborForm/index';
+import React, { useEffect } from "react";
+import { useAppSelector } from "../../_common/store/hooks";
+import { selectAllClients } from "../../_common/store/connectionSelectors";
+import { Button } from "../../_common/components/ui";
+import buttonCss from "../../_common/styles/Button.module.css";
+import styles from "./Forms.module.css";
+import { useLabManager } from "../../_common/hooks/useLabManager";
+import { useDaemonFetcher, useBGPPeeringForm, type DaemonInfo } from "../hooks";
+import { DaemonSelector, InterfaceSelector, ASNInput } from "./SmartNeighborForm/index";
 
 interface SmartNeighborFormProps {
   onSuccess?: () => void;
@@ -38,14 +38,14 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
   saveToTopologyOnly = false,
   topologyHostUrl,
   initialSource,
-  initialTarget
+  initialTarget,
 }) => {
   const clients = useAppSelector(selectAllClients);
   const { managedHosts, selectedHostId } = useLabManager();
-  const currentHostUrl = managedHosts.find(h => h.id === selectedHostId)?.url || '';
+  const currentHostUrl = managedHosts.find((h) => h.id === selectedHostId)?.url || "";
 
-  const isExternalNodeA = initialSource?.type === 'external_node';
-  const isExternalNodeB = initialTarget?.type === 'external_node';
+  const isExternalNodeA = initialSource?.type === "external_node";
+  const isExternalNodeB = initialTarget?.type === "external_node";
 
   // Use daemon fetcher hook
   const { availableDaemons, fetchingDaemons, getDaemonByUniqueKey } = useDaemonFetcher({
@@ -54,7 +54,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
     saveToTopologyOnly,
     topologyHostUrl,
     initialSource,
-    initialTarget
+    initialTarget,
   });
 
   // Use BGP peering form hook
@@ -65,7 +65,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
     isExternalNodeB,
     initialSource,
     initialTarget,
-    onSuccess
+    onSuccess,
   });
 
   // Auto-populate daemon selections when initial values are provided
@@ -74,18 +74,16 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
       return;
     }
 
-    const sourceType = initialSource.daemon_type || initialSource.type || 'unknown';
-    const targetType = initialTarget.daemon_type || initialTarget.type || 'unknown';
+    const sourceType = initialSource.daemon_type || initialSource.type || "unknown";
+    const targetType = initialTarget.daemon_type || initialTarget.type || "unknown";
 
     // Find matching daemons
-    const sourceDaemon = availableDaemons.find(d =>
-      d.routerId === initialSource.router_id &&
-      d.daemon.type === sourceType
+    const sourceDaemon = availableDaemons.find(
+      (d) => d.routerId === initialSource.router_id && d.daemon.type === sourceType,
     );
 
-    const targetDaemon = availableDaemons.find(d =>
-      d.routerId === initialTarget.router_id &&
-      d.daemon.type === targetType
+    const targetDaemon = availableDaemons.find(
+      (d) => d.routerId === initialTarget.router_id && d.daemon.type === targetType,
     );
 
     if (sourceDaemon) {
@@ -137,12 +135,12 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
   return (
     <form onSubmit={handleFormSubmit} className={styles.form}>
       <h3>Configure BGP Peering</h3>
-      <p style={{ color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
+      <p style={{ color: "var(--text-muted)", marginBottom: "1.5rem" }}>
         Fill in the information below to set up a BGP peering.
       </p>
 
       {fetchingDaemons && (
-        <div style={{ padding: '1rem', textAlign: 'center', color: 'var(--text-muted)' }}>
+        <div style={{ padding: "1rem", textAlign: "center", color: "var(--text-muted)" }}>
           Loading available daemons...
         </div>
       )}
@@ -155,11 +153,11 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
 
       {!fetchingDaemons && availableDaemons.length >= 2 && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem' }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "1rem" }}>
             {/* Row 1: Headers */}
-            <div style={{ fontWeight: '600', fontSize: '0.9rem', color: 'var(--text-muted)' }}>Daemon</div>
-            <div style={{ fontWeight: '600', fontSize: '0.9rem', color: 'var(--text-muted)' }}>Interface</div>
-            <div style={{ fontWeight: '600', fontSize: '0.9rem', color: 'var(--text-muted)' }}>ASN</div>
+            <div style={{ fontWeight: "600", fontSize: "0.9rem", color: "var(--text-muted)" }}>Daemon</div>
+            <div style={{ fontWeight: "600", fontSize: "0.9rem", color: "var(--text-muted)" }}>Interface</div>
+            <div style={{ fontWeight: "600", fontSize: "0.9rem", color: "var(--text-muted)" }}>ASN</div>
 
             {/* Row 2: Router A */}
             <DaemonSelector
@@ -168,7 +166,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
               value={formHook.selectedDaemonA}
               onChange={(value) => {
                 formHook.setSelectedDaemonA(value);
-                formHook.setSelectedInterfaceA('');
+                formHook.setSelectedInterfaceA("");
               }}
               availableDaemons={availableDaemons}
               disabledValue={formHook.selectedDaemonB}
@@ -176,7 +174,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
 
             <InterfaceSelector
               id="interfaceA"
-              label={isExternalNodeA ? 'IP Address A' : 'Interface A'}
+              label={isExternalNodeA ? "IP Address A" : "Interface A"}
               isExternalNode={isExternalNodeA}
               manualIp={formHook.manualIpA}
               onManualIpChange={formHook.setManualIpA}
@@ -186,12 +184,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
               daemonSelected={!!formHook.selectedDaemonA}
             />
 
-            <ASNInput
-              id="asnA"
-              label="ASN A"
-              value={formHook.manualAsnA}
-              onChange={formHook.setManualAsnA}
-            />
+            <ASNInput id="asnA" label="ASN A" value={formHook.manualAsnA} onChange={formHook.setManualAsnA} />
 
             {/* Row 3: Router B */}
             <DaemonSelector
@@ -200,7 +193,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
               value={formHook.selectedDaemonB}
               onChange={(value) => {
                 formHook.setSelectedDaemonB(value);
-                formHook.setSelectedInterfaceB('');
+                formHook.setSelectedInterfaceB("");
               }}
               availableDaemons={availableDaemons}
               disabledValue={formHook.selectedDaemonA}
@@ -208,7 +201,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
 
             <InterfaceSelector
               id="interfaceB"
-              label={isExternalNodeB ? 'IP Address B' : 'Interface B'}
+              label={isExternalNodeB ? "IP Address B" : "Interface B"}
               isExternalNode={isExternalNodeB}
               manualIp={formHook.manualIpB}
               onManualIpChange={formHook.setManualIpB}
@@ -218,12 +211,7 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
               daemonSelected={!!formHook.selectedDaemonB}
             />
 
-            <ASNInput
-              id="asnB"
-              label="ASN B"
-              value={formHook.manualAsnB}
-              onChange={formHook.setManualAsnB}
-            />
+            <ASNInput id="asnB" label="ASN B" value={formHook.manualAsnB} onChange={formHook.setManualAsnB} />
           </div>
         </>
       )}
@@ -246,14 +234,10 @@ const SmartNeighborForm: React.FC<SmartNeighborFormProps> = ({
           }
           className={buttonCss.buttonPrimary}
         >
-          {formHook.loading ? 'Configuring...' : 'Configure Peering'}
+          {formHook.loading ? "Configuring..." : "Configure Peering"}
         </Button>
         {onCancel && (
-          <Button
-            type="button"
-            onClick={onCancel}
-            className={buttonCss.buttonSecondary}
-          >
+          <Button type="button" onClick={onCancel} className={buttonCss.buttonSecondary}>
             Cancel
           </Button>
         )}

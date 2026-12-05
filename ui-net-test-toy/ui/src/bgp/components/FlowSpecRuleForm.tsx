@@ -1,39 +1,36 @@
-import React, { useState } from 'react';
-import { useAppSelector } from '../../_common/store/hooks';
-import { selectEnabledDaemonsForSelectedClients } from '../../_common/store/connectionSelectors';
-import { addFlowSpecRuleToTargets } from '../../_common/services/multiClientBgpApi';
-import { FlowSpecRule } from '../../_common/services/bgpApi';
-import { Button } from '../../_common/components/ui';
-import TargetSelector from '../../_common/components/TargetSelector';
-import buttonCss from '../../_common/styles/Button.module.css';
-import styles from './Forms.module.css';
+import React, { useState } from "react";
+import { useAppSelector } from "../../_common/store/hooks";
+import { selectEnabledDaemonsForSelectedClients } from "../../_common/store/connectionSelectors";
+import { addFlowSpecRuleToTargets } from "../../_common/services/multiClientBgpApi";
+import { FlowSpecRule } from "../../_common/services/bgpApi";
+import { Button } from "../../_common/components/ui";
+import TargetSelector from "../../_common/components/TargetSelector";
+import buttonCss from "../../_common/styles/Button.module.css";
+import styles from "./Forms.module.css";
 
 interface FlowSpecRuleFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
 }
 
-const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
-  onSuccess,
-  onCancel
-}) => {
+const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({ onSuccess, onCancel }) => {
   const targets = useAppSelector(selectEnabledDaemonsForSelectedClients);
-  const [family, setFamily] = useState<'ipv4' | 'ipv6'>('ipv4');
-  const [source, setSource] = useState('');
-  const [destination, setDestination] = useState('');
-  const [protocol, setProtocol] = useState('');
-  const [sourcePort, setSourcePort] = useState('');
-  const [destPort, setDestPort] = useState('');
-  const [action, setAction] = useState<'discard' | 'accept' | 'rate-limit'>('discard');
-  const [rateLimit, setRateLimit] = useState('');
+  const [family, setFamily] = useState<"ipv4" | "ipv6">("ipv4");
+  const [source, setSource] = useState("");
+  const [destination, setDestination] = useState("");
+  const [protocol, setProtocol] = useState("");
+  const [sourcePort, setSourcePort] = useState("");
+  const [destPort, setDestPort] = useState("");
+  const [action, setAction] = useState<"discard" | "accept" | "rate-limit">("discard");
+  const [rateLimit, setRateLimit] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const protocolOptions = [
-    { value: '1', label: 'ICMP' },
-    { value: '6', label: 'TCP' },
-    { value: '17', label: 'UDP' },
+    { value: "1", label: "ICMP" },
+    { value: "6", label: "TCP" },
+    { value: "17", label: "UDP" },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -43,10 +40,10 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
     setSuccessMessage(null);
 
     // Filter to only GoBGP targets (FlowSpec only supported on GoBGP)
-    const gobgpTargets = targets.filter(t => t.daemon.type === 'gobgp');
+    const gobgpTargets = targets.filter((t) => t.daemon.type === "gobgp");
 
     if (gobgpTargets.length === 0) {
-      setError('No GoBGP targets selected. FlowSpec is only supported on GoBGP daemons.');
+      setError("No GoBGP targets selected. FlowSpec is only supported on GoBGP daemons.");
       setLoading(false);
       return;
     }
@@ -55,7 +52,7 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
       const rule: FlowSpecRule = {
         family,
         match: {},
-        actions: { action }
+        actions: { action },
       };
 
       // Build match criteria
@@ -66,32 +63,32 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
       if (destPort) rule.match.destination_port = parseInt(destPort);
 
       // Build actions
-      if (action === 'rate-limit' && rateLimit) {
+      if (action === "rate-limit" && rateLimit) {
         rule.actions.rate = parseFloat(rateLimit);
       }
 
       const result = await addFlowSpecRuleToTargets(gobgpTargets, rule);
 
       if (result.failed > 0) {
-        setError(`Added to ${result.success} targets, failed on ${result.failed}: ${result.errors.join(', ')}`);
+        setError(`Added to ${result.success} targets, failed on ${result.failed}: ${result.errors.join(", ")}`);
       } else {
         setSuccessMessage(`Successfully added FlowSpec rule to ${result.success} target(s)`);
       }
 
       // Reset form on full success
       if (result.failed === 0) {
-        setSource('');
-        setDestination('');
-        setProtocol('');
-        setSourcePort('');
-        setDestPort('');
-        setAction('discard');
-        setRateLimit('');
+        setSource("");
+        setDestination("");
+        setProtocol("");
+        setSourcePort("");
+        setDestPort("");
+        setAction("discard");
+        setRateLimit("");
 
         if (onSuccess) onSuccess();
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add FlowSpec rule');
+      setError(err instanceof Error ? err.message : "Failed to add FlowSpec rule");
     } finally {
       setLoading(false);
     }
@@ -111,7 +108,7 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
         <select
           id="family"
           value={family}
-          onChange={(e) => setFamily(e.target.value as 'ipv4' | 'ipv6')}
+          onChange={(e) => setFamily(e.target.value as "ipv4" | "ipv6")}
           className={styles.input}
         >
           <option value="ipv4">IPv4</option>
@@ -148,15 +145,12 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
 
       <div className={styles.formGroup}>
         <label htmlFor="protocol">Protocol</label>
-        <select
-          id="protocol"
-          value={protocol}
-          onChange={(e) => setProtocol(e.target.value)}
-          className={styles.input}
-        >
+        <select id="protocol" value={protocol} onChange={(e) => setProtocol(e.target.value)} className={styles.input}>
           <option value="">Any</option>
-          {protocolOptions.map(opt => (
-            <option key={opt.value} value={opt.value}>{opt.label}</option>
+          {protocolOptions.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
           ))}
         </select>
       </div>
@@ -194,19 +188,14 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
 
       <div className={styles.formGroup}>
         <label htmlFor="action">Action Type</label>
-        <select
-          id="action"
-          value={action}
-          onChange={(e) => setAction(e.target.value as any)}
-          className={styles.input}
-        >
+        <select id="action" value={action} onChange={(e) => setAction(e.target.value as any)} className={styles.input}>
           <option value="discard">Discard (Drop traffic)</option>
           <option value="accept">Accept (Allow traffic)</option>
           <option value="rate-limit">Rate Limit</option>
         </select>
       </div>
 
-      {action === 'rate-limit' && (
+      {action === "rate-limit" && (
         <div className={styles.formGroup}>
           <label htmlFor="rateLimit">Rate Limit (Mbps)</label>
           <input
@@ -227,19 +216,11 @@ const FlowSpecRuleForm: React.FC<FlowSpecRuleFormProps> = ({
       {successMessage && <div className={styles.success}>{successMessage}</div>}
 
       <div className={buttonCss.buttonGroup}>
-        <Button
-          type="submit"
-          disabled={loading}
-          className={buttonCss.buttonPrimary}
-        >
-          {loading ? 'Adding Rule...' : 'Add FlowSpec Rule'}
+        <Button type="submit" disabled={loading} className={buttonCss.buttonPrimary}>
+          {loading ? "Adding Rule..." : "Add FlowSpec Rule"}
         </Button>
         {onCancel && (
-          <Button
-            type="button"
-            onClick={onCancel}
-            className={buttonCss.buttonSecondary}
-          >
+          <Button type="button" onClick={onCancel} className={buttonCss.buttonSecondary}>
             Cancel
           </Button>
         )}

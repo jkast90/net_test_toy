@@ -3,7 +3,7 @@
  * Reusable dropdown for selecting network interfaces from nodes
  */
 
-import React from 'react';
+import React from "react";
 
 export interface NetworkInterface {
   network: string;
@@ -38,32 +38,32 @@ export interface NetworkInterfaceSelectorProps {
 
 const defaultStyles = {
   container: {
-    display: 'flex',
-    flexDirection: 'column' as const,
-    gap: '0.5rem'
+    display: "flex",
+    flexDirection: "column" as const,
+    gap: "0.5rem",
   },
   label: {
-    display: 'block',
-    fontSize: '0.9rem',
+    display: "block",
+    fontSize: "0.9rem",
     fontWeight: 500 as const,
-    color: 'var(--text)'
+    color: "var(--text)",
   },
   select: {
-    width: '100%',
-    padding: '0.5rem',
-    background: 'var(--input-bg)',
-    border: '1px solid var(--accent-dark)',
-    borderRadius: '4px',
-    color: 'var(--text)'
+    width: "100%",
+    padding: "0.5rem",
+    background: "var(--input-bg)",
+    border: "1px solid var(--accent-dark)",
+    borderRadius: "4px",
+    color: "var(--text)",
   },
   empty: {
-    padding: '0.5rem',
-    background: 'var(--surface-bg)',
-    border: '1px solid var(--accent-dark)',
-    borderRadius: '4px',
-    color: 'var(--text-muted)',
-    fontSize: '0.875rem'
-  }
+    padding: "0.5rem",
+    background: "var(--surface-bg)",
+    border: "1px solid var(--accent-dark)",
+    borderRadius: "4px",
+    color: "var(--text-muted)",
+    fontSize: "0.875rem",
+  },
 };
 
 export const NetworkInterfaceSelector: React.FC<NetworkInterfaceSelectorProps> = ({
@@ -71,10 +71,10 @@ export const NetworkInterfaceSelector: React.FC<NetworkInterfaceSelectorProps> =
   node,
   value,
   onChange,
-  emptyMessage = 'No interfaces available',
+  emptyMessage = "No interfaces available",
   className,
   disabled = false,
-  formatOption = (iface) => `${iface.network} - ${iface.ipv4}`
+  formatOption = (iface) => `${iface.network} - ${iface.ipv4}`,
 }) => {
   const hasInterfaces = node && node.interfaces && node.interfaces.length > 0;
 
@@ -82,7 +82,8 @@ export const NetworkInterfaceSelector: React.FC<NetworkInterfaceSelectorProps> =
     <div style={defaultStyles.container} className={className}>
       {label && (
         <label style={defaultStyles.label}>
-          {label}{node?.name ? `: ${node.name}` : ''}
+          {label}
+          {node?.name ? `: ${node.name}` : ""}
         </label>
       )}
       {hasInterfaces ? (
@@ -99,9 +100,7 @@ export const NetworkInterfaceSelector: React.FC<NetworkInterfaceSelectorProps> =
           ))}
         </select>
       ) : (
-        <div style={defaultStyles.empty}>
-          {emptyMessage}
-        </div>
+        <div style={defaultStyles.empty}>{emptyMessage}</div>
       )}
     </div>
   );

@@ -1,4 +1,4 @@
-import { fetchWrapper } from '../../utils/fetchWrapper';
+import { fetchWrapper } from "../../utils/fetchWrapper";
 
 /**
  * Connection Service
@@ -20,7 +20,7 @@ class ConnectionService {
       // Test connection with a simple health check on /backends endpoint
       await fetchWrapper(`${baseUrl}/backends`, {
         signal: controller.signal,
-        suppressLogs
+        suppressLogs,
       });
 
       clearTimeout(timeoutId);
@@ -28,8 +28,8 @@ class ConnectionService {
       clearTimeout(timeoutId);
 
       // Re-throw with more specific error message
-      if (error instanceof Error && error.name === 'AbortError') {
-        throw new Error('Connection timeout');
+      if (error instanceof Error && error.name === "AbortError") {
+        throw new Error("Connection timeout");
       }
 
       throw error;
@@ -44,23 +44,23 @@ class ConnectionService {
    */
   async checkMultipleConnections(
     clients: Array<{ id: string; baseUrl: string }>,
-    timeoutMs: number = 5000
-  ): Promise<Array<{ id: string; status: 'connected' | 'error'; error?: string }>> {
+    timeoutMs: number = 5000,
+  ): Promise<Array<{ id: string; status: "connected" | "error"; error?: string }>> {
     const results = await Promise.allSettled(
       clients.map(async (client) => {
         try {
           await this.checkHealth(client.baseUrl, timeoutMs);
-          return { id: client.id, status: 'connected' as const };
+          return { id: client.id, status: "connected" as const };
         } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Connection failed';
-          return { id: client.id, status: 'error' as const, error: errorMessage };
+          const errorMessage = error instanceof Error ? error.message : "Connection failed";
+          return { id: client.id, status: "error" as const, error: errorMessage };
         }
-      })
+      }),
     );
 
     return results
-      .filter((result): result is PromiseFulfilledResult<any> => result.status === 'fulfilled')
-      .map(result => result.value);
+      .filter((result): result is PromiseFulfilledResult<any> => result.status === "fulfilled")
+      .map((result) => result.value);
   }
 }
 
