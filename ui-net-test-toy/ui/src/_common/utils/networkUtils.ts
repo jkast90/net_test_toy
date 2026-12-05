@@ -132,7 +132,26 @@ export interface IPOption {
  * Returns array of {ip, label} objects for display in dropdowns
  * Filters out gateway IPs and Docker-assigned primary IPs
  */
-export const getAllIPs = (host: any): IPOption[] => {
+export interface HostNetwork {
+  name: string;
+  ips?: string[];
+}
+
+export interface HostTunnel {
+  tunnel_ip: string;
+  tunnel_name: string;
+  remote_ip: string;
+}
+
+/** The parts of a lab host that carry IP addresses. */
+export interface HostWithIPs {
+  loopback_ip?: string;
+  container_ip?: string;
+  networks?: Array<HostNetwork | string>;
+  tunnels?: HostTunnel[];
+}
+
+export const getAllIPs = (host: HostWithIPs): IPOption[] => {
   const ips: IPOption[] = [];
 
   if (host.loopback_ip) {
@@ -143,8 +162,8 @@ export const getAllIPs = (host: any): IPOption[] => {
     ips.push({ ip: host.container_ip, label: `Container (${host.container_ip})` });
   }
   if (host.networks) {
-    host.networks.forEach((network: any) => {
-      if (network.ips && network.ips.length > 0) {
+    host.networks.forEach((network) => {
+      if (typeof network !== "string" && network.ips && network.ips.length > 0) {
         // For networks with multiple IPs, prefer the last one (manually configured secondary IP)
         // Skip the first IP as it's typically the Docker-assigned primary IP
         const targetIP = network.ips.length > 1 ? network.ips[network.ips.length - 1] : network.ips[0];
@@ -154,7 +173,7 @@ export const getAllIPs = (host: any): IPOption[] => {
     });
   }
   if (host.tunnels) {
-    host.tunnels.forEach((tunnel: any) => {
+    host.tunnels.forEach((tunnel) => {
       const ip = stripCIDR(tunnel.tunnel_ip);
       ips.push({ ip, label: `Tunnel ${tunnel.tunnel_name} (${ip} → ${tunnel.remote_ip})` });
     });
@@ -170,8 +189,8 @@ export const getAllIPs = (host: any): IPOption[] => {
 /**
  * HPing preset configurations for different attack scenarios
  */
-export const applyHpingPreset = (preset: string, currentParams: any) => {
-  const updates = { ...currentParams, preset };
+export const applyHpingPreset = <P extends { preset: string }>(preset: string, currentParams: P): P => {
+  const updates: P = { ...currentParams, preset };
 
   switch (preset) {
     case "SYN Flood":
@@ -198,21 +217,53 @@ export const applyHpingPreset = (preset: string, currentParams: any) => {
 /**
  * Builds test parameters based on tool type and options
  */
+export interface HpingToolParams {
+  protocol: string;
+  count: number;
+  flood: boolean;
+  verbose: boolean;
+  frag: boolean;
+  syn: boolean;
+  ttl: number;
+  interval: string;
+  data: number;
+  randSource: boolean;
+  sourcePort: number;
+  destPort: number;
+  firewallId: number;
+}
+
+export interface CurlToolParams {
+  path: string;
+  method: string;
+  resolve: string;
+  interface: string;
+  count: number;
+  sleep: string;
+  caCert: string;
+  header: string;
+  dataBinary: string;
+  verbose: boolean;
+  showHeaders: boolean;
+  veryVerbose: boolean;
+  insecure: boolean;
+}
+
 export const buildToolOptions = (
   tool: string,
-  pingParams: any,
-  traceParams: any,
-  iperfParams: any,
-  hpingParams: any,
-  curlParams: any,
-): Record<string, any> => {
+  pingParams: object,
+  traceParams: object,
+  iperfParams: object,
+  hpingParams: HpingToolParams,
+  curlParams: CurlToolParams,
+): Record<string, unknown> => {
   switch (tool) {
     case "ping":
-      return pingParams;
+      return { ...pingParams };
     case "traceroute":
-      return traceParams;
+      return { ...traceParams };
     case "iperf":
-      return iperfParams;
+      return { ...iperfParams };
     case "hping":
       return {
         protocol: hpingParams.protocol,

@@ -69,7 +69,7 @@ class NetFlowService {
           storage_retention_days: 7,
         },
       };
-    } catch (error) {
+    } catch {
       // Return empty data structure on error
       return {
         records: [],
@@ -98,7 +98,7 @@ class NetFlowService {
     }
   }
 
-  async getNetFlowRecords(filter?: NetFlowFilter, clientUrl?: string): Promise<NetFlowRecord[]> {
+  async getNetFlowRecords(filter?: NetFlowFilter, _clientUrl?: string): Promise<NetFlowRecord[]> {
     const params = new URLSearchParams();
     if (filter) {
       if (filter.limit) params.append("limit", String(filter.limit));
@@ -113,14 +113,14 @@ class NetFlowService {
     return response.flows || [];
   }
 
-  async getNetFlowStats(clientUrl?: string): Promise<NetFlowStats> {
+  async getNetFlowStats(_clientUrl?: string): Promise<NetFlowStats> {
     const url = this.getProxiedUrl("netflow/stats");
     return fetchWrapper<NetFlowStats>(url);
   }
 
   async getNetFlowExporters(clientUrl?: string): Promise<NetFlowExporter[]> {
     // The exporters info comes from stats endpoint
-    const stats = await this.getNetFlowStats(clientUrl);
+    await this.getNetFlowStats(clientUrl);
     const exporters: NetFlowExporter[] = [];
 
     // Convert stats.exporters format to NetFlowExporter array
@@ -128,43 +128,12 @@ class NetFlowService {
     return exporters;
   }
 
-  async getNetFlowAlerts(clientUrl?: string): Promise<NetFlowAlert[]> {
+  async getNetFlowAlerts(_clientUrl?: string): Promise<NetFlowAlert[]> {
     // Alerts may not be available in basic NetFlow setup
     return [];
   }
 
-  async getTriggeredEvents(limit: number = 50, clientUrl?: string, suppressLogs: boolean = true): Promise<any[]> {
-    const url = this.getProxiedUrl("netflow/triggered_events");
-    const urlWithParams = `${url}?limit=${limit}`;
-    const response = await fetchWrapper<{ events: any[] }>(urlWithParams, { suppressLogs });
-    return response.events || [];
-  }
-
-  async getTopTalkers(limit: number = 10, metric: string = "bytes", clientUrl?: string): Promise<any[]> {
-    try {
-      const url = this.getProxiedUrl("netflow/top_talkers");
-      const urlWithParams = `${url}?limit=${limit}&metric=${metric}`;
-      const response = await fetchWrapper<{ talkers: any[] }>(urlWithParams);
-      return response.talkers || [];
-    } catch (error) {
-      console.error("Failed to fetch top talkers:", error);
-      return [];
-    }
-  }
-
-  async getConversations(limit: number = 10, clientUrl?: string): Promise<any[]> {
-    try {
-      const url = this.getProxiedUrl("netflow/conversations");
-      const urlWithParams = `${url}?limit=${limit}`;
-      const response = await fetchWrapper<{ conversations: any[] }>(urlWithParams);
-      return response.conversations || [];
-    } catch (error) {
-      console.error("Failed to fetch conversations:", error);
-      return [];
-    }
-  }
-
-  async getNetFlowCollectorConfig(clientUrl?: string): Promise<NetFlowCollectorConfig> {
+  async getNetFlowCollectorConfig(_clientUrl?: string): Promise<NetFlowCollectorConfig> {
     // Config endpoint may not exist, return defaults
     return {
       enabled: true,
@@ -362,22 +331,24 @@ class NetFlowService {
     clientUrls: string[],
     filter?: NetFlowFilter,
   ): Promise<Record<string, NetFlowData | Error>> {
-    const promises = clientUrls.map(async (url) => {
-      try {
-        const data = await this.getNetFlowData(url, filter);
-        return { url, data };
-      } catch (error) {
-        return { url, error };
-      }
-    });
+    const promises = clientUrls.map(
+      async (url): Promise<{ url: string; data: NetFlowData } | { url: string; error: Error }> => {
+        try {
+          const data = await this.getNetFlowData(url, filter);
+          return { url, data };
+        } catch (error) {
+          return { url, error: error instanceof Error ? error : new Error(String(error)) };
+        }
+      },
+    );
 
     const results = await Promise.allSettled(promises);
     const aggregated: Record<string, NetFlowData | Error> = {};
 
     results.forEach((result) => {
       if (result.status === "fulfilled") {
-        const { url, data, error } = result.value as any;
-        aggregated[url] = error || data;
+        const value = result.value;
+        aggregated[value.url] = "error" in value ? value.error : value.data;
       }
     });
 

@@ -2,6 +2,12 @@ import { createAsyncThunk } from "@reduxjs/toolkit";
 import { labManagerService } from "./labManagerService";
 import type { LabDaemon, LabHost, ExecCommandResult } from "./labManagerService";
 import { fetchSingleHostData } from "../../store/labManagerSlice";
+import type { LabManagerState } from "../../store/labManagerSlice";
+
+// getState is untyped in these thunks because importing RootState from the store would be a type
+// cycle; this helper is the single narrowing point for the slice's own state.
+const findManagedHost = (getState: () => unknown, hostId: string) =>
+  (getState() as { labManager: LabManagerState }).labManager.managedHosts.find((h) => h.id === hostId);
 
 /**
  * Async thunks for Lab Manager mutation operations
@@ -23,8 +29,7 @@ export const createDaemon = createAsyncThunk<
   { rejectValue: string }
 >("labManager/createDaemon", async ({ hostId, config }, { getState, dispatch, rejectWithValue }) => {
   try {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+    const host = findManagedHost(getState, hostId);
 
     if (!host || !host.url) {
       return rejectWithValue("Host not found or invalid URL");
@@ -52,8 +57,7 @@ export const updateDaemon = createAsyncThunk<
   { rejectValue: string }
 >("labManager/updateDaemon", async ({ hostId, daemonId, config }, { getState, dispatch, rejectWithValue }) => {
   try {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+    const host = findManagedHost(getState, hostId);
 
     if (!host || !host.url) {
       return rejectWithValue("Host not found or invalid URL");
@@ -80,8 +84,7 @@ export const deleteDaemon = createAsyncThunk<
   { rejectValue: string }
 >("labManager/deleteDaemon", async ({ hostId, daemonId }, { getState, dispatch, rejectWithValue }) => {
   try {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+    const host = findManagedHost(getState, hostId);
 
     if (!host || !host.url) {
       return rejectWithValue("Host not found or invalid URL");
@@ -113,8 +116,7 @@ export const createLabHost = createAsyncThunk<
   { rejectValue: string }
 >("labManager/createLabHost", async ({ hostId, config }, { getState, dispatch, rejectWithValue }) => {
   try {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+    const host = findManagedHost(getState, hostId);
 
     if (!host || !host.url) {
       return rejectWithValue("Host not found or invalid URL");
@@ -141,8 +143,7 @@ export const deleteLabHost = createAsyncThunk<
   { rejectValue: string }
 >("labManager/deleteLabHost", async ({ hostId, labHostId }, { getState, dispatch, rejectWithValue }) => {
   try {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+    const host = findManagedHost(getState, hostId);
 
     if (!host || !host.url) {
       return rejectWithValue("Host not found or invalid URL");
@@ -171,8 +172,7 @@ export const execCommand = createAsyncThunk<
   { rejectValue: string }
 >("labManager/execCommand", async ({ hostId, containerId, command }, { getState, rejectWithValue }) => {
   try {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+    const host = findManagedHost(getState, hostId);
 
     if (!host || !host.url) {
       return rejectWithValue("Host not found or invalid URL");
@@ -197,8 +197,7 @@ export const associateNetwork = createAsyncThunk<
   "labManager/associateNetwork",
   async ({ hostId, containerId, networkName }, { getState, dispatch, rejectWithValue }) => {
     try {
-      const state = getState() as any;
-      const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+      const host = findManagedHost(getState, hostId);
 
       if (!host || !host.url) {
         return rejectWithValue("Host not found or invalid URL");
@@ -223,8 +222,7 @@ export const restoreLab = createAsyncThunk<
   { rejectValue: string }
 >("labManager/restoreLab", async ({ hostId }, { getState, dispatch, rejectWithValue }) => {
   try {
-    const state = getState() as any;
-    const host = state.labManager.managedHosts.find((h: any) => h.id === hostId);
+    const host = findManagedHost(getState, hostId);
 
     if (!host || !host.url) {
       return rejectWithValue("Host not found or invalid URL");

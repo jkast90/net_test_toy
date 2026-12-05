@@ -8,7 +8,7 @@ export interface TopologyNode {
   type: "daemon" | "host" | "network";
   label: string;
   position: Position;
-  data: any;
+  data: Record<string, unknown>;
   asn?: number;
   color?: string;
 }

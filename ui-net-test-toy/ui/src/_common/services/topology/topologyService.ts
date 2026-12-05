@@ -11,7 +11,6 @@ import {
   Daemon,
   Host,
   BGPPeer,
-  BGPRoute,
   GRETunnel,
   ManagedHost,
   TopologyTemplate,
@@ -22,6 +21,11 @@ import {
   UnifiedNode,
   BGPSession,
   GRELink,
+  TopologyNode,
+  TopologyLink,
+  RouteAdvertisement,
+  TopologyTrigger,
+  LabTopologyResponse,
 } from "./types";
 
 class TopologyService {
@@ -55,7 +59,7 @@ class TopologyService {
     try {
       const response = await fetchWrapper<{ active: Topology | null }>(this.getUrl("/topologies/active", hostUrl));
       return response.active || null;
-    } catch (error) {
+    } catch {
       // No active topology
       return null;
     }
@@ -179,11 +183,11 @@ class TopologyService {
 
   // Lab topology operations
   async getLabTopology(hostUrl?: string): Promise<TopologyLayout> {
-    const response = await fetchWrapper<any>(this.getUrl("/lab/topology", hostUrl));
+    const response = await fetchWrapper<LabTopologyResponse>(this.getUrl("/lab/topology", hostUrl));
 
     // Convert to TopologyLayout format
-    const nodes: any[] = [];
-    const links: any[] = [];
+    const nodes: TopologyNode[] = [];
+    const links: TopologyLink[] = [];
 
     // Add network nodes
     if (response.networks) {
@@ -579,9 +583,9 @@ class TopologyService {
     }
   }
 
-  async testGreTunnel(id: number, hostUrl?: string): Promise<TopologyMutationResult<any>> {
+  async testGreTunnel(id: number, hostUrl?: string): Promise<TopologyMutationResult> {
     try {
-      const result = await fetchWrapper<any>(this.getUrl(`/gre-tunnels/${id}/test`, hostUrl), { method: "POST" });
+      const result = await fetchWrapper<unknown>(this.getUrl(`/gre-tunnels/${id}/test`, hostUrl), { method: "POST" });
 
       return {
         success: true,
@@ -688,7 +692,7 @@ class TopologyService {
     hostUrl?: string,
   ): Promise<TopologyMutationResult<UnifiedNode>> {
     try {
-      const result = await fetchWrapper<any>(this.getUrl(`/topologies/${topologyName}/nodes`, hostUrl), {
+      const result = await fetchWrapper<UnifiedNode>(this.getUrl(`/topologies/${topologyName}/nodes`, hostUrl), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(node),
@@ -862,7 +866,7 @@ class TopologyService {
     hostUrl?: string,
   ): Promise<TopologyMutationResult<BGPSession>> {
     try {
-      const result = await fetchWrapper<any>(this.getUrl(`/topologies/${topologyName}/bgp/sessions`, hostUrl), {
+      const result = await fetchWrapper<BGPSession>(this.getUrl(`/topologies/${topologyName}/bgp/sessions`, hostUrl), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(session),
@@ -1008,7 +1012,7 @@ class TopologyService {
     hostUrl?: string,
   ): Promise<TopologyMutationResult<GRELink>> {
     try {
-      const result = await fetchWrapper<any>(this.getUrl(`/topologies/${topologyName}/gre/links`, hostUrl), {
+      const result = await fetchWrapper<GRELink>(this.getUrl(`/topologies/${topologyName}/gre/links`, hostUrl), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(link),
@@ -1481,13 +1485,16 @@ class TopologyService {
       as_path?: string;
     },
     hostUrl?: string,
-  ): Promise<TopologyMutationResult<any>> {
+  ): Promise<TopologyMutationResult<RouteAdvertisement>> {
     try {
-      const result = await fetchWrapper<any>(this.getUrl(`/topologies/${topologyName}/route-advertisements`, hostUrl), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(advertisement),
-      });
+      const result = await fetchWrapper<RouteAdvertisement>(
+        this.getUrl(`/topologies/${topologyName}/route-advertisements`, hostUrl),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(advertisement),
+        },
+      );
 
       return {
         success: true,
@@ -1503,8 +1510,10 @@ class TopologyService {
     }
   }
 
-  async getRouteAdvertisements(topologyName: string, hostUrl?: string): Promise<any[]> {
-    const result = await fetchWrapper<any>(this.getUrl(`/topologies/${topologyName}/route-advertisements`, hostUrl));
+  async getRouteAdvertisements(topologyName: string, hostUrl?: string): Promise<RouteAdvertisement[]> {
+    const result = await fetchWrapper<{ route_advertisements?: RouteAdvertisement[] }>(
+      this.getUrl(`/topologies/${topologyName}/route-advertisements`, hostUrl),
+    );
     return result.route_advertisements || [];
   }
 
@@ -1550,9 +1559,9 @@ class TopologyService {
       rate_limit_kbps?: string;
     },
     hostUrl?: string,
-  ): Promise<TopologyMutationResult<any>> {
+  ): Promise<TopologyMutationResult<TopologyTrigger>> {
     try {
-      const result = await fetchWrapper<any>(this.getUrl(`/topologies/${topologyName}/triggers`, hostUrl), {
+      const result = await fetchWrapper<TopologyTrigger>(this.getUrl(`/topologies/${topologyName}/triggers`, hostUrl), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(trigger),
@@ -1572,8 +1581,10 @@ class TopologyService {
     }
   }
 
-  async getTriggers(topologyName: string, hostUrl?: string): Promise<any[]> {
-    const result = await fetchWrapper<any>(this.getUrl(`/topologies/${topologyName}/triggers`, hostUrl));
+  async getTriggers(topologyName: string, hostUrl?: string): Promise<TopologyTrigger[]> {
+    const result = await fetchWrapper<{ triggers?: TopologyTrigger[] }>(
+      this.getUrl(`/topologies/${topologyName}/triggers`, hostUrl),
+    );
     return result.triggers || [];
   }
 
@@ -1618,7 +1629,7 @@ class TopologyService {
       hostUrls.map(async (url) => {
         try {
           results[url] = await this.getTopologies(url);
-        } catch (error) {
+        } catch {
           results[url] = [];
         }
       }),
@@ -1634,7 +1645,7 @@ class TopologyService {
       hostUrls.map(async (url) => {
         try {
           results[url] = await this.getLabTopology(url);
-        } catch (error) {
+        } catch {
           results[url] = { nodes: [], links: [] };
         }
       }),

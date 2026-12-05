@@ -29,13 +29,25 @@ export const netstreamApi = {
   // Add stub methods as needed
 };
 
+export interface Profile {
+  email: string;
+  first_name: string;
+  last_name: string;
+}
+
 export const profilesApi = {
-  // Add stub methods as needed
+  // Not implemented yet: callers treat a rejection as "could not check the profile".
+  getByEmail: async (_email: string): Promise<Profile> => {
+    throw new Error("profilesApi.getByEmail is not implemented");
+  },
+  create: async (_profile: Profile): Promise<Profile> => {
+    throw new Error("profilesApi.create is not implemented");
+  },
 };
 
 export const bugReportsApi = {
   // Add stub methods as needed
-  create: async (data: any) => {
+  create: async (data: unknown) => {
     console.log("Bug report:", data);
     return { success: true };
   },

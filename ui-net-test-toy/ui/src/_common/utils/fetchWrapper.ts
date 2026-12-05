@@ -29,7 +29,7 @@ interface FetchOptions extends RequestInit {
  * Centralized fetch wrapper that all API calls must use
  * Provides consistent error handling and logging
  */
-export async function fetchWrapper<T = any>(url: string, options: FetchOptions = {}): Promise<T> {
+export async function fetchWrapper<T = unknown>(url: string, options: FetchOptions = {}): Promise<T> {
   const startTime = Date.now();
 
   // Set up timeout with AbortController
@@ -51,7 +51,7 @@ export async function fetchWrapper<T = any>(url: string, options: FetchOptions =
   };
 
   // Extract endpoint from URL (path after domain)
-  const endpoint = url.replace(/^https?:\/\/[^\/]+/, "");
+  const endpoint = url.replace(/^https?:\/\/[^/]+/, "");
 
   // console.log(`[fetchWrapper] ${config.method || 'GET'} ${url}`, options.body ? JSON.parse(options.body as string) : undefined);
 
@@ -66,7 +66,9 @@ export async function fetchWrapper<T = any>(url: string, options: FetchOptions =
       try {
         const text = await response.text();
         if (text) errMsg = text;
-      } catch {}
+      } catch {
+        // body unreadable: fall back to the status text
+      }
 
       // Log failed API call
       if (!options.suppressLogs) {
@@ -134,7 +136,7 @@ export async function fetchWrapper<T = any>(url: string, options: FetchOptions =
 
     // read as text first, then parse only if non-empty (default JSON handling)
     const text = await response.text();
-    const responseData = text ? JSON.parse(text) : null;
+    const responseData: unknown = text ? JSON.parse(text) : null;
 
     // Log successful API call
     if (!options.suppressLogs) {
@@ -151,7 +153,8 @@ export async function fetchWrapper<T = any>(url: string, options: FetchOptions =
       });
     }
 
-    return responseData;
+    // JSON.parse is the untyped boundary: callers declare the expected shape via T
+    return responseData as T;
   } catch (err) {
     clearTimeout(timeoutId);
     const duration = Date.now() - startTime;

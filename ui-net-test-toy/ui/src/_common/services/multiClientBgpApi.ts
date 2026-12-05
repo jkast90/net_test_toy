@@ -1,6 +1,6 @@
 // Multi-client BGP API service
 import { UnifiedClient, DaemonConfig } from "../store/connectionSlice";
-import { RouteAttributes, NeighborAttributes, FlowSpecRule } from "./bgpApi";
+import { RouteAttributes, NeighborAttributes, FlowSpecRule, Route } from "./bgpApi";
 import { fetchWrapper } from "../utils/fetchWrapper";
 
 export interface ClientDaemonPair {
@@ -16,8 +16,8 @@ export interface AggregatedNeighbor {
   description?: string;
   uptime_str?: string;
   admin_shutdown?: boolean;
-  received_routes?: any[];
-  advertised_routes?: any[];
+  received_routes?: Route[];
+  advertised_routes?: Route[];
   // Metadata
   clientId: string;
   clientName: string;
@@ -32,11 +32,15 @@ export interface AggregatedRoute {
   med?: number;
   local_pref?: number;
   communities?: string[];
+  rpki_validation?: string;
+  rpki_reason?: string;
   // Metadata
   clientId: string;
   clientName: string;
   backend: DaemonConfig["type"];
 }
+
+type AggregationMetadata = "clientId" | "clientName" | "backend";
 
 /**
  * Build URL for a client's daemon endpoint
@@ -82,10 +86,10 @@ export async function fetchAggregatedNeighbors(pairs: ClientDaemonPair[]): Promi
     bgpPairs.map(async ({ client, daemon }) => {
       try {
         const url = buildUrl(client, daemon, `/neighbor?backend=${daemon.type}`);
-        const data = await fetchWrapper(url);
+        const data = await fetchWrapper<{ neighbors?: Array<Omit<AggregatedNeighbor, AggregationMetadata>> }>(url);
         const neighbors = data.neighbors || [];
 
-        neighbors.forEach((neighbor: any) => {
+        neighbors.forEach((neighbor) => {
           results.push({
             ...neighbor,
             clientId: client.id,
@@ -115,10 +119,10 @@ export async function fetchAggregatedRoutes(pairs: ClientDaemonPair[]): Promise<
     bgpPairs.map(async ({ client, daemon }) => {
       try {
         const url = buildUrl(client, daemon, `/route?backend=${daemon.type}`);
-        const data = await fetchWrapper(url);
+        const data = await fetchWrapper<{ routes?: Array<Omit<AggregatedRoute, AggregationMetadata>> }>(url);
         const routes = data.routes || [];
 
-        routes.forEach((route: any) => {
+        routes.forEach((route) => {
           results.push({
             ...route,
             clientId: client.id,

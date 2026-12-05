@@ -176,7 +176,7 @@ export class CacheManager {
           const stored = localStorage.getItem(key);
           if (stored) {
             try {
-              const entry: CacheEntry<any> = JSON.parse(stored);
+              const entry: CacheEntry<unknown> = JSON.parse(stored);
               const age = Date.now() - entry.timestamp;
 
               // Remove entries older than 7 days regardless of TTL
@@ -336,7 +336,7 @@ export class CacheManager {
 
     // Enter cached mode after 3 consecutive failures or if last success was > 30 seconds ago
     const shouldEnterCachedMode =
-      failedRequests >= 3 || (this.status.lastApiSuccess && Date.now() - this.status.lastApiSuccess > 30000);
+      failedRequests >= 3 || Boolean(this.status.lastApiSuccess && Date.now() - this.status.lastApiSuccess > 30000);
 
     this.updateStatus({
       isCachedMode: shouldEnterCachedMode,

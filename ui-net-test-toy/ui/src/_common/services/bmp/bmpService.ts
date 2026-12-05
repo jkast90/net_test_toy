@@ -12,7 +12,6 @@ import {
   BMPPeer,
   BMPRoute,
   BMPFlowSpecRule,
-  BMPFilter,
   BMPStats,
   BMPMessage,
   BMPServerConfig,
