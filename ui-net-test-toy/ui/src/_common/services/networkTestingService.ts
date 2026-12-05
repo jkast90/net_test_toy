@@ -234,6 +234,23 @@ class NetworkTestingService {
     });
   }
 
+  /**
+   * Close a WebSocket the page no longer wants. A socket that is still connecting is closed once it opens (closing
+   * it earlier makes the browser log "closed before the connection is established"), and its handlers are dropped
+   * so that a late error or message of a socket nobody listens to is not reported.
+   */
+  closeQuietly(ws: WebSocket): void {
+    ws.onmessage = null;
+    ws.onerror = null;
+    ws.onclose = null;
+    if (ws.readyState === WebSocket.CONNECTING) {
+      ws.onopen = () => ws.close();
+    } else {
+      ws.onopen = null;
+      ws.close();
+    }
+  }
+
   // Close a specific WebSocket connection
   closeWebSocket(wsUrl: string): void {
     const ws = this.activeWebSockets.get(wsUrl);
