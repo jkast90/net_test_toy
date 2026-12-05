@@ -234,6 +234,16 @@ class SchemaManager:
                 cursor.execute("ALTER TABLE networks ADD COLUMN parent_interface TEXT")
                 self.conn.commit()
 
+            # Migration 21: desired_state on daemons and hosts. 'present' = a container should exist for the
+            # definition, 'absent' = the definition is kept but its container was torn down.
+            for table in ("daemons", "hosts"):
+                cursor.execute(f"PRAGMA table_info({table})")
+                columns = [col[1] for col in cursor.fetchall()]
+                if "desired_state" not in columns and "name" in columns:
+                    logger.info(f"Running migration: Adding desired_state column to {table} table")
+                    cursor.execute(f"ALTER TABLE {table} ADD COLUMN desired_state TEXT DEFAULT 'present'")
+                    self.conn.commit()
+
         except Exception as e:
             logger.error(f"Migration failed: {e}")
             # Don't raise - continue with table creation
@@ -340,6 +350,7 @@ class SchemaManager:
                 docker_id TEXT,
                 docker_image TEXT,
                 status TEXT DEFAULT 'created',
+                desired_state TEXT DEFAULT 'present',
                 map_x REAL,
                 map_y REAL,
                 color TEXT,
@@ -374,6 +385,7 @@ class SchemaManager:
                 loopback_network TEXT DEFAULT '24',
                 docker_id TEXT,
                 status TEXT DEFAULT 'created',
+                desired_state TEXT DEFAULT 'present',
                 map_x REAL,
                 map_y REAL,
                 color TEXT,

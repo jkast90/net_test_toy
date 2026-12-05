@@ -67,6 +67,8 @@ class TopologyManager(BaseManager):
     def teardown_topology(self, topology_name: str) -> dict[str, Any]:
         """
         Teardown a topology by stopping and removing all its containers and networks.
+        The definition stays in the database (daemons and hosts are marked desired_state 'absent'), so the topology
+        can be stood up again; deleting a topology is DELETE /topologies/{name}.
         Returns a summary of what was torn down.
         """
         logger.info(f"[TopologyManager] Tearing down topology '{topology_name}'...")
@@ -88,11 +90,11 @@ class TopologyManager(BaseManager):
                         results["hosts_removed"].append(host["name"])
                         logger.info(f"Removed host container: {host['name']}")
                     except docker.errors.NotFound:
-                        logger.info(f"Host container '{host['name']}' not found in Docker, removing from DB only")
+                        logger.info(f"Host container '{host['name']}' not found in Docker, nothing to remove")
                         results["hosts_removed"].append(host["name"])
 
-                    # Remove from database
-                    self.db.delete_host(host["name"])
+                    # Keep the definition, mark it as having no container
+                    self.db.set_host_desired_state(host["name"], "absent")
                 except Exception as e:
                     logger.error(f"Failed to remove host '{host['name']}': {e}")
                     results["errors"].append({"type": "host", "name": host["name"], "error": str(e)})
@@ -111,11 +113,11 @@ class TopologyManager(BaseManager):
                         results["daemons_removed"].append(daemon["name"])
                         logger.info(f"Removed daemon container: {daemon['name']}")
                     except docker.errors.NotFound:
-                        logger.info(f"Daemon container '{daemon['name']}' not found in Docker, removing from DB only")
+                        logger.info(f"Daemon container '{daemon['name']}' not found in Docker, nothing to remove")
                         results["daemons_removed"].append(daemon["name"])
 
-                    # Remove from database
-                    self.db.delete_daemon(daemon["name"])
+                    # Keep the definition, mark it as having no container
+                    self.db.set_daemon_desired_state(daemon["name"], "absent")
                 except Exception as e:
                     logger.error(f"Failed to remove daemon '{daemon['name']}': {e}")
                     results["errors"].append({"type": "daemon", "name": daemon["name"], "error": str(e)})
@@ -147,11 +149,10 @@ class TopologyManager(BaseManager):
                         results["networks_removed"].append(network["name"])
                         logger.info(f"Removed network: {network['name']}")
                     except docker.errors.NotFound:
-                        logger.info(f"Network '{network['name']}' not found in Docker, removing from DB only")
+                        logger.info(f"Network '{network['name']}' not found in Docker, nothing to remove")
                         results["networks_removed"].append(network["name"])
 
-                    # Remove from database
-                    self.db.delete_network(network["name"])
+                    # The network definition stays in the database
                 except Exception as e:
                     logger.error(f"Failed to remove network '{network['name']}': {e}")
                     results["errors"].append({"type": "network", "name": network["name"], "error": str(e)})
@@ -347,6 +348,7 @@ class TopologyManager(BaseManager):
                     # Start container
                     container.start()
                     results["daemons_created"].append(daemon["name"])
+                    self.db.set_daemon_desired_state(daemon["name"], "present")
                     logger.info(f"Created daemon: {daemon['name']}")
 
                 except Exception as e:
@@ -474,6 +476,7 @@ class TopologyManager(BaseManager):
                     # Start container
                     container.start()
                     results["hosts_created"].append(host["name"])
+                    self.db.set_host_desired_state(host["name"], "present")
                     logger.info(f"Created host: {host['name']}")
 
                 except Exception as e:
