@@ -14,3 +14,13 @@ docker_base/gobgp-base/PyGoBGP
 
 # Logs
 *.log
+
+# Local certificates and environment files: this repo is public, so none is committed.
+# ssl/make-dev-certs.sh writes the first; copy ui/.env.example for the second.
+ui-net-test-toy/ssl/*.pem
+ui-net-test-toy/ssl/*.crt
+ui-net-test-toy/ssl/*.key
+ui-net-test-toy/ssl/*.csr
+ui-net-test-toy/ssl/ca/
+.env.local
+.env.production
