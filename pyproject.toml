@@ -52,6 +52,8 @@ extend-immutable-calls = [
 "api-container/**" = ["N999"]
 "api-monitoring/**" = ["N999"]
 "api-routing/**" = ["N999"]
+# Live test ids start with the parity-matrix row they prove (test_N6_..., test_C1_...), which are upper case.
+"api-container/tests/live/**" = ["N802"]
 # The traceroute tool's API field is "maxHops": the UI sends it and
 # tool_runner reads it by that name, so the wire name cannot be renamed.
 "api-netknight/netknight/models.py" = ["N815"]
@@ -118,3 +120,4 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # Zero warnings: a warning in a test run is a failure.
 filterwarnings = ["error"]
+markers = ["live: needs the lab host and a running stack (NTT_LIVE=1); skipped everywhere else"]
