@@ -5,7 +5,8 @@ WORKDIR /app
 
 # Install dependencies
 COPY package.json yarn.lock .yarnrc.yml ./
-RUN corepack enable && yarn install --immutable
+# Node 26 ships without corepack: install it (pinned), then enable the Yarn 4 shim.
+RUN npm install -g corepack@0.29.4 && corepack enable && yarn install --immutable
 
 # Copy application code (the rest is mounted as volume for hot reload)
 COPY . .
