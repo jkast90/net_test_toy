@@ -267,7 +267,7 @@ export const useNetworkTesting = () => {
 
     // Close existing monitor WebSocket if any
     if (activeMonitorWsRef.current) {
-      activeMonitorWsRef.current.close();
+      networkTestingService.closeQuietly(activeMonitorWsRef.current);
     }
 
     activeMonitorWsRef.current = networkTestingService.monitorActiveTests(
@@ -286,7 +286,7 @@ export const useNetworkTesting = () => {
   // Stop monitoring active tests
   const stopMonitoringActiveTests = useCallback(() => {
     if (activeMonitorWsRef.current) {
-      activeMonitorWsRef.current.close();
+      networkTestingService.closeQuietly(activeMonitorWsRef.current);
       activeMonitorWsRef.current = null;
     }
   }, []);
