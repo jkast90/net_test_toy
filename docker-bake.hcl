@@ -2,7 +2,7 @@
 # Usage: docker buildx bake
 
 group "default" {
-  targets = ["python-base", "bullseye-base", "gobgp-unified", "frr-unified", "exabgp-unified", "host-netknight", "container-manager", "monitoring"]
+  targets = ["python-base", "bullseye-base", "gobgp-unified", "frr-unified", "exabgp-unified", "host-netknight", "netflow-tap", "container-manager", "monitoring"]
 }
 
 group "base" {
@@ -10,7 +10,7 @@ group "base" {
 }
 
 group "daemons" {
-  targets = ["gobgp-unified", "frr-unified", "exabgp-unified", "host-netknight"]
+  targets = ["gobgp-unified", "frr-unified", "exabgp-unified", "host-netknight", "netflow-tap"]
 }
 
 group "services" {
@@ -65,6 +65,13 @@ target "host-netknight" {
   contexts = {
     python-base = "target:python-base"
   }
+}
+
+# NetFlow tap: the sidecar that exports flows for a node's interface (a containerlab node or a Docker-run container)
+target "netflow-tap" {
+  context = "./netflow-tap"
+  dockerfile = "Dockerfile"
+  tags = ["netflow-tap:latest"]
 }
 
 # Service images

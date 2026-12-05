@@ -1,0 +1,18 @@
+# Override that runs the container manager with the containerlab topology backend (docs/containerlab.md):
+#
+#   TOPOLOGY_BACKEND=containerlab make up
+#   docker compose -f docker-compose.yml -f docker-compose.containerlab.yml up -d
+#
+# The manager writes topology files under NTT_LABS_DIR and starts containerlab through a runner container (the
+# docker.sock it already has), so the directory is mounted at the same absolute path in the manager, in the runner
+# and on the host: bind sources in a topology file are host paths as the Docker daemon sees them. Linux hosts only
+# (containerlab needs a Linux kernel); `make lab-host` prepares the host and `scripts/clab-doctor.sh` checks it.
+services:
+  container-manager:
+    environment:
+      - TOPOLOGY_BACKEND=containerlab
+      - NTT_LABS_DIR=${NTT_LABS_DIR:-/srv/ntt/labs}
+      - CLAB_VERSION=${CLAB_VERSION:-0.83.0}
+      - CLAB_RUNNER_IMAGE=${CLAB_RUNNER_IMAGE:-ghcr.io/srl-labs/clab:0.83.0}
+    volumes:
+      - ${NTT_LABS_DIR:-/srv/ntt/labs}:${NTT_LABS_DIR:-/srv/ntt/labs}

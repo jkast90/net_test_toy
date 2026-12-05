@@ -70,6 +70,13 @@ services:
         condition: service_completed_successfully
     command: ["true"]
 
+  _netflow-tap:
+    image: netflow-tap:latest
+    build:
+      context: ./netflow-tap
+      dockerfile: Dockerfile
+    command: ["true"]
+
   ##################################################
   # Monitoring API (Unified BMP + NetFlow)
   ##################################################
