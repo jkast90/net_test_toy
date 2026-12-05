@@ -364,6 +364,10 @@ class ContainerManager:
         """Teardown a topology"""
         return self.topology_manager.teardown_topology(topology_name)
 
+    def delete_topology(self, topology_name: str) -> dict[str, Any]:
+        """Tear a topology's lab down and delete it"""
+        return self.topology_manager.delete_topology(topology_name)
+
     def stop_topology(self, topology_name: str) -> dict[str, Any]:
         """Stop a topology (stop containers but keep in topology)"""
         return self.topology_manager.stop_topology(topology_name)

@@ -417,6 +417,10 @@ class DockerBackend:
                 logger.error(f"Failed to stop daemon '{daemon['name']}': {e}")
                 results["errors"].append({"type": "daemon", "name": daemon["name"], "error": str(e)})
 
+    def purge(self, topology_name: str) -> None:
+        """Nothing outside the database: teardown removed the containers and networks."""
+        return None
+
     # -- per-node hooks: None / False means "use the manager's Docker code" ---------------------------------------
 
     owns_wiring = False

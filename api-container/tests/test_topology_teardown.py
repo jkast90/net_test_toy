@@ -9,6 +9,7 @@ from typing import Any
 
 import docker
 import pytest
+from fastapi import HTTPException
 
 pytestmark = pytest.mark.usefixtures("app_module")
 
@@ -113,3 +114,40 @@ def test_teardown_never_removes_the_management_network(db: Any) -> None:
     result = load("managers.topology_manager").TopologyManager(client, db).teardown_topology("lab1")
     assert result["networks_removed"] == ["transit"]
     assert "remove" in transit.calls and mgmt.calls == []
+
+
+def test_deleting_a_topology_removes_its_containers_and_networks_then_the_rows(db: Any) -> None:
+    """F-9 on the Docker backend: DELETE /topologies/{name} left the containers running."""
+    containers = {"gobgp1": Removable(), "host1": Removable()}
+    network = Removable()
+    client = SimpleNamespace(containers=FakeByName(containers), networks=FakeByName({"transit": network}))
+    manager = load("managers.topology_manager").TopologyManager(client, db)
+
+    assert manager.delete_topology("lab1") == {"message": "Topology 'lab1' deleted"}
+
+    assert "remove" in containers["gobgp1"].calls and "remove" in containers["host1"].calls
+    assert "remove" in network.calls
+    assert db.get_topology("lab1") is None
+    assert db.get_daemon("gobgp1") is None and db.get_host("host1") is None
+
+
+def test_a_topology_whose_containers_cannot_be_removed_is_not_deleted(db: Any) -> None:
+    class Stuck(Removable):
+        def remove(self, force: bool = False) -> None:
+            raise docker.errors.APIError("device busy")
+
+    client = SimpleNamespace(
+        containers=FakeByName({"gobgp1": Stuck(), "host1": Removable()}),
+        networks=FakeByName({"transit": Removable()}),
+    )
+    manager = load("managers.topology_manager").TopologyManager(client, db)
+    with pytest.raises(HTTPException) as caught:
+        manager.delete_topology("lab1")
+    assert caught.value.status_code == 502 and "gobgp1" in caught.value.detail
+    assert db.get_topology("lab1") is not None and db.get_daemon("gobgp1") is not None
+
+
+def test_deleting_an_unknown_topology_is_still_ok(db: Any) -> None:
+    client = SimpleNamespace(containers=FakeByName({}), networks=FakeByName({}))
+    manager = load("managers.topology_manager").TopologyManager(client, db)
+    assert manager.delete_topology("nope") == {"message": "Topology 'nope' deleted"}

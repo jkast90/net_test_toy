@@ -44,6 +44,9 @@ class ClabRunner(Protocol):
     def run(self, args: list[str], *, workdir: str, timeout: float = 300) -> RunResult:
         """Run ``containerlab <args>`` with workdir as the current directory."""
 
+    def remove_tree(self, path: str, *, timeout: float = 120) -> RunResult:
+        """Remove a directory containerlab wrote (as root) under the lab directory."""
+
 
 class EphemeralContainerRunner:
     """Starts the clab image per call (R1)."""
@@ -59,15 +62,25 @@ class EphemeralContainerRunner:
             "/var/run/netns": {"bind": "/var/run/netns", "mode": "rw"},
             self.labs_dir: {"bind": self.labs_dir, "mode": "rw"},
         }
-        command = ["containerlab", *args]
+        return self._start(["containerlab", *args], workdir, volumes, timeout, host_access=True)
+
+    def remove_tree(self, path: str, *, timeout: float = 120) -> RunResult:
+        """containerlab writes the lab directory as root, so the manager removes it the way containerlab ran: in a
+        short-lived container of the same image with only the lab directory mounted."""
+        volumes = {self.labs_dir: {"bind": self.labs_dir, "mode": "rw"}}
+        return self._start(["rm", "-rf", path], self.labs_dir, volumes, timeout, host_access=False)
+
+    def _start(
+        self, command: list[str], workdir: str, volumes: dict[str, dict[str, str]], timeout: float, *, host_access: bool
+    ) -> RunResult:
         logger.info(f"[ClabRunner] {' '.join(command)} (in {workdir})")
         container = self.client.containers.run(
             self.image,
             command=command,
             detach=True,
-            privileged=True,
-            pid_mode="host",
-            network_mode="host",
+            privileged=host_access,
+            pid_mode="host" if host_access else None,
+            network_mode="host" if host_access else "none",
             volumes=volumes,
             working_dir=workdir,
             labels={RUNNER_LABEL: "true"},

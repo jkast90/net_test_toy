@@ -117,12 +117,22 @@ class FakeRunner:
         self.calls: list[list[str]] = []
         self.plan: dict[str, Any] = {"recreated-nodes": [], "added-nodes": []}
         self.fail_next = False
+        self.removed_trees: list[str] = []
+        self.fail_destroy = False
+        self.remove_ok = True
+
+    def remove_tree(self, path: str, *, timeout: float = 120) -> Any:
+        runner = load("backends.clab_runner")
+        self.removed_trees.append(path)
+        return runner.RunResult(0 if self.remove_ok else 1, "", "" if self.remove_ok else "rm: permission denied")
 
     def run(self, args: list[str], *, workdir: str, timeout: float = 300) -> Any:
         runner = load("backends.clab_runner")
         self.calls.append(args)
         if "--dry-run" in args:
             return runner.RunResult(0, json.dumps(self.plan), "")
+        if self.fail_destroy and args[0] == "destroy":
+            return runner.RunResult(1, "", "destroy failed")
         if self.fail_next and args[0] == "deploy":
             self.fail_next = False
             return runner.RunResult(1, "", "boom: link failed")
@@ -528,3 +538,57 @@ def test_create_backend_reads_the_environment(monkeypatch: pytest.MonkeyPatch, l
     assert backend.name == "containerlab"
     assert backend.runner.image == "ghcr.io/srl-labs/clab:0.90.1"
     assert backend.labs_dir == "/srv/x"
+
+
+def test_remove_node_removes_a_container_containerlab_left_behind(lab: SimpleNamespace) -> None:
+    """DELETE /daemons stops the container first; a node containerlab no longer knows stays, Exited (137)."""
+    leftover = FakeContainer("frr1", status="exited")
+    lab.docker.by_name["frr1"] = leftover
+    assert lab.backend.remove_node("daemon", "frr1", delete_definition=True)
+    assert leftover.removed
+
+
+def test_purge_removes_the_lab_directory_through_the_runner(lab: SimpleNamespace) -> None:
+    lab.backend.apply("lab1")
+    lab.backend.purge("lab1")
+    assert lab.runner.removed_trees == [str(lab.dir / "ntt_lab1")]
+    lab.runner.removed_trees.clear()
+    (lab.dir / "ntt_lab1" / "ntt_lab1.clab.yml").unlink()
+    (lab.dir / "ntt_lab1").rmdir()
+    lab.backend.purge("lab1")  # nothing to remove
+    assert lab.runner.removed_trees == []
+
+
+def test_purge_failure_is_a_502(lab: SimpleNamespace) -> None:
+    lab.backend.apply("lab1")
+    lab.runner.remove_ok = False
+    with pytest.raises(HTTPException) as caught:
+        lab.backend.purge("lab1")
+    assert caught.value.status_code == 502 and "permission denied" in caught.value.detail
+
+
+def topology_manager(lab: SimpleNamespace) -> Any:
+    return load("managers.topology_manager").TopologyManager(lab.docker, lab.db, backend=lab.backend)
+
+
+def test_deleting_a_topology_destroys_its_lab_then_removes_the_directory_and_the_rows(lab: SimpleNamespace) -> None:
+    """F-9: the rows went and the lab stayed running."""
+    lab.backend.apply("lab1")
+    start_lab_containers(lab)
+    lab.runner.calls.clear()
+    assert topology_manager(lab).delete_topology("lab1") == {"message": "Topology 'lab1' deleted"}
+    assert lab.runner.calls == [["destroy", "-t", "ntt_lab1.clab.yml", "--keep-mgmt-net"]]
+    assert lab.runner.removed_trees == [str(lab.dir / "ntt_lab1")]
+    assert lab.db.get_topology("lab1") is None
+    assert lab.db.get_daemon("gobgp1") is None and lab.db.get_daemon("frr1") is None
+    assert lab.docker.nets["transit"].removed
+
+
+def test_a_topology_whose_lab_cannot_be_destroyed_keeps_its_rows(lab: SimpleNamespace) -> None:
+    lab.backend.apply("lab1")
+    lab.runner.fail_destroy = True
+    with pytest.raises(HTTPException) as caught:
+        topology_manager(lab).delete_topology("lab1")
+    assert caught.value.status_code == 502
+    assert lab.db.get_topology("lab1") is not None and lab.db.get_daemon("gobgp1") is not None
+    assert lab.runner.removed_trees == []

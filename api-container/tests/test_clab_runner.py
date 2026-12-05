@@ -76,3 +76,19 @@ def test_a_timeout_kills_and_removes_the_runner() -> None:
     result = runner.run(["deploy"], workdir="/srv/ntt/labs", timeout=1)
     assert result.exit_code == 124 and "too slow" in result.stderr
     assert container.killed and container.removed
+
+
+def test_remove_tree_runs_rm_in_the_image_with_only_the_lab_directory() -> None:
+    container = FakeRunContainer()
+    runner, seen = runner_with(container)
+    result = runner.remove_tree("/srv/ntt/labs/ntt_lab1")
+    assert result.ok and container.removed
+    assert seen["command"] == ["rm", "-rf", "/srv/ntt/labs/ntt_lab1"]
+    assert seen["volumes"] == {"/srv/ntt/labs": {"bind": "/srv/ntt/labs", "mode": "rw"}}
+    assert (seen["privileged"], seen["network_mode"]) == (False, "none")
+
+
+def test_remove_tree_failure_carries_stderr() -> None:
+    runner, _ = runner_with(FakeRunContainer(status=1))
+    result = runner.remove_tree("/srv/ntt/labs/ntt_lab1")
+    assert not result.ok and result.tail == "err 1\nerr 2"

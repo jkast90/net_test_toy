@@ -84,9 +84,8 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
 
     @router.delete("/{name}")
     def delete_topology(name: str) -> dict[str, Any]:
-        """Delete a topology and all its resources"""
-        container_manager.db.delete_topology(name)
-        return {"message": f"Topology '{name}' deleted"}
+        """Delete a topology: its lab is torn down first (nodes, networks, lab directory), then its rows"""
+        return container_manager.delete_topology(name)
 
     @router.post("/{name}/activate")
     def activate_topology(name: str, force_recreate: bool = False) -> dict[str, Any]:
