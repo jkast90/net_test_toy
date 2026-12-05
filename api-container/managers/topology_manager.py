@@ -116,7 +116,7 @@ class TopologyManager(BaseManager):
             logger.error(f"[TopologyManager] Topology stop failed: {e}")
             raise HTTPException(status_code=500, detail=f"Topology stop failed: {str(e)}") from e
 
-    def standup_topology(self, topology_name: str) -> dict[str, Any]:
+    def standup_topology(self, topology_name: str, force_recreate: bool = False) -> dict[str, Any]:
         """
         Standup a topology by creating all its networks, daemons, and hosts from database.
         Returns a summary of what was created.
@@ -135,7 +135,7 @@ class TopologyManager(BaseManager):
         }
 
         try:
-            self.backend.materialize(topology_name, results)
+            self.backend.materialize(topology_name, results, force_recreate=force_recreate)
             hosts = self.db.list_hosts(topology_name=topology_name)
 
             # Step 4.5: Call reset_networking on all hosts to ensure full network config

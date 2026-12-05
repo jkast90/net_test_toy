@@ -32,6 +32,12 @@ def test_info_names_the_backend(client: TestClient) -> None:
 
 def test_docker_backend_leaves_per_node_operations_to_the_managers(fake_client: Any) -> None:
     backend = load("backends").create_backend(fake_client, object(), lambda: 6001, name="docker")
-    assert backend.ensure_node("daemon", "gobgp1") is None
-    assert backend.remove_node("host", "h1", delete_definition=False) is None
-    assert backend.set_attachment("gobgp1", "transit", None, present=True) is None
+    assert backend.owns_wiring is False
+    assert backend.create_node("daemon", {"name": "gobgp1"}) is None
+    assert backend.ensure_node("daemon", "gobgp1") is False
+    assert backend.remove_node("host", "h1", delete_definition=False) is False
+    assert backend.attach("gobgp1", "transit", None) is None
+    assert backend.detach("gobgp1", "transit") is None
+    assert backend.data_networks("gobgp1") == []
+    assert backend.network_options("transit", "bridge") is None
+    assert backend.create_tap({}) is None

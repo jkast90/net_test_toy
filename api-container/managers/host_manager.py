@@ -29,11 +29,7 @@ class HostManager(BaseManager):
                 labels = container.labels
 
                 # Get connected networks with IP addresses using base helper
-                current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
-                networks = []
-                for network_name, network_info in current_networks.items():
-                    ips = self.get_container_network_ips(container, network_info)
-                    networks.append({"name": network_name, "ips": ips})
+                networks = self.list_container_networks(container)
 
                 # Get port mappings for NetKnight API
                 ports = {}
@@ -92,55 +88,80 @@ class HostManager(BaseManager):
                 else:
                     api_port = 8000
 
-            # Create startup command
-            command = ["sh", "-c", f"ip addr add {loopback_ip}/{loopback_network} dev lo && /entrypoint.sh"]
-
-            # Build network config for creation - attach network at creation time
-            networks = [{"name": network, "ipv4_address": container_ip}] if container_ip else [{"name": network}]
-            _, net_config = self.build_network_config(networks)
-
-            # Create container with network already attached
-            container = self.client.containers.create(
-                image="host-netknight",
-                name=name,
-                hostname=name,
-                command=command,
-                detach=True,
-                privileged=True,
-                cap_add=["NET_ADMIN", "SYS_ADMIN", "NET_RAW"],
-                labels={
-                    "netstream.type": "host",
-                    "netstream.gateway_daemon": gateway_daemon,
-                    "netstream.gateway_ip": gateway_ip,
-                    "netstream.loopback_ip": loopback_ip,
-                    "netstream.loopback_network": loopback_network,
-                    "netstream.container_ip": container_ip or "",
-                    "netstream.api_port": str(api_port),
-                },
-                ports={"8000/tcp": api_port},
-                restart_policy=unless_stopped(),
-                **net_config,  # Network attached at creation
+            # A backend that owns the nodes creates the container from the definition it writes to the database
+            hooked = (
+                self.backend.create_node(
+                    "host",
+                    {
+                        "name": name,
+                        "gateway_daemon": gateway_daemon,
+                        "gateway_ip": gateway_ip,
+                        "loopback_ip": loopback_ip,
+                        "loopback_network": loopback_network,
+                        "container_ip": container_ip,
+                        "network": network,
+                        "api_port": api_port,
+                        "topology_name": topology_name,
+                    },
+                )
+                if self.backend
+                else None
             )
+            actual_container_ip: str | None
+            if hooked is not None:
+                container_id = str(hooked["id"])
+                actual_container_ip = container_ip or str(hooked.get("container_ip") or "auto")
+            else:
+                # Create startup command
+                command = ["sh", "-c", f"ip addr add {loopback_ip}/{loopback_network} dev lo && /entrypoint.sh"]
 
-            # Start container
-            container.start()
+                # Build network config for creation - attach network at creation time
+                networks = [{"name": network, "ipv4_address": container_ip}] if container_ip else [{"name": network}]
+                _, net_config = self.build_network_config(networks)
 
-            # Reload to get network info (needed if IP was auto-assigned)
-            container.reload()
+                # Create container with network already attached
+                container = self.client.containers.create(
+                    image="host-netknight",
+                    name=name,
+                    hostname=name,
+                    command=command,
+                    detach=True,
+                    privileged=True,
+                    cap_add=["NET_ADMIN", "SYS_ADMIN", "NET_RAW"],
+                    labels={
+                        "netstream.type": "host",
+                        "netstream.gateway_daemon": gateway_daemon,
+                        "netstream.gateway_ip": gateway_ip,
+                        "netstream.loopback_ip": loopback_ip,
+                        "netstream.loopback_network": loopback_network,
+                        "netstream.container_ip": container_ip or "",
+                        "netstream.api_port": str(api_port),
+                    },
+                    ports={"8000/tcp": api_port},
+                    restart_policy=unless_stopped(),
+                    **net_config,  # Network attached at creation
+                )
 
-            # Get the actual assigned IP address
-            actual_container_ip = container_ip
-            if not actual_container_ip:
-                try:
-                    network_info = container.attrs.get("NetworkSettings", {}).get("Networks", {}).get(network, {})
-                    actual_container_ip = network_info.get("IPAddress", "auto")
-                except Exception as e:
-                    logger.warning(f"[HostManager] Could not get auto-assigned IP: {e}")
-                    actual_container_ip = "auto"
+                # Start container
+                container.start()
 
-            logger.info(
-                f"[HostManager] Created host '{name}' (container IP: {actual_container_ip}, API port: {api_port})"
-            )
+                # Reload to get network info (needed if IP was auto-assigned)
+                container.reload()
+
+                # Get the actual assigned IP address
+                actual_container_ip = container_ip
+                if not actual_container_ip:
+                    try:
+                        network_info = container.attrs.get("NetworkSettings", {}).get("Networks", {}).get(network, {})
+                        actual_container_ip = network_info.get("IPAddress", "auto")
+                    except Exception as e:
+                        logger.warning(f"[HostManager] Could not get auto-assigned IP: {e}")
+                        actual_container_ip = "auto"
+
+                logger.info(
+                    f"[HostManager] Created host '{name}' (container IP: {actual_container_ip}, API port: {api_port})"
+                )
+                container_id = container.short_id
 
             # Save to database
             self.db.create_host(
@@ -150,7 +171,7 @@ class HostManager(BaseManager):
                 container_ip=actual_container_ip,
                 loopback_ip=loopback_ip,
                 loopback_network=loopback_network,
-                docker_id=container.short_id,
+                docker_id=container_id,
                 topology_name=topology_name,
             )
 
@@ -195,7 +216,7 @@ class HostManager(BaseManager):
                 # Don't fail the host creation if BGP configuration fails
 
             return {
-                "id": container.short_id,
+                "id": container_id,
                 "name": name,
                 "gateway_daemon": gateway_daemon,
                 "gateway_ip": gateway_ip,
@@ -386,7 +407,8 @@ class HostManager(BaseManager):
                     logger.warning(f"[HostManager] Failed to kill container: {e}, will try force remove")
 
             # Force remove to handle containers stuck in any state
-            container.remove(force=True)
+            if self.backend is None or not self.backend.remove_node("host", name, delete_definition=True):
+                container.remove(force=True)
 
             # Remove from database
             self.db.delete_host(name)
@@ -416,6 +438,14 @@ class HostManager(BaseManager):
                 raise HTTPException(status_code=404, detail=f"Host '{name}' not found in database")
 
             db_networks = self.db.get_host_networks(name)
+
+            # A backend that owns the nodes brings the container up from the definition and wires it
+            if self.backend is not None and self.backend.ensure_node("host", name):
+                try:
+                    self.reset_networking(name)
+                except Exception as e:
+                    logger.warning(f"[HostManager] Failed to sync networking for '{name}': {e}")
+                return {"message": f"Host '{name}' started and synced to topology"}
 
             # Check if container exists
             try:
@@ -464,9 +494,9 @@ class HostManager(BaseManager):
                         "netstream.loopback_ip": loopback_ip,
                         "netstream.loopback_network": loopback_network,
                         "netstream.container_ip": host_data.get("container_ip", ""),
-                        "netstream.api_port": str(host_data.get("api_port", 8000)),
+                        "netstream.api_port": str(host_data.get("api_port") or 8000),
                     },
-                    ports={"8000/tcp": host_data.get("api_port", 8000)},
+                    ports={"8000/tcp": host_data.get("api_port") or 8000},
                     restart_policy=unless_stopped(),
                     **net_config,
                 )
@@ -499,8 +529,9 @@ class HostManager(BaseManager):
             container = self.get_container_or_404(name)
             self.validate_container_type(container, "host")
 
-            container.stop(timeout=10)
-            container.remove()
+            if self.backend is None or not self.backend.remove_node("host", name, delete_definition=False):
+                container.stop(timeout=10)
+                container.remove()
             logger.info(f"[HostManager] Stopped and removed host container '{name}' (kept in database)")
 
             return {"message": f"Host '{name}' container removed (saved in topology)"}
@@ -550,6 +581,8 @@ class HostManager(BaseManager):
         Applies all network connections and IP/gateway settings from the database.
         """
         try:
+            if self.backend is not None:
+                self.backend.sync_wiring(name)
             container = self.client.containers.get(name)
 
             if container.labels.get("netstream.type") != "host":

@@ -89,12 +89,15 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
         return {"message": f"Topology '{name}' deleted"}
 
     @router.post("/{name}/activate")
-    def activate_topology(name: str) -> dict[str, Any]:
+    def activate_topology(name: str, force_recreate: bool = False) -> dict[str, Any]:
         """
         Activate a topology by:
         1. Tearing down the currently active topology (if any)
         2. Standing up the selected topology
         3. Setting it as active in the database
+
+        With the containerlab backend, activating the topology that is already running converges it and leaves
+        unchanged nodes alone; force_recreate=true recreates every node (the Docker backend always does).
         """
         # Get currently active topology
         current_topology = container_manager.db.get_active_topology()
@@ -105,7 +108,7 @@ def setup_topology_routes(app: FastAPI, container_manager: "ContainerManager") -
             teardown_results = container_manager.teardown_topology(current_topology["name"])
 
         # Standup the new topology
-        standup_results = container_manager.standup_topology(name)
+        standup_results = container_manager.standup_topology(name, force_recreate)
 
         # Set as active in database
         container_manager.db.set_active_topology(name)

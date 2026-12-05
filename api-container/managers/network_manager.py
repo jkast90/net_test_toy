@@ -100,7 +100,10 @@ class NetworkManager(BaseManager):
             ipam_pool = docker.types.IPAMPool(subnet=subnet, gateway=gateway)
             ipam_config = docker.types.IPAMConfig(pool_configs=[ipam_pool])
 
-            network = self.client.networks.create(name=name, driver=driver, ipam=ipam_config, check_duplicate=True)
+            options = self.backend.network_options(name, driver) if self.backend else None
+            network = self.client.networks.create(
+                name=name, driver=driver, ipam=ipam_config, check_duplicate=True, options=options
+            )
 
             # Save to database
             self.db.create_network(name=name, subnet=subnet, gateway=gateway, driver=driver, docker_id=network.short_id)
@@ -164,7 +167,10 @@ class NetworkManager(BaseManager):
             # Check if already connected
             container.reload()
             current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
-            if network_name in current_networks:
+            backend_networks = (
+                {n["name"] for n in self.backend.data_networks(container_name)} if self.backend else set()
+            )
+            if network_name in current_networks or network_name in backend_networks:
                 return {
                     "message": f"Container '{container_name}' is already connected to network '{network_name}'",
                     "status": "already_connected",
@@ -176,8 +182,13 @@ class NetworkManager(BaseManager):
             if ipam_config and len(ipam_config) > 0:
                 network_subnet = ipam_config[0].get("Subnet")
 
-            # Connect to network with optional IP address
-            if ipv4_address:
+            # The backend wires data networks it owns; None means Docker attaches the network
+            wired = self.backend.attach(container_name, network_name, ipv4_address) if self.backend else None
+            if wired is not None:
+                ipv4_address = wired.get("ipv4") or ipv4_address
+                logger.info(f"[NetworkManager] Backend connected '{container_name}' to network '{network_name}'")
+            elif ipv4_address:
+                # Connect to network with optional IP address
                 network.connect(container, ipv4_address=ipv4_address)
                 logger.info(
                     f"[NetworkManager] Connected container '{container_name}' to network '{network_name}' with IP "
@@ -242,14 +253,18 @@ class NetworkManager(BaseManager):
             # Check if connected
             container.reload()
             current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
-            if network_name not in current_networks:
+            backend_networks = (
+                {n["name"] for n in self.backend.data_networks(container_name)} if self.backend else set()
+            )
+            if network_name not in current_networks and network_name not in backend_networks:
                 return {
                     "message": f"Container '{container_name}' is not connected to network '{network_name}'",
                     "status": "not_connected",
                 }
 
-            # Disconnect from network
-            network.disconnect(container)
+            # Disconnect from network: the backend for networks it wired, otherwise Docker
+            if self.backend is None or self.backend.detach(container_name, network_name) is None:
+                network.disconnect(container)
 
             # Remove from database if it's a daemon
             labels = container.labels
@@ -396,7 +411,10 @@ class NetworkManager(BaseManager):
             container.reload()
             current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
 
-            return list(current_networks.keys())
+            names = list(current_networks.keys())
+            if self.backend is not None:
+                names.extend(n["name"] for n in self.backend.data_networks(container_name) if n["name"] not in names)
+            return names
         except docker.errors.NotFound:
             raise HTTPException(status_code=404, detail=f"Container '{container_name}' not found") from None
         except Exception as e:
@@ -413,17 +431,20 @@ class NetworkManager(BaseManager):
 
             # Check if container is connected to this network
             current_networks = container.attrs.get("NetworkSettings", {}).get("Networks", {})
-            if network_name not in current_networks:
+            backend_networks = (
+                {n["name"]: n for n in self.backend.data_networks(container_name)} if self.backend else {}
+            )
+            if network_name not in current_networks and network_name not in backend_networks:
                 raise HTTPException(
                     status_code=400, detail=f"Container '{container_name}' is not connected to network '{network_name}'"
                 )
 
             # Get the network interface name for this network
-            network_info = current_networks[network_name]
+            network_info = current_networks.get(network_name, {})
 
-            # Try to find interface by MAC address first (for running containers)
-            mac_address = network_info.get("MacAddress")
-            interface_name = None
+            # The backend knows the interface of the networks it wired (the allocation); else find it by MAC
+            interface_name = backend_networks[network_name]["ifname"] if network_name in backend_networks else None
+            mac_address = network_info.get("MacAddress") if interface_name is None else None
 
             if mac_address:
                 # Find the interface name by MAC address
