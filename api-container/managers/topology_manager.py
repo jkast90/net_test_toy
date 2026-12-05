@@ -235,8 +235,8 @@ class TopologyManager(BaseManager):
         # Step 7: Deploy route advertisements to running daemons via unified daemon API
         from ..repositories.topology_config_repository import TopologyConfigRepository
 
-        config_repo = TopologyConfigRepository(self.db.db_path)
-        route_advertisements = config_repo.get_route_advertisements(topology_name)
+        with TopologyConfigRepository(self.db.db_path) as config_repo:
+            route_advertisements = config_repo.get_route_advertisements(topology_name)
 
         for ad in route_advertisements:
             try:
@@ -363,31 +363,18 @@ class TopologyManager(BaseManager):
                     if not container1_ip or not container2_ip:
                         raise Exception(f"Could not find IPs for containers on network '{network}'")
 
-                    # Create tunnel on container1 (to container2)
-                    tunnel_name1 = f"ipsec-{container1}-{container2}"
-                    self.ipsec_manager.create_ipsec_tunnel(
-                        container_name=container1,
-                        tunnel_name=tunnel_name1,
-                        local_ip=container1_ip,
-                        remote_ip=container2_ip,
-                        tunnel_ip=tunnel_ip1,
+                    self.ipsec_manager.apply_link(
+                        container1=container1,
+                        container2=container2,
+                        container1_ip=container1_ip,
+                        container2_ip=container2_ip,
+                        tunnel_ip1=tunnel_ip1,
+                        tunnel_ip2=tunnel_ip2,
                         tunnel_network=tunnel_network,
                         psk=psk,
                         ike_version=ike_version,
-                        topology_name=topology_name,
-                    )
-
-                    # Create tunnel on container2 (to container1)
-                    tunnel_name2 = f"ipsec-{container2}-{container1}"
-                    self.ipsec_manager.create_ipsec_tunnel(
-                        container_name=container2,
-                        tunnel_name=tunnel_name2,
-                        local_ip=container2_ip,
-                        remote_ip=container1_ip,
-                        tunnel_ip=tunnel_ip2,
-                        tunnel_network=tunnel_network,
-                        psk=psk,
-                        ike_version=ike_version,
+                        ike_cipher=link.get("ike_cipher") or "aes256-sha256-modp2048",
+                        esp_cipher=link.get("esp_cipher") or "aes256-sha256",
                         topology_name=topology_name,
                     )
 
