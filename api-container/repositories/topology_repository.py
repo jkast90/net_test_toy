@@ -64,6 +64,13 @@ class TopologyRepository:
     def delete(self, name: str) -> None:
         """Delete a topology and all associated resources"""
         cursor = self.conn.cursor()
+        # The daemons and nodes go with the topology (ON DELETE CASCADE), their peer rows do not: bgp_peers has no
+        # foreign key, and a later topology reusing a daemon name would inherit them.
+        for table in ("daemons", "nodes", "external_nodes"):
+            cursor.execute(
+                f"DELETE FROM bgp_peers WHERE local_daemon IN (SELECT name FROM {table} WHERE topology_name = ?)",
+                (name,),
+            )
         cursor.execute("DELETE FROM topologies WHERE name = ?", (name,))
         self.conn.commit()
         logger.info(f"Topology '{name}' deleted from database")

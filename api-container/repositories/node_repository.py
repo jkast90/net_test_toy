@@ -207,6 +207,9 @@ class NodeRepository:
 
         cursor = self.conn.cursor()
         cursor.execute("DELETE FROM nodes WHERE name = ? AND topology_name = ?", (name, topology_name))
+        cursor.execute(
+            "DELETE FROM bgp_peers WHERE local_daemon = ? AND local_daemon NOT IN (SELECT name FROM daemons)", (name,)
+        )
         self.conn.commit()
         logger.info(f"Node '{name}' deleted from topology '{topology_name}'")
 
@@ -319,6 +322,7 @@ class NodeRepository:
     def delete_external(self, name: str, topology_name: str) -> None:
         """Delete an external node from a topology"""
         cursor = self.conn.cursor()
+        cursor.execute("DELETE FROM bgp_peers WHERE local_daemon = ?", (name,))
         cursor.execute("DELETE FROM external_nodes WHERE name = ? AND topology_name = ?", (name, topology_name))
         self.conn.commit()
         logger.info(f"External node '{name}' deleted from topology '{topology_name}'")

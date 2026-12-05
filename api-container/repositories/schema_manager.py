@@ -712,5 +712,18 @@ class SchemaManager:
             )
         """)
 
+        # bgp_peers has no foreign key (external nodes own peers too), so what a deleted node left behind is
+        # removed here: a later daemon of the same name would be configured with a stranger's peers.
+        cursor.execute(
+            """
+            DELETE FROM bgp_peers
+            WHERE local_daemon NOT IN (SELECT name FROM daemons)
+              AND local_daemon NOT IN (SELECT name FROM nodes)
+              AND local_daemon NOT IN (SELECT name FROM external_nodes)
+        """
+        )
+        if cursor.rowcount:
+            logger.info(f"Removed {cursor.rowcount} BGP peer rows of nodes that no longer exist")
+
         self.conn.commit()
         logger.info("Database tables created/verified")

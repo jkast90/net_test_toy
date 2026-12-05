@@ -9,10 +9,20 @@ from fastapi.testclient import TestClient
 
 @pytest.fixture(autouse=True)
 def clean_state() -> Iterator[None]:
-    for store in (bmp_server.bmp_peers, bmp_server.bmp_routes, netflow_collector.flows_storage):
+    for store in (
+        bmp_server.bmp_peers,
+        bmp_server.bmp_routes,
+        bmp_server.peer_sources,
+        netflow_collector.flows_storage,
+    ):
         store.clear()
     yield
-    for store in (bmp_server.bmp_peers, bmp_server.bmp_routes, netflow_collector.flows_storage):
+    for store in (
+        bmp_server.bmp_peers,
+        bmp_server.bmp_routes,
+        bmp_server.peer_sources,
+        netflow_collector.flows_storage,
+    ):
         store.clear()
 
 
