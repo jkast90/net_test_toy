@@ -90,7 +90,7 @@ API; the stack stayed running.
 | 3 BMP | pass; not persisted (F-6) |
 | 4 Pause and activate | pass; activate reports `bgp_peer` errors (F-4) |
 | 5 Host reboot | partial: stack, nodes, links, addresses and the GoBGP session came back by themselves; the FRR to FRR session needed `reset-networking` (F-5) |
-| 6 UI endpoints, API level | 40 of 49 GETs answer 200 with sane JSON; the 404s and a 405 are listed in F-7 |
+| 6 UI endpoints, API level | all but 13 of the 68 GETs probed answer 200 with sane JSON (2 FRR 501s are by design); the 404s and one 405 are in F-7 |
 
 **Reboot timings** (clock of the host; the command was issued at 17:09:23 UTC): kernel up 17:10:03 (+40 s); ssh answered
 by +62 s (first poll that succeeded); the three compose containers started 17:10:23 (+60 s, by their restart
