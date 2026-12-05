@@ -19,6 +19,13 @@ logger = logging.getLogger("container-api")
 SOFTFLOWD_TIMEOUTS = "-t maxlife=60 -t tcp.fin=10 -t tcp.rst=10 -t icmp=30 -t udp=30 -t general=30"
 
 
+# Stop every softflowd in the node by reading /proc: the GoBGP image has no killall or pkill, and a start that cannot
+# stop the old exporters leaves two of them per interface.
+STOP_SOFTFLOWD = (
+    'for p in /proc/[0-9]*; do [ "$(cat "$p/comm" 2>/dev/null)" = softflowd ] && kill "${p#/proc/}"; done; true'
+)
+
+
 def softflowd_command(interface: str, collector_ip: str, collector_port: int | str) -> str:
     """The softflowd command that exports one interface's flows (NetFlow v5) to the collector."""
     return f"softflowd -i {interface} -n {collector_ip}:{collector_port} -v 5 {SOFTFLOWD_TIMEOUTS} -d"
@@ -1012,7 +1019,7 @@ class DaemonManager(BaseManager):
                 logger.info(f"[DaemonManager] Found interfaces for NetFlow on {daemon_name}: {interfaces}")
 
                 # Stop any existing softflowd instances
-                container.exec_run("sh -c 'killall softflowd 2>/dev/null || true'")
+                container.exec_run(["sh", "-c", STOP_SOFTFLOWD])
                 container.exec_run("sh -c 'rm -f /var/run/softflowd.* 2>/dev/null || true'")
 
                 # Start softflowd on ALL suitable interfaces

@@ -114,3 +114,9 @@ def test_softflowd_expires_ended_flows_in_seconds_not_minutes() -> None:
     assert command.startswith("softflowd -i eth1 -n 192.168.70.20:2055 -v 5 ")
     assert "-t tcp.fin=10" in command and "-t tcp.rst=10" in command and "-t maxlife=60" in command
     assert command.endswith(" -d")
+
+
+def test_stopping_softflowd_needs_no_killall() -> None:
+    """The GoBGP image has no killall, so restarting export there left a second softflowd on every interface."""
+    stop = load("managers.daemon_manager").STOP_SOFTFLOWD
+    assert "killall" not in stop and "pkill" not in stop and "/proc/" in stop
