@@ -91,6 +91,24 @@ class TopologyManager(BaseManager):
             logger.error(f"[TopologyManager] Topology teardown failed: {e}")
             raise HTTPException(status_code=500, detail=f"Topology teardown failed: {str(e)}") from e
 
+    def delete_topology(self, topology_name: str) -> dict[str, Any]:
+        """
+        Delete a topology: tear its lab down first (nodes, networks, and with containerlab the lab and its
+        directory), then delete its rows. When the lab cannot be removed the rows stay, so the delete can be
+        repeated; deleting only the rows would leave running containers the manager no longer knows about.
+        """
+        if self.db.get_topology(topology_name) is not None:
+            results = self.teardown_topology(topology_name)
+            if results["errors"]:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Topology '{topology_name}' was not deleted; its lab could not be removed: "
+                    f"{results['errors']}",
+                )
+            self.backend.purge(topology_name)
+        self.db.delete_topology(topology_name)
+        return {"message": f"Topology '{topology_name}' deleted"}
+
     def stop_topology(self, topology_name: str) -> dict[str, Any]:
         """
         Stop a topology by stopping all its containers but leaving them in the topology definition.

@@ -39,6 +39,10 @@ class TopologyBackend(Protocol):
     def pause(self, topology_name: str, results: dict[str, Any]) -> None:
         """Stop the topology's nodes. They and their definitions stay."""
 
+    def purge(self, topology_name: str) -> None:
+        """Remove what the backend keeps outside the database for a topology that is being deleted (after
+        teardown). Raises HTTPException when it cannot."""
+
     # Per node. Hooks return None / False when the manager should use its built-in Docker code for the operation.
     owns_wiring: bool
     """True when the backend, not Docker, attaches nodes to data networks (the managers then skip their own

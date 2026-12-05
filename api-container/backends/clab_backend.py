@@ -569,6 +569,18 @@ class ContainerlabBackend:
                     results["errors"].append({"type": "network", "name": net["name"], "error": str(e)})
             self.db.clab.clear_state(topology_name)
 
+    def purge(self, topology_name: str) -> None:
+        """Remove the lab directory (containerlab's own files in it are root's, so the runner does it)."""
+        with self._lock(topology_name):
+            directory = self.lab_dir(topology_name)
+            if not directory.exists():
+                return
+            result = self.runner.remove_tree(str(directory))
+            if not result.ok:
+                raise HTTPException(
+                    status_code=502, detail=f"Could not remove the lab directory {directory}: {result.tail}"
+                )
+
     def pause(self, topology_name: str, results: dict[str, Any]) -> None:
         """Take the lab down but keep every definition. A stopped node cannot be re-wired by containerlab (and the
         reconcile loop would restart it), so pausing removes the nodes and activate brings them back."""
@@ -666,6 +678,12 @@ class ContainerlabBackend:
             self.apply(topology)
         except ClabError as e:
             raise HTTPException(status_code=502, detail=str(e)) from e
+        # containerlab reconciles only the nodes it is told about: one it no longer knows (the manager stopped it
+        # first, or its topology is gone) is left behind, stopped, so it is removed here
+        try:
+            self.client.containers.get(name).remove(force=True)
+        except docker.errors.NotFound:
+            pass
         if delete_definition:
             self.db.clab.release_node(topology, name)
         return True
