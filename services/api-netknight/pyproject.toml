@@ -12,10 +12,10 @@ requires-python = ">=3.11"
 
 # Runtime deps
 dependencies = [
-  "fastapi==0.165.1",
+  "fastapi==0.165.2",
   "uvicorn[standard]==0.55.0",
   "pydantic==2.14.4",
-  "opentelemetry-api==1.45.3",  # fastapi dependency; 1.46 warns (DeprecationWarning) on import
+  "opentelemetry-api==1.46.1",  # fastapi dependency; 1.46 warns (DeprecationWarning) on import
   "iperf3==0.1.11",
   "rich==15.0.0",
   "websocket-client==1.9.2",
