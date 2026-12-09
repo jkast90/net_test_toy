@@ -1,5 +1,5 @@
 # base python docker
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 # Install common networking tools
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -14,8 +14,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
+# opentelemetry-api: fastapi 0.165.1 imports opentelemetry._logs, which 1.46+ deprecates (a warning at import)
 RUN pip install --no-cache-dir --index-url https://pypi.org/simple \
     fastapi==0.165.1 \
     "uvicorn[standard]==0.55.0" \
     python-multipart==0.0.34 \
-    pydantic==2.14.4
+    pydantic==2.14.4 \
+    opentelemetry-api==1.45.3

@@ -32,7 +32,7 @@ skipped: a missing tool fails the check and says how to install it.
 | `ansible` | `ansible-playbook --syntax-check` and `ansible-lint` over `ansible/*.yml` |
 
 Python: 3.13 (`.python-version`), one `.venv` per service created by the check
-(ignored by git). The Docker images still run 3.11, so ruff targets py311.
+(ignored by git). The Docker images run 3.15; ruff targets py311, the oldest Python the packages declare (`requires-python`), since the lab host may run them on its own Python.
 Ruff (lint and format) and mypy (strict) are configured only in the root
 `pyproject.toml`; a module too far from typed gets a commented per-module
 override there, never an inline `type: ignore`. Tooling pins are in
