@@ -1,0 +1,134 @@
+@scope (.rdma-workspace) {
+  /* ═══════════════════════════════════════════════════════════════════════
+   RDMA Lab — design tokens
+   Dark by default; the light theme redefines only what must change.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+  :scope,
+  :scope[data-theme="dark"] {
+    --bg-app: #0b0f14;
+    --bg-panel: #141a21;
+    --bg-raised: #1b232c;
+    --bg-hover: #232d38;
+    --bg-inset: #0f141a;
+
+    --text-primary: #e4ecf2;
+    --text-secondary: #93a3b1;
+    --text-muted: #5b6875;
+
+    --border: #222c36;
+    --border-strong: #33404d;
+
+    /* Accent — the fabric itself. Traffic and links read in this hue. */
+    --accent: #35c5e0;
+    --accent-dim: #1d7f93;
+    --accent-glow: rgba(53, 197, 224, 0.16);
+
+    /* Status. up/degraded/down map straight onto the agent's Health type. */
+    --up: #3ecf8e;
+    --up-bg: rgba(62, 207, 142, 0.12);
+    --degraded: #e0a23c;
+    --degraded-bg: rgba(224, 162, 60, 0.12);
+    --down: #ef5f5f;
+    --down-bg: rgba(239, 95, 95, 0.12);
+
+    /* One-sided verbs (write/read) are drawn apart from two-sided ones,
+     because "the remote CPU is not involved" is the point of the lab. */
+    --one-sided: #b47cf0;
+    --two-sided: #35c5e0;
+
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+    --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.5);
+    --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
+    --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+
+    --radius: 10px;
+    --radius-sm: 6px;
+    --transition: 150ms ease;
+  }
+
+  :scope[data-theme="light"] {
+    --bg-app: #f2f5f8;
+    --bg-panel: #ffffff;
+    --bg-raised: #f7f9fb;
+    --bg-hover: #eaeff4;
+    --bg-inset: #eef2f6;
+
+    --text-primary: #14202b;
+    --text-secondary: #4d5f6f;
+    --text-muted: #8496a5;
+
+    --border: #d9e2ea;
+    --border-strong: #b6c4d0;
+
+    --accent: #0e7f96;
+    --accent-dim: #35c5e0;
+    --accent-glow: rgba(14, 127, 150, 0.12);
+
+    --up: #17945f;
+    --up-bg: rgba(23, 148, 95, 0.1);
+    --degraded: #a86c12;
+    --degraded-bg: rgba(168, 108, 18, 0.1);
+    --down: #c33b3b;
+    --down-bg: rgba(195, 59, 59, 0.1);
+
+    --one-sided: #7b3fc4;
+    --two-sided: #0e7f96;
+
+    --shadow-sm: 0 1px 3px rgba(16, 32, 48, 0.1);
+    --shadow-md: 0 6px 16px rgba(16, 32, 48, 0.12);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  :scope {
+    height: calc(100dvh - 145px);
+    display: block;
+  }
+
+  :scope {
+    margin: 0;
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Numbers that change in place — benchmark results, counters — must not
+   reflow as digits change width. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+  .mono {
+    font-family: var(--font-mono);
+  }
+
+  /* ── Chart palette ─────────────────────────────────────────────────────
+   Validated with the dataviz palette checker against the panel surface
+   (dark #141a21, light #ffffff): lightness band, chroma floor, CVD
+   separation, normal-vision floor, and 3:1 contrast all pass in both
+   modes. Do not hand-tweak these — re-run the validator instead.
+
+   Two marks, not a categorical scale: a run is either on a clean link or
+   an impaired one. That is a state, so it reads as emphasis + status. */
+  :scope,
+  :scope[data-theme="dark"] {
+    --chart-clean: #1f8fa8;
+    --chart-impaired: #c08213;
+    --chart-grid: #2a343f;
+  }
+
+  :scope[data-theme="dark"] {
+    --chart-grid: #2a343f;
+  }
+
+  :scope[data-theme="light"] {
+    --chart-clean: #0086a8;
+    --chart-impaired: #b8730a;
+    --chart-grid: #dde5ec;
+  }
+}

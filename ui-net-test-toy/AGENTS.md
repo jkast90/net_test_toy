@@ -1,7 +1,7 @@
 # AGENTS.md: ui-net-test-toy
 
 The web UI of the lab: a topology builder (containers, BGP daemons, GRE tunnels, taps), BGP peering and FlowSpec
-rules, BMP and NetFlow monitors, a network-testing page (ping, iperf, curl, hping) and a dashboard builder. React 19,
+rules, BMP and NetFlow monitors, a network-testing page (ping, iperf, curl, hping) a dashboard builder and the native RDMA workspace. React 19,
 Redux Toolkit, React Router, Vite, Vitest, Playwright. Everything is in `ui/`; the APIs it talks to are the
 `api-*` directories at the repo root.
 
@@ -68,3 +68,21 @@ and `ui/kast-config/VERSION` holds the version.
   `window.RUNTIME_CONFIG`); the Cognito values come from `.env.local` or the runtime config
   (`src/_common/deploymentConfig.ts`). `ProtectedRoute` gates a route when auth is on; no route uses it today.
 - Dev server on 3000; Playwright's own server on 3100.
+
+## RDMA workspace
+
+`ui/src/rdma/` is the imported React workspace at `/rdma`. It uses the dedicated
+Linux Go agent, independently of the selected BGP topology. The browser calls
+`/api/rdma/*`; Vite/nginx forwards that prefix to the private `RDMA_API_URL`
+upstream as `/api/*`, preserving Origin. Configure the agent's exact trusted UI
+origins; see [RDMA setup](../docs/rdma.md).
+
+`types.gen.ts` is generated from Go wire structs by `make rdma-types`; do not edit
+it. `./check.sh rdma` checks the generated contract. Experiment history and Cancel
+controls survive RDMA tab switches, and Fabric/Benchmarks/Tuning all pause fabric
+polling during runs. Failed measurements and unavailable counters must remain
+visibly unavailable, never successful zero measurements.
+
+`e2e/rdma.spec.ts` uses labeled fixtures and can regenerate the README PNGs with
+`RDMA_SCREENSHOTS=1`. Live verbs and cleanup evidence belongs in
+[docs/rdma.md](../docs/rdma.md); browser fixtures are not live measurements.

@@ -22,6 +22,7 @@ import RouteTracker from "./_common/components/RouteTracker";
 // The pages load on first visit, each in its own chunk
 const BMPMonitor = lazy(() => import("./bgp/pages/BMPMonitor"));
 const NetFlowMonitor = lazy(() => import("./bgp/pages/NetFlowMonitor"));
+const RDMALab = lazy(() => import("./rdma/App"));
 const NetworkTesting = lazy(() => import("./bgp/pages/NetworkTesting"));
 const Builder = lazy(() => import("./bgp/pages/Builder"));
 const TopologyBuilder = lazy(() => import("./bgp/pages/TopologyBuilder"));
@@ -120,6 +121,7 @@ function AppWithPrompt() {
           <Route path="/bmp" element={<BMPMonitor />} />
           <Route path="//netflow" element={<NetFlowMonitor />} />
           <Route path="/testing" element={<NetworkTesting />} />
+          <Route path="/rdma" element={<RDMALab />} />
           <Route path="/dashboard" element={<Builder />} />
           <Route path="/topology" element={<TopologyBuilder />} />
           <Route path="/about" element={<About />} />

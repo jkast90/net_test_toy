@@ -1,77 +1,49 @@
 # Monitoring API
 
-Provides BGP monitoring and network telemetry collection for the NetStream platform.
+One FastAPI service runs the BMP server and NetFlow collector as asynchronous
+background tasks. `unified_monitoring_api.py` owns startup/shutdown and mounts the
+collector applications under `/bmp` and `/netflow`. `main.py` also starts this
+unified application; it is not a multiprocessing coordinator.
 
-## Services
+## Run and configure
 
-### BMP Server (BGP Monitoring Protocol)
-- **Port**: 11019
-- **Protocol**: TCP
-- **Purpose**: Receives BGP monitoring messages from routers
-- **Supports**: Route updates, peer status, statistics
+From the repository root, `make up` starts the stack and creates the shared
+management network. For only the monitoring service after that network exists:
 
-### NetFlow Collector
-- **Port**: 2055
-- **Protocol**: UDP
-- **Purpose**: Collects network flow data
-- **Supports**: NetFlow v5/v9, IPFIX
-
-## Running
-
-### With Docker Compose
-
-```bash
-docker-compose -f docker-compose.unified.yml up monitoring
+```sh
+docker compose up -d monitoring
+docker compose logs -f monitoring
 ```
 
-### Standalone
+For local development, from `api-monitoring/` after installing
+`requirements.txt` into a virtual environment, run `python main.py`.
 
-```bash
-pip install -r requirements.txt
-python main.py
-```
+| Environment variable | Default | Purpose |
+| --- | --- | --- |
+| `MONITORING_API_PORT` | `5002` | HTTP API |
+| `BMP_LISTEN_HOST` | `0.0.0.0` | BMP listener address |
+| `BMP_LISTEN_PORT` | `11019` | BMP TCP port |
+| `NETFLOW_PORT` | `2055` | NetFlow UDP port |
 
-## Environment Variables
+Compose publishes those ports and names the container `netstream-monitoring`.
+The host's Python checks use 3.13; deployed images currently use Python 3.15.
 
-- `BMP_BIND_ADDRESS` - BMP server bind address (default: 0.0.0.0)
-- `BMP_PORT` - BMP server port (default: 11019)
-- `NETFLOW_PORT` - NetFlow collector port (default: 2055)
+## Read the collected state
 
-## Architecture
+| Endpoint | What it returns |
+| --- | --- |
+| `/` | Service availability and collector counts |
+| `/bmp/peers` | Current BMP peers; disconnected sessions are removed |
+| `/bmp/routes` | Routes received through BMP |
+| `/bmp/stats` | Peer, route and unique-prefix counts, recent message rate and update time |
+| `/netflow/flows` | Collected flow records |
 
-The monitoring service runs both BMP and NetFlow collectors in parallel using multiprocessing:
+The statistics route derives its values from the BMP server's state. The UI's
+monitor pages discover nodes through Container Manager proxies. Host reboot and
+short-timeout NetFlow export fixes are recorded in [PARITY.md](../PARITY.md);
+this README does not claim a new live BGP validation run.
 
-```
-api-monitoring/
-├── main.py                  # Entry point (multiprocessing coordinator)
-├── bmp_server.py           # BMP protocol implementation
-├── netflow_collector.py    # NetFlow/IPFIX collector
-├── Dockerfile
-└── requirements.txt
-```
-
-## Integration
-
-This service is consumed by:
-- NetStream UI (real-time BGP monitoring)
-- NetFlow analysis tools
-- External monitoring systems
-
-## Dependencies
-
-- Python 3.11+
-- FastAPI (for potential REST API endpoints)
-- aiohttp/httpx (for async HTTP)
-- Standard library networking modules
-
-## Development
-
-The service runs in development mode with hot-reload disabled (multiprocessing doesn't support it well).
-
-## Logs
-
-Both services log to stdout/stderr. Use Docker logs to view:
-
-```bash
-docker logs -f monitoring
-```
+The mounted applications expose their own OpenAPI documentation at `/bmp/docs`
+and `/netflow/docs`. Source: `bmp_server.py`, `netflow_collector.py` and
+`unified_monitoring_api.py`. Run `./check.sh api-monitoring` from the repository
+root for lint, types and unit tests. Logs go to stdout/stderr.

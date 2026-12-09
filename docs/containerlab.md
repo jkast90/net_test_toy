@@ -26,6 +26,10 @@ make clab-doctor                        # checks the host (kernel modules, runne
 Rolling back is setting the variable back to `docker` and activating the topology again: the Docker backend ignores the
 extra columns and recreates the containers from the same database.
 
+The optional [RDMA workspace](rdma.md) has a separate agent and lifecycle. Its
+`RDMA_BACKEND` setting does not change this manager backend, and its endpoints
+are not owned by the topology database.
+
 ## What does not change
 
 Lab nodes are ordinary Docker containers with the same images, names, `netstream.*` labels and published ports under
@@ -68,6 +72,15 @@ stored in `endpoint_allocations`; the bridge-side ends are `l<id>`.
 Because the lab is converged to the database, a change made to the database of the **active** topology (for example
 `POST /topologies/{t}/daemons/{d}/networks`, which is database-only) is applied to the running lab by the next
 reconcile, within 30 seconds, instead of waiting for the next activate.
+
+### Permanent deletion
+
+`DELETE /topologies/{name}` tears down the live lab before deleting its rows. A
+teardown error leaves the definition available for recovery. Deleting a daemon
+also removes its container; deleting BGP sessions removes stored peers and live
+neighbors. Pause/teardown still preserve definitions for later activation.
+The December 5 fixes and the eight-step live UI result are recorded in
+[PARITY.md](../PARITY.md#full-reboot-2026-12-05).
 
 ### Surviving crashes and reboots
 

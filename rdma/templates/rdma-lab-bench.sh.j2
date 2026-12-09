@@ -1,0 +1,106 @@
+#!/usr/bin/env bash
+# Run a perftest benchmark between two endpoints.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-bench <mode> [server] [client] [extra perftest args...]
+#
+# Modes map to the verb being exercised:
+#   send        two-sided SEND/RECV       — receiver must post a receive
+#   write       one-sided RDMA WRITE      — receiver's CPU is not involved
+#   read        one-sided RDMA READ       — initiator pulls from remote memory
+#   send-lat    latency, two-sided
+#   write-lat   latency, one-sided write
+#   atomic      atomic fetch-and-add      — remote read-modify-write
+#
+# The one-sided modes are the interesting ones: the receiving side posts no
+# work request at all and its CPU never sees the transfer. That is the thing
+# RDMA does that a socket cannot.
+#
+# A WARNING about passing -R (use rdma_cm for connection setup) as an extra
+# argument: on this lab it silently measures the wrong thing. Every endpoint
+# lives in the host network namespace, so rdma_cm resolves both ends of the
+# connection to the FIRST device and the traffic never crosses the veth.
+# Confirmed by the counters: with -R, rxe_b's sent_pkts does not move at all,
+# and throughput roughly doubles (10.3 vs 4.5 Gb/s) because it is measuring
+# loopback. The default path here exchanges queue-pair parameters over TCP
+# and binds each side to its own device explicitly, which is what makes the
+# two endpoints real.
+set -euo pipefail
+
+rdma-lab-guard || exit 1
+
+MODE=${1:-send}
+SERVER=${2:-{{ rdma_endpoints[0].name }}}
+CLIENT=${3:-{{ rdma_endpoints[1].name }}}
+shift || true; shift || true; shift || true
+
+# Map endpoint container name -> its rxe device and IP.
+dev_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}) echo {{ ep.rxe_dev }} ;;
+{% endfor %}
+    *) echo "unknown endpoint: $1" >&2; exit 1 ;;
+  esac
+}
+ip_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}) echo {{ ep.ip }} ;;
+{% endfor %}
+    *) echo "unknown endpoint: $1" >&2; exit 1 ;;
+  esac
+}
+
+case "$MODE" in
+  send)      TOOL=ib_send_bw   ;;
+  write)     TOOL=ib_write_bw  ;;
+  read)      TOOL=ib_read_bw   ;;
+  send-lat)  TOOL=ib_send_lat  ;;
+  write-lat) TOOL=ib_write_lat ;;
+  read-lat)  TOOL=ib_read_lat  ;;
+  atomic)    TOOL=ib_atomic_bw ;;
+  *)
+    echo "usage: rdma-lab-bench {send|write|read|send-lat|write-lat|read-lat|atomic} [server] [client]" >&2
+    exit 1
+    ;;
+esac
+
+SRV_DEV=$(dev_for "$SERVER")
+CLI_DEV=$(dev_for "$CLIENT")
+SRV_IP=$(ip_for "$SERVER")
+
+# -x 1 = GID index 1, the RoCEv2 IPv4 GID. Index 0 is link-local IPv6 and
+# does not route here; using it makes the connection hang with no error.
+ARGS=(-x 1 -p 18515)
+case "$TOOL" in
+  *_bw) ARGS+=(--report_gbits) ;;
+esac
+
+printf '\033[1;34m==>\033[0m %s: %s (%s) <- %s (%s)\n' \
+  "$TOOL" "$SERVER" "$SRV_DEV" "$CLIENT" "$CLI_DEV"
+
+# Clean only benchmark-port processes, including on client failure or signals.
+client_pid=
+cleanup() {
+  for c in "$SERVER" "$CLIENT"; do
+    docker exec "$c" pkill -9 -f '^([^ ]*/)?ib_(send|write|read|atomic)_(bw|lat) .* -p 18[0-9]{3}( |$)' 2>/dev/null || true
+  done
+  if [[ -n "$client_pid" ]]; then
+    kill "$client_pid" 2>/dev/null || true
+    wait "$client_pid" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+cleanup
+sleep 1
+
+docker exec -d "$SERVER" "$TOOL" -d "$SRV_DEV" "${ARGS[@]}" "$@"
+sleep 2
+docker exec "$CLIENT" "$TOOL" -d "$CLI_DEV" "${ARGS[@]}" "$@" "$SRV_IP" &
+client_pid=$!
+wait "$client_pid"
+client_pid=

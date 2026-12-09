@@ -150,8 +150,11 @@ services:
     volumes:
       - ./ui-net-test-toy/ui:/app
       - /app/node_modules  # Prevent overwriting node_modules
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     working_dir: /app
     environment:
+      - RDMA_API_URL=${RDMA_API_URL:-http://host.docker.internal:8080}
       - NODE_ENV=development
       - CHOKIDAR_USEPOLLING=true  # For file watching in Docker
     command: ["yarn", "dev", "--host", "0.0.0.0", "--port", "3000"]

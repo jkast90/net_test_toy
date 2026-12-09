@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Tear down the RDMA lab.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+set -euo pipefail
+
+if (( $# > 0 )); then
+  if (( $# == 1 )) && [[ "$1" == --help || "$1" == -h ]]; then
+    echo "usage: rdma-lab-down"
+    exit 0
+  fi
+  echo "usage: rdma-lab-down (takes no arguments)" >&2
+  exit 2
+fi
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+rdma-lab-guard
+if [ -f "{{ rdma_root }}/active.clab.yml" ]; then
+  containerlab destroy -t "{{ rdma_root }}/active.clab.yml" --cleanup
+  rm "{{ rdma_root }}/active.clab.yml"
+fi
+
+{% for ep in rdma_endpoints %}
+log "Removing {{ ep.name }}"
+docker rm -f {{ ep.name }} >/dev/null 2>&1 || true
+# Remove only this endpoint's owned ECN rule; do not touch other RDMA traffic.
+while iptables -t mangle -C POSTROUTING -o {{ ep.veth }} -m comment --comment ntt-rdma -p udp --dport 4791 -j TOS --set-tos 0x02 2>/dev/null; do
+  iptables -t mangle -D POSTROUTING -o {{ ep.veth }} -m comment --comment ntt-rdma -p udp --dport 4791 -j TOS --set-tos 0x02
+done
+# Delete the rxe device explicitly: names are global to the kernel, so a
+# leftover {{ ep.rxe_dev }} would collide on the next bring-up.
+rdma link del {{ ep.rxe_dev }} 2>/dev/null || true
+# Deleting one end of a veth pair removes both.
+ip link del {{ ep.veth }} 2>/dev/null || true
+{% endfor %}
+
+log "Removing forwarding rule"
+while iptables -C FORWARD -i {{ rdma_bridge }} -o {{ rdma_bridge }} -j ACCEPT 2>/dev/null; do
+  iptables -D FORWARD -i {{ rdma_bridge }} -o {{ rdma_bridge }} -j ACCEPT
+done
+
+log "Removing bridge {{ rdma_bridge }}"
+ip link del {{ rdma_bridge }} 2>/dev/null || true
+
+rm -f "{{ rdma_root }}/owner"
+log "Done."

@@ -29,6 +29,7 @@ skipped: a missing tool fails the check and says how to install it.
 | `routing` | `api-routing/` (ExaBGP handlers, FRR/GoBGP managers and configs) and `flowspec_enforcer.py` |
 | `images` | hadolint over every Dockerfile, shellcheck over the images' scripts, `docker compose config -q`, `docker buildx bake --print` |
 | `shell` | shellcheck over `scripts/`, `build.sh`, `check.sh`, the hook |
+| `rdma` | Go vet/race tests, generated UI types, both runtime templates and containerlab schema, endpoint Dockerfile |
 | `ansible` | `ansible-playbook --syntax-check` and `ansible-lint` over `ansible/*.yml` |
 
 Python: 3.13 (`.python-version`), one `.venv` per service created by the check
@@ -73,3 +74,13 @@ never hand-edit them. Workflows in `.github/workflows/` are inline and run on
 - Yarn 4 through corepack for the UI; never `npm install` there.
 - Nothing is deployed or built into images without the owner; `make setup` and
   `make up` need Docker and are not part of the checks.
+
+## Optional RDMA runtime
+
+`rdma/` owns the Linux Go agent/CLI, endpoint image, C examples and guarded host
+helpers. Its UI is `ui-net-test-toy/ui/src/rdma/`; the wire types are generated
+with `make rdma-types` and checked by `./check.sh rdma`. Read
+[docs/rdma.md](docs/rdma.md) before provisioning or running active experiments.
+`RDMA_BACKEND` is independent of the BGP `TOPOLOGY_BACKEND`; the manager database
+and selected topology do not own RDMA endpoints. Preserve standalone/unowned
+resources and stop the fabric before changing its identity or endpoint count.

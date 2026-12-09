@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# Turn on ECN congestion signalling for RoCE traffic.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-congestion enable [rate]   mark RoCE ECT(0) and add RED+ECN
+#   rdma-lab-congestion disable
+#   rdma-lab-congestion status
+#   rdma-lab-congestion json            machine-readable, for the API
+#
+# WHAT THIS DOES, AND WHAT IT DOES NOT
+#
+# Real RoCE congestion control is three parts. Only the middle one can exist
+# on SoftRoCE, and being clear about which is which is the point of this
+# script:
+#
+#   1. PFC (IEEE 802.1Qbb) — link-layer pause between NIC and switch.
+#      NOT POSSIBLE HERE. There is no switch, and veth pairs have no DCB
+#      support. Nothing in this script simulates it.
+#
+#   2. ECN marking (RFC 3168) — a congested queue sets CE on packets
+#      instead of dropping them. THIS IS WHAT THE SCRIPT IMPLEMENTS.
+#      Two pieces are needed, because SoftRoCE provides neither:
+#        a. rxe emits Not-ECT (tos 0x0), and exposes no ToS/DSCP control,
+#           so an iptables mangle rule marks RoCE traffic ECT(0). A router
+#           may only mark packets that are already ECN-capable.
+#        b. A RED qdisc with `ecn` marks CE once its average queue passes
+#           min. RED needs a queue to form, so the traffic is rate-limited
+#           below line rate with HTB — otherwise the link never backs up
+#           and RED has nothing to do.
+#
+#   3. DCQCN reaction — the receiver returns a Congestion Notification
+#      Packet and the sender throttles its rate.
+#      NOT POSSIBLE HERE. rxe never generates CNPs and has no rate limiter.
+#      So marks accumulate and nothing responds to them.
+#
+# That last gap is worth seeing rather than hiding. With this enabled you can
+# watch the `marked` counter climb while throughput stays flat, which is
+# exactly what a fabric with signalling but no reaction looks like — and why
+# DCQCN has to live in the NIC.
+set -uo pipefail
+
+case "${1:-status}" in status) ;; *) rdma-lab-guard || exit 1;; esac
+
+VETHS=({% for ep in rdma_endpoints %}{{ ep.veth }} {% endfor %})
+
+# Defaults chosen by measurement: at 200mbit with these thresholds a
+# three-second benchmark marks tens of thousands of packets, so the effect
+# is visible without needing a long run.
+RATE=${2:-200mbit}
+RED_MIN=10000
+RED_MAX=30000
+RED_BURST=10
+RED_LIMIT=1000000
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+# The mangle rule that makes RoCE traffic ECN-capable in the first place.
+ECT_RULE=(-m comment --comment ntt-rdma -p udp --dport 4791 -j TOS --set-tos 0x02)
+
+ect_on() {
+  local v
+  for v in "${VETHS[@]}"; do
+    iptables -t mangle -C POSTROUTING -o "$v" "${ECT_RULE[@]}" 2>/dev/null \
+      || iptables -t mangle -A POSTROUTING -o "$v" "${ECT_RULE[@]}"
+  done
+}
+
+ect_off() {
+  local v
+  for v in "${VETHS[@]}"; do
+    while iptables -t mangle -C POSTROUTING -o "$v" "${ECT_RULE[@]}" 2>/dev/null; do
+      iptables -t mangle -D POSTROUTING -o "$v" "${ECT_RULE[@]}" || return 1
+    done
+  done
+}
+
+ect_active() {
+  local v
+  for v in "${VETHS[@]}"; do
+    iptables -t mangle -C POSTROUTING -o "$v" "${ECT_RULE[@]}" 2>/dev/null || return 1
+  done
+}
+
+# RED sums per-interface; report the total and the per-interface detail.
+red_marked_total() {
+  local total=0 v n
+  for v in "${VETHS[@]}"; do
+    n=$(tc -s qdisc show dev "$v" 2>/dev/null | grep -oE "marked [0-9]+" | awk '{print $2}' | head -1)
+    total=$((total + ${n:-0}))
+  done
+  echo "$total"
+}
+
+case "${1:-status}" in
+  enable)
+    log "Marking RoCE traffic ECT(0) (rxe emits Not-ECT on its own)"
+    ect_on
+
+    log "Installing RED+ECN behind a ${RATE} shaper on each endpoint link"
+    for v in "${VETHS[@]}"; do
+      tc qdisc del dev "$v" root 2>/dev/null
+      # HTB first: RED only marks when a queue forms, and an unshaped veth
+      # never backs up.
+      tc qdisc add dev "$v" root handle 1: htb default 10 r2q 1
+      tc class add dev "$v" parent 1: classid 1:10 htb rate "$RATE"
+      tc qdisc add dev "$v" parent 1:10 handle 20: red \
+        limit "$RED_LIMIT" min "$RED_MIN" max "$RED_MAX" avpkt 1000 \
+        burst "$RED_BURST" ecn probability 0.5 bandwidth "$RATE"
+      echo "  $v: htb ${RATE} -> red ecn min=${RED_MIN} max=${RED_MAX}"
+    done
+    echo
+    echo "Now run a benchmark and watch:"
+    echo "  rdma-lab-congestion status     # marked counter climbing"
+    echo "  rdma-lab-bench send            # throughput capped at ${RATE}"
+    echo
+    echo "Note what does NOT happen: throughput does not recover. The marks"
+    echo "are delivered and nothing acts on them, because the DCQCN reaction"
+    echo "lives in NIC firmware that SoftRoCE does not have."
+    ;;
+
+  disable)
+    log "Removing RED and the ECT marking rule"
+    for v in "${VETHS[@]}"; do
+      tc qdisc del dev "$v" root 2>/dev/null && echo "  $v: cleared"
+    done
+    ect_off
+    ;;
+
+  status)
+    if ect_active; then
+      echo "ECT marking:  ON  (RoCE traffic leaves as ECT(0), tos 0x2)"
+    else
+      echo "ECT marking:  off (rxe default is Not-ECT, tos 0x0 — no marking possible)"
+    fi
+    echo
+    printf '%-16s %-10s %12s %10s %10s\n' "INTERFACE" "QDISC" "MARKED" "EARLY" "PDROP"
+    for v in "${VETHS[@]}"; do
+      line=$(tc -s qdisc show dev "$v" 2>/dev/null | grep -A3 "qdisc red" || true)
+      if [ -z "$line" ]; then
+        printf '%-16s %-10s %12s %10s %10s\n' "$v" "none" "-" "-" "-"
+        continue
+      fi
+      m=$(grep -oE "marked [0-9]+" <<<"$line" | awk '{print $2}')
+      e=$(grep -oE "early [0-9]+" <<<"$line" | awk '{print $2}')
+      p=$(grep -oE "pdrop [0-9]+" <<<"$line" | awk '{print $2}')
+      printf '%-16s %-10s %12s %10s %10s\n' "$v" "red+ecn" "${m:-0}" "${e:-0}" "${p:-0}"
+    done
+    echo
+    echo "  marked = packets marked CE instead of dropped. This is the"
+    echo "           congestion signal working."
+    echo "  early  = dropped by RED anyway (queue past max, or not ECT)."
+    echo "  pdrop  = tail drops, i.e. the queue was simply full."
+    ;;
+
+  json)
+    # Compact object for the API; see internal/lab/congestion.go.
+    printf '{"ectEnabled":%s,"interfaces":[' "$(ect_active && echo true || echo false)"
+    first=1
+    for v in "${VETHS[@]}"; do
+      line=$(tc -s qdisc show dev "$v" 2>/dev/null | grep -A3 "qdisc red" || true)
+      [ $first -eq 1 ] || printf ','
+      first=0
+      if [ -z "$line" ]; then
+        printf '{"name":"%s","redInstalled":false,"marked":0,"early":0,"pdrop":0}' "$v"
+      else
+        m=$(grep -oE "marked [0-9]+" <<<"$line" | awk '{print $2}')
+        e=$(grep -oE "early [0-9]+" <<<"$line" | awk '{print $2}')
+        p=$(grep -oE "pdrop [0-9]+" <<<"$line" | awk '{print $2}')
+        printf '{"name":"%s","redInstalled":true,"marked":%s,"early":%s,"pdrop":%s}' \
+          "$v" "${m:-0}" "${e:-0}" "${p:-0}"
+      fi
+    done
+    printf '],"markedTotal":%s}\n' "$(red_marked_total)"
+    ;;
+
+  *)
+    echo "usage: rdma-lab-congestion {enable [rate]|disable|status|json}" >&2
+    exit 1
+    ;;
+esac

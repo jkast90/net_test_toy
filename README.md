@@ -8,7 +8,21 @@ A network simulation and BGP lab environment for building, testing, and visualiz
 - **Visual Topology Builder**: Drag-and-drop network design with real-time updates
 - **GRE Tunnels**: Point-to-point tunnels between containers
 - **NetFlow Collection**: Traffic flow monitoring and visualization
+- **RDMA Lab**: SoftRoCE fabric, SEND/WRITE/READ benchmarks, incast, impairment, counters, and tuning in the RDMA tab
 - **External Connectivity**: Put lab nodes on the physical LAN (ipvlan, which works over Wi-Fi, or macvlan on a wired NIC)
+
+## RDMA workspace
+
+Explore the fabric and run RDMA experiments directly from the **RDMA** tab.
+The optional Linux agent supports Docker endpoints and an experimental containerlab
+mode with host-networked SoftRoCE devices. [Setup and verification](docs/rdma.md).
+
+![RDMA fabric with four SoftRoCE endpoints](docs/images/rdma-fabric.png)
+
+![RDMA benchmark results and run comparison](docs/images/rdma-benchmarks.png)
+
+*Screenshots use labeled documentation fixtures; the displayed numbers are not
+measurements of a deployed lab.*
 
 ## Prerequisites
 
@@ -25,7 +39,10 @@ A network simulation and BGP lab environment for building, testing, and visualiz
 make setup
 ```
 
-This builds all images, creates the network, and starts all services.
+This builds the BGP lab images, creates the external management network, and
+starts the main stack. On Linux, prepare the host with `make lab-host` and verify
+`make clab-doctor` first. RDMA provisioning and fabric creation are separate,
+explicit steps in [docs/rdma.md](docs/rdma.md).
 
 ### Option B: Step-by-Step
 
@@ -48,8 +65,7 @@ This builds the unified daemon images (FRR, GoBGP, ExaBGP) and host images.
 #### 3. Start the Stack
 
 ```bash
-make up
-# or: docker compose up -d
+make up  # creates the external management network and selects the host backend
 ```
 
 #### 4. Access the UI
@@ -113,6 +129,9 @@ behaviour on each backend: [PARITY.md](PARITY.md).
 | POST | `/topologies/{name}` | Create a topology |
 | POST | `/topologies/{name}/activate` | Activate and deploy a topology |
 | GET | `/topologies/{name}/details` | Get topology details |
+| PATCH | `/topologies/{name}` | Edit topology metadata |
+| POST | `/topologies/{name}/stop` | Pause while preserving its definition |
+| DELETE | `/topologies/{name}` | Tear down the live lab, then delete its definition |
 
 ### Daemons
 
@@ -120,7 +139,7 @@ behaviour on each backend: [PARITY.md](PARITY.md).
 |--------|----------|-------------|
 | GET | `/daemons` | List all BGP daemons |
 | POST | `/daemons` | Create a new daemon |
-| GET | `/daemons/{name}/status` | Get daemon status |
+| DELETE | `/daemons/{name}` | Remove the daemon container and its definition |
 
 ### BGP Sessions
 
@@ -135,7 +154,7 @@ behaviour on each backend: [PARITY.md](PARITY.md).
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/topologies/{name}/networks` | Create a network |
-| POST | `/topologies/{name}/external_networks` | Create external network (macvlan) |
+| POST | `/topologies/{name}/external_networks` | Create external network (ipvlan or macvlan) |
 | DELETE | `/topologies/{name}/networks/{network}` | Delete a network |
 
 ### GRE Tunnels
@@ -153,6 +172,7 @@ behaviour on each backend: [PARITY.md](PARITY.md).
 | GET | `/` | API status and info |
 | GET | `/bmp/peers` | List BMP peers |
 | GET | `/bmp/routes` | Get BGP routes from BMP |
+| GET | `/bmp/stats` | Current peer/route/prefix counts and recent message rate |
 | GET | `/netflow/flows` | Get collected NetFlow data |
 
 **Ports:**
@@ -173,38 +193,34 @@ behaviour on each backend: [PARITY.md](PARITY.md).
 
 ### Via API
 
+This example assumes a disposable lab with no other active topology: activating
+one topology replaces the active lab. Run from a shell with access to the manager.
+The live contract is available at `http://localhost:5010/docs`.
+
 ```bash
-# Create a topology
-curl -X POST "http://localhost:5010/topologies/mylab"
+curl -fsS -X POST "http://localhost:5010/topologies/mylab"
+curl -fsS -X POST "http://localhost:5010/topologies/mylab/activate"
+curl -fsS -X POST "http://localhost:5010/topologies/mylab/networks?name=transit&subnet=10.0.1.0/24&gateway=10.0.1.1"
 
-# Create a network
-curl -X POST "http://localhost:5010/topologies/mylab/networks?name=transit&subnet=10.0.1.0/24&gateway=10.0.1.1"
-
-# Create daemons
-curl -X POST "http://localhost:5010/daemons" \
+curl -fsS -X POST "http://localhost:5010/daemons" \
   -H "Content-Type: application/json" \
-  -d '{
-    "name": "router1",
-    "daemon_type": "gobgp",
-    "asn": 65001,
-    "router_id": "1.1.1.1"
-  }'
-
-# Create BGP session
-curl -X POST "http://localhost:5010/topologies/mylab/bgp/sessions" \
+  -d '{"name":"router1","daemon_type":"gobgp","asn":65001,"router_id":"1.1.1.1"}'
+curl -fsS -X POST "http://localhost:5010/daemons" \
   -H "Content-Type: application/json" \
-  -d '{
-    "daemon1": "router1",
-    "daemon1_ip": "10.0.1.2",
-    "daemon1_asn": 65001,
-    "daemon2": "router2",
-    "daemon2_ip": "10.0.1.3",
-    "daemon2_asn": 65002
-  }'
+  -d '{"name":"router2","daemon_type":"frr","asn":65002,"router_id":"2.2.2.2"}'
 
-# Activate the topology
-curl -X POST "http://localhost:5010/topologies/mylab/activate"
+curl -fsS -X POST "http://localhost:5010/topologies/mylab/daemons/router1/networks?network_name=transit&ipv4=10.0.1.2&gateway=10.0.1.1"
+curl -fsS -X POST "http://localhost:5010/topologies/mylab/daemons/router2/networks?network_name=transit&ipv4=10.0.1.3&gateway=10.0.1.1"
+curl -fsS -X POST "http://localhost:5010/topologies/mylab/bgp/sessions" \
+  -H "Content-Type: application/json" \
+  -d '{"daemon1":"router1","daemon1_ip":"10.0.1.2","daemon1_asn":65001,"daemon2":"router2","daemon2_ip":"10.0.1.3","daemon2_asn":65002,"network":"transit"}'
+curl -fsS -X POST "http://localhost:5010/topologies/mylab/activate"
 ```
+
+Wait for the daemon APIs and BGP adjacency to converge; the dashboard shows the
+neighbors. Containerlab also reconciles active definitions every 30 seconds.
+The [live parity record](PARITY.md) covers topology deletion, IPsec, BMP,
+NetFlow, reboot recovery and the eight-step UI workflow from December 5.
 
 ## External Networks (physical LAN)
 
@@ -253,7 +269,7 @@ The container-manager mounts the local `api-container` directory, so changes are
 ./install-hooks.sh        # once: the pre-commit hook runs the checks for what you staged
 ./check.sh                # every area (or: make check)
 ./check.sh api-container  # one area: ui api-container api-monitoring netstream-common
-                          #   netknight routing images shell ansible
+                          #   netknight routing images shell ansible rdma
 ```
 
 Each Python service gets its own `.venv` (created by the check, ignored by git).
@@ -271,14 +287,21 @@ docker build -t gobgp-unified -f docker_base/gobgp-unified/dockerfile .
 
 ## Troubleshooting
 
-### Container won't stop (permission denied)
+### Container will not stop
 
-On Linux with AppArmor:
+Inspect the affected container and the host's Docker/AppArmor logs first:
+
 ```bash
-sudo systemctl stop docker
-sudo rm -rf /var/lib/docker/containers/<container-id>
-sudo systemctl start docker
+docker inspect <container-name>
+docker logs --tail 100 <container-name>
+sudo journalctl -u docker --since '10 minutes ago'
+sudo journalctl -k --since '10 minutes ago'
 ```
+
+For snap Docker, use its service unit (`snap.docker.dockerd`) in the journal
+command. For manager-owned nodes, use the topology/daemon API lifecycle so
+container state and database definitions stay aligned. Do not manually remove
+Docker's storage directories; that bypasses both owners and can corrupt state.
 
 ### Network creation fails
 

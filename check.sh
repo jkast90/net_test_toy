@@ -24,7 +24,8 @@ area netknight "^(api-netknight/netknight/|api-netknight/pyproject\.toml|api-net
 area routing "^(api-routing/|docker_base/frr-unified/flowspec_enforcer\.py|configs/|$PY_DEPS)"
 area images '^(docker_base/|netflow-tap/|api-[a-z]+/([Dd]ockerfile|\.dockerignore|entrypoint\.sh)|docker-compose(\.containerlab)?\.yml|docker-bake\.hcl|\.hadolint\.yaml)'
 area shell '^(scripts/|build\.sh|install-hooks\.sh|check\.sh|Makefile|\.github/(hooks|kast-config)/)'
-area ansible '^ansible/'
+area ansible '^(ansible/|rdma/templates/)'
+area rdma '^(rdma/|ansible/rdma-host\.yml|ui-net-test-toy/ui/src/rdma/types\.gen\.ts)'
 
 fail() {
   echo "$1" >&2
@@ -185,6 +186,19 @@ check_ansible() {
     ansible-playbook -i ansible/inventory.yml --syntax-check "$playbook"
   done
   ansible-lint ansible
+}
+
+check_rdma() {
+  require go "install Go 1.25 or newer"
+  require python3 "install Python 3"
+  python3 -c "import jinja2, yaml, jsonschema" || fail "install RDMA check dependencies: python3 -m pip install -r rdma/tests/requirements.txt"
+  require shellcheck "brew install shellcheck, or apt install shellcheck"
+  require hadolint "brew install hadolint"
+  in_dir rdma/api go vet ./...
+  in_dir rdma/api go test -race ./...
+  in_dir rdma/api go run ./cmd/tsgen -check
+  python3 rdma/tests/check_templates.py
+  hadolint rdma/files/Dockerfile
 }
 
 run_checks "$@"

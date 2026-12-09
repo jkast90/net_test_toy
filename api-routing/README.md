@@ -1,14 +1,14 @@
 # Unified BGP API
 
-A single REST API that manages both FRR and GoBGP BGP implementations.
+A single REST API that manages FRR, GoBGP and ExaBGP implementations.
 
 ## Features
 
-- **Multi-Backend Support**: Manage both FRR and GoBGP from one API
+- **Multi-Backend Support**: Manage FRR, GoBGP and ExaBGP from one API
 - **Runtime Backend Selection**: Choose backend per-request via query parameter
 - **Unified Interface**: Same endpoints work with both implementations
 - **Automatic Failover**: Falls back to available backends
-- **Shared Models**: Uses common_models.py for consistency
+- **Shared Models**: Request models live in `common/`; managers use `netstream-common` interfaces
 
 ## Architecture
 
@@ -16,7 +16,8 @@ A single REST API that manages both FRR and GoBGP BGP implementations.
 Unified BGP API
     ├── Backend Manager
     │   ├── GoBGP Backend
-    │   └── FRR Backend
+    │   ├── FRR Backend
+    │   └── ExaBGP Backend
     └── REST Endpoints
         ├── Routes
         ├── Neighbors
@@ -49,8 +50,8 @@ PORT=5000
 ### Start the API
 
 ```bash
-cd /Users/jeremykast/src/netstream/api-routing
-python3 unified_bgp_api.py
+# From the repository root, with the routing dependencies installed
+python3 -m uvicorn api-routing.unified_bgp_api:app --host 127.0.0.1 --port 5000
 ```
 
 ### Using Default Backend
@@ -175,26 +176,12 @@ If a backend is unavailable:
 4. **Failover** - Automatically detect unavailable backends
 5. **Migration** - Easy transition between FRR and GoBGP
 
-## Docker Deployment
+## Docker deployment
 
-```dockerfile
-FROM python:3.11-slim
-
-WORKDIR /app
-
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-
-COPY common_models.py .
-COPY api-routing/ ./api-routing/
-COPY api-gobgp/ ./api-gobgp/
-COPY api-frr/ ./api-frr/
-
-ENV DEFAULT_BGP_BACKEND=gobgp
-ENV PORT=5000
-
-CMD ["python3", "api-routing/unified_bgp_api.py"]
-```
+Use the repository's maintained `docker_base/frr-unified`,
+`docker_base/gobgp-unified` and `docker_base/exabgp-unified` Dockerfiles through
+`make build-daemons`. They include the routing API and its dependencies; the old
+standalone Dockerfile example referenced deleted `api-frr`/`api-gobgp` paths.
 
 ## Development
 

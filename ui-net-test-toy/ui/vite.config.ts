@@ -50,6 +50,13 @@ export default defineConfig(({ mode }) => {
               cert: "/ssl/fullchain.pem",
             }
           : undefined,
+      proxy: {
+        "/api/rdma": {
+          target: env.RDMA_API_URL || "http://127.0.0.1:8080",
+          changeOrigin: true,
+          rewrite: (url) => url.replace(/^\/api\/rdma(?=\/|$)/, "/api"),
+        },
+      },
       watch: {
         usePolling: true, // For Docker compatibility
       },

@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+# Bring up the RDMA lab: a bridge, one veth + SoftRoCE device per endpoint,
+# and an endpoint container per device.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+# Topology (all in the host network namespace — see docs/rdma.md for why):
+#
+#        {{ rdma_bridge }}  (L2 segment shared by every endpoint)
+#     ┌──────┴───────┬───────────────┬─────────── ...
+#  {{ rdma_endpoints[0].veth }}        {{ rdma_endpoints[1].veth }}     {{ rdma_endpoints[2].veth if rdma_endpoints | length > 2 else '...' }}
+#     │              │               │
+#   {{ rdma_endpoints[0].rxe_dev }}          {{ rdma_endpoints[1].rxe_dev }}         {{ rdma_endpoints[2].rxe_dev if rdma_endpoints | length > 2 else '...' }}      (SoftRoCE devices)
+#     │              │               │
+#  {{ rdma_endpoints[0].name }}         {{ rdma_endpoints[1].name }}        {{ rdma_endpoints[2].name if rdma_endpoints | length > 2 else '...' }}      (containers, --network host)
+#
+# A bridge rather than a veth pair, so the topology scales past two
+# endpoints: every endpoint can reach every other one on {{ rdma_subnet }}.0/{{ rdma_subnet_cidr }}.
+#
+# Each container addresses its own device by name (-d {{ rdma_endpoints[0].rxe_dev }}), since all
+# the devices live in the shared host namespace.
+set -euo pipefail
+
+if (( $# > 0 )); then
+  if (( $# == 1 )) && [[ "$1" == --help || "$1" == -h ]]; then
+    echo "usage: rdma-lab-up"
+    exit 0
+  fi
+  echo "usage: rdma-lab-up (takes no arguments)" >&2
+  exit 2
+fi
+
+IMAGE=ntt-rdma:latest
+BRIDGE={{ rdma_bridge }}
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+# Check prerequisites and ownership before changing any live resource.
+rdma-lab-doctor
+rdma-lab-guard
+
+# --- endpoint image --------------------------------------------------------
+# Re-evaluate the build context on every setup so installed runtime-tool changes
+# reach an already cached image. Docker reuses unchanged layers.
+log "Building endpoint image $IMAGE"
+docker build -t "$IMAGE" {{ rdma_root }}/image
+
+# Destroy only our recorded containerlab lab before rebuilding its devices.
+if [ -f "{{ rdma_root }}/active.clab.yml" ]; then
+  containerlab destroy -t "{{ rdma_root }}/active.clab.yml" --cleanup
+  rm "{{ rdma_root }}/active.clab.yml"
+fi
+# Record ownership before the first mutation, so a failed setup is recoverable.
+printf '%s\n' net-test-toy-rdma > "{{ rdma_root }}/owner"
+
+# --- clean previous state so this script is re-runnable --------------------
+{% for ep in rdma_endpoints %}
+docker rm -f {{ ep.name }} >/dev/null 2>&1 || true
+# Remove only this endpoint's owned ECN rule; do not touch other RDMA traffic.
+while iptables -t mangle -C POSTROUTING -o {{ ep.veth }} -m comment --comment ntt-rdma -p udp --dport 4791 -j TOS --set-tos 0x02 2>/dev/null; do
+  iptables -t mangle -D POSTROUTING -o {{ ep.veth }} -m comment --comment ntt-rdma -p udp --dport 4791 -j TOS --set-tos 0x02
+done
+rdma link del {{ ep.rxe_dev }} 2>/dev/null || true
+ip link del {{ ep.veth }} 2>/dev/null || true
+{% endfor %}
+ip link del "$BRIDGE" 2>/dev/null || true
+
+# --- bridge carrying the RoCE traffic --------------------------------------
+log "Creating bridge $BRIDGE"
+ip link add "$BRIDGE" type bridge
+ip link set "$BRIDGE" up
+sysctl -qw net.ipv4.conf.$BRIDGE.accept_local=1 2>/dev/null || true
+sysctl -qw net.ipv4.conf.$BRIDGE.rp_filter=0
+# All addresses are local to this namespace. The unnumbered bridge must not
+# answer ARP for endpoint IPs with its own MAC (ARP flux drops the RoCE path).
+sysctl -qw net.ipv4.conf.$BRIDGE.arp_ignore=1
+
+# Docker sets the FORWARD policy to DROP, which would eat RoCE traffic
+# (UDP/4791) crossing the bridge.
+if ! iptables -C FORWARD -i "$BRIDGE" -o "$BRIDGE" -j ACCEPT 2>/dev/null; then
+  iptables -I FORWARD -i "$BRIDGE" -o "$BRIDGE" -j ACCEPT
+fi
+
+{% for ep in rdma_endpoints %}
+# --- endpoint {{ ep.name }} -------------------------------------------------
+# veth pair: {{ ep.veth }} carries the endpoint address, its peer joins the bridge.
+ip link add {{ ep.veth }} type veth peer name {{ ep.veth }}-br
+ip link set {{ ep.veth }}-br master "$BRIDGE" up
+ip addr add {{ ep.ip }}/{{ rdma_subnet_cidr }} dev {{ ep.veth }}
+ip link set {{ ep.veth }} up
+
+# Per-interface copies of the global settings: RoCE between endpoints that
+# are all local to this machine is dropped without them.
+sysctl -qw net.ipv4.conf.{{ ep.veth }}.accept_local=1
+sysctl -qw net.ipv4.conf.{{ ep.veth }}.rp_filter=0
+sysctl -qw net.ipv4.conf.{{ ep.veth }}.arp_ignore=1
+{% endfor %}
+
+# --- one SoftRoCE device per endpoint --------------------------------------
+{% for ep in rdma_endpoints %}
+log "Creating rxe device {{ ep.rxe_dev }} on {{ ep.veth }}"
+rdma link add {{ ep.rxe_dev }} type rxe netdev {{ ep.veth }}
+{% endfor %}
+
+# --- endpoint containers ---------------------------------------------------
+# --network host: the rxe devices live in the host namespace (see docs/rdma.md).
+# --device-cgroup-rule: the bind mount makes /dev/infiniband VISIBLE, but
+#   the device cgroup still denies read/write by major:minor. Without these
+#   ibv_devices lists the device while ibv_devinfo says "Failed to open".
+#   231 = infiniband_verbs (uverbsN), 10 = misc (rdma_cm).
+# --ulimit memlock: registered memory is pinned; the 64KB default is far
+#   too small for any real buffer.
+{% if rdma_backend == 'containerlab' %}
+# Keep the applied file for teardown even if provisioning later changes backend.
+cp "{{ rdma_root }}/rdma.clab.yml" "{{ rdma_root }}/active.clab.yml"
+containerlab deploy -t "{{ rdma_root }}/active.clab.yml"
+{% else %}
+{% for ep in rdma_endpoints %}
+log "Starting container {{ ep.name }}"
+# --init: PID 1 would otherwise be `sleep infinity`, which never reaps its
+#   children. Every finished benchmark then lingers as a <defunct> zombie
+#   that pkill cannot clear (it is already dead), and the accumulated
+#   entries hold their listening ports — so the next run fails with
+#   "Unable to read from socket/rdma_cm" against a corpse. tini reaps them.
+docker run -d --name {{ ep.name }} \
+  --label io.net-test-toy.rdma=owned \
+  --network host \
+  --cap-add=IPC_LOCK \
+  --cap-add=NET_ADMIN \
+  -v /dev/infiniband:/dev/infiniband \
+  --device-cgroup-rule="c 231:* rwm" \
+  --device-cgroup-rule="c 10:* rwm" \
+  --ulimit memlock=-1:-1 \
+  -v {{ rdma_root }}/src:/src \
+  "$IMAGE" sleep infinity >/dev/null
+{% endfor %}
+{% endif %}
+
+# --- verify the devices are genuinely usable from inside the containers ----
+# ibv_devinfo, not just ibv_devices: listing a device only proves the node
+# is visible, while opening it proves the cgroup rules are right too.
+{% for ep in rdma_endpoints %}
+if ! docker exec {{ ep.name }} ibv_devinfo -d {{ ep.rxe_dev }} >/dev/null 2>&1; then
+  echo "error: cannot open {{ ep.rxe_dev }} inside {{ ep.name }}" >&2
+  docker exec {{ ep.name }} ibv_devinfo -d {{ ep.rxe_dev }} >&2 || true
+  exit 1
+fi
+{% endfor %}
+
+log "Done. {{ rdma_endpoints | length }} endpoints:"
+{% for ep in rdma_endpoints %}
+echo "  {{ ep.name }}  {{ ep.ip }}  device {{ ep.rxe_dev }}"
+{% endfor %}
+echo
+echo "Try it (note -x 1: GID index 1 is the RoCEv2 IPv4 GID; index 0 is"
+echo "link-local IPv6 and will not route here):"
+echo "  sudo rdma-lab-status"
+echo "  sudo rdma-lab-bench send      # two-sided send/recv"
+echo "  sudo rdma-lab-bench write     # one-sided RDMA WRITE"
+echo "  sudo rdma-lab-bench read      # one-sided RDMA READ"
+echo "  sudo rdma-lab-incast          # {{ rdma_endpoints | length - 1 }} senders -> 1 receiver"
+echo "  sudo rdma-lab-impair loss 1   # then re-run a bench to see the effect"

@@ -1,6 +1,6 @@
-# Ansible Playbooks for External Tunnel Endpoints
+# Linux lab and tunnel provisioning
 
-Configure external devices (like a Raspberry Pi) as GRE tunnel endpoints for netstream topologies.
+Provision the BGP/containerlab host, the optional RDMA runtime, or external GRE tunnel endpoints. Run the tunnel commands below from `ansible/`; run `make` targets from the repository root.
 
 ## Prerequisites
 
@@ -51,16 +51,12 @@ ansible-playbook -i inventory.yml teardown_tunnel.yml
 
 ## Lab host: `lab-host.yml`
 
-Sets up the Linux lab host (`lab_host` in `inventory.yml`, mini-pc.kast-dev.net)
-declaratively, so nothing is installed there by hand: apt prerequisites,
-Docker (installed only when missing, user in the `docker` group), containerlab
-at `containerlab_version` from its apt repository with its kernel modules and
-sysctls (`net.ipv4.ip_forward=1`, persisted), hadolint (pinned, checksum
-verified), Node 26 through nvm with corepack enabled (Yarn 4; never npm
-install here), and a fresh clone of this repo at `~/src/net_test_toy` (an
-older clone is moved to `net_test_toy.old-<date>`, never deleted), with
-`.env.local` and the dev certificates made. It ends by printing
-`containerlab version`, `docker version` and `node -v`.
+Installs prerequisites and Docker only when missing, a pinned checksum-verified
+containerlab `.deb`, kernel modules/sysctls, the runner image, Node 26 and
+corepack. The checkout is fast-forwarded when possible; another origin or a
+diverged history is moved aside rather than deleted. The lab directory defaults
+to `~/ntt-labs`, compatible with the existing snap Docker host's bind mounts.
+See [the playbook](lab-host.yml) for the authoritative versions and settings.
 
 The user and password come from the environment, never from the repo:
 
@@ -72,13 +68,20 @@ make lab-host                              # ansible-playbook -i ansible/invento
 `./check.sh ansible` runs `ansible-playbook --syntax-check` and `ansible-lint`
 over the playbooks.
 
-## The lab host
+## Optional RDMA runtime: `rdma-host.yml`
 
-`lab-host.yml` sets up the Linux lab host (`make lab-host`; credentials from the environment, never the repo). It is
-idempotent and installs, besides the tools the repo's checks use: the pinned containerlab `.deb` (checksum-verified and
-held), the kernel modules and sysctls the lab uses (each listed with its reason in the playbook), the labs directory
-(`~/ntt-labs`: under home because the snap Docker bind-mounts only paths there) and the
-interface-wait wrapper the containerlab backend mounts into every node, the containerlab runner image, Node and
-corepack for the UI, and a fast-forwarded clone of this repo at `~/src/net_test_toy` (a clone with another origin or a
-diverged history is moved aside, never deleted). After it, `make clab-doctor` reports anything missing. See
-[docs/containerlab.md](../docs/containerlab.md).
+`make rdma-provision` builds and installs the Go agent and CLI, endpoint image
+sources, C examples and guarded lifecycle helpers. It requires an existing Ubuntu
+Docker host in the `lab_host` inventory group. `RDMA_BACKEND=containerlab` selects
+the experimental host-networked clab endpoints; Docker is the RDMA default,
+independent of the BGP topology backend.
+
+Provisioning loads `rdma_rxe`/`rdma_ucm` and sets host-wide `accept_local=1` and
+`rp_filter=0`. It starts the agent, but fabric creation is explicit through
+`sudo rdma-lab-up`. The agent defaults to loopback port 8080; configure the exact
+trusted browser origins and the UI proxy's private access path. Stop the fabric
+before changing endpoint count, subnet, bridge or payload directory.
+
+[RDMA setup, ownership, live validation and teardown](../docs/rdma.md) covers the
+commands and limitations. [BGP/containerlab setup](../docs/containerlab.md)
+covers `make lab-host` and `make clab-doctor`; it has a separate ownership model.

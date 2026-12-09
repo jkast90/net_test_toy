@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+# Inject network impairment on the endpoint links, so you can see how RDMA
+# reacts to a fabric that is not perfect.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-impair loss 1            1% packet loss on every endpoint
+#   rdma-lab-impair delay 100 20      100ms delay, 20ms jitter
+#   rdma-lab-impair reorder 25 50     25% of packets reordered
+#   rdma-lab-impair rate 100mbit      cap bandwidth
+#   rdma-lab-impair mtu 4096          raise MTU (see note below)
+#   rdma-lab-impair show              what is currently applied
+#   rdma-lab-impair clear             remove all impairment
+#
+# Optional last argument on loss/delay/reorder/rate: an endpoint name, to
+# impair just that one link instead of all of them.
+#
+# Why this is interesting:
+#
+# RC (reliable connected) queue pairs guarantee delivery, so loss is handled
+# by retransmission — but unlike TCP, the retry logic lives in the transport
+# and is bounded. Push loss high enough and you do not get slow degradation;
+# you get "Completion with error ... status 12" (retry exceeded) and the
+# queue pair goes to an error state. That cliff is the thing worth seeing:
+# RDMA assumes a lossless fabric, which is exactly why real RoCE deployments
+# need PFC to make the network lossless in the first place.
+#
+# Try: rdma-lab-bench send, then impair loss 0.5, then run it again.
+set -euo pipefail
+
+case "${1:-show}" in show) ;; *) rdma-lab-guard || exit 1;; esac
+
+VETHS=({% for ep in rdma_endpoints %}{{ ep.veth }} {% endfor %})
+
+veth_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}|{{ ep.veth }}) echo {{ ep.veth }} ;;
+{% endfor %}
+    *) echo "unknown endpoint: $1" >&2; exit 1 ;;
+  esac
+}
+
+# Apply a netem qdisc to one or all endpoint interfaces.
+apply() {
+  local target=$1; shift
+  local ifaces=()
+  if [ -n "$target" ]; then
+    ifaces=("$(veth_for "$target")")
+  else
+    ifaces=("${VETHS[@]}")
+  fi
+  for i in "${ifaces[@]}"; do
+    tc qdisc del dev "$i" root 2>/dev/null || true
+    tc qdisc add dev "$i" root netem "$@"
+    echo "  $i: netem $*"
+  done
+}
+
+CMD=${1:-show}
+case "$CMD" in
+  loss)
+    PCT=${2:?usage: rdma-lab-impair loss <percent> [endpoint]}
+    echo "==> ${PCT}% packet loss"
+    apply "${3:-}" loss "${PCT}%"
+    echo
+    echo "RC queue pairs retransmit, but the retry count is bounded. Enough"
+    echo "loss and you get status 12 (retry exceeded) rather than slowdown."
+    ;;
+  delay)
+    MS=${2:?usage: rdma-lab-impair delay <ms> [jitter_ms] [endpoint]}
+    JIT=${3:-0}
+    echo "==> ${MS}ms delay, ${JIT}ms jitter"
+    if [ "$JIT" = "0" ]; then
+      apply "${4:-}" delay "${MS}ms"
+    else
+      apply "${4:-}" delay "${MS}ms" "${JIT}ms" distribution normal
+    fi
+    ;;
+  reorder)
+    PCT=${2:?usage: rdma-lab-impair reorder <percent> [correlation] [endpoint]}
+    CORR=${3:-50}
+    echo "==> ${PCT}% reordering (correlation ${CORR}%)"
+    # netem needs a delay for reordering to be meaningful.
+    apply "${4:-}" delay 10ms reorder "${PCT}%" "${CORR}%"
+    ;;
+  rate)
+    RATE=${2:?usage: rdma-lab-impair rate <rate, e.g. 100mbit> [endpoint]}
+    echo "==> rate limit ${RATE}"
+    apply "${3:-}" rate "$RATE"
+    ;;
+  mtu)
+    MTU=${2:?usage: rdma-lab-impair mtu <bytes>}
+    echo "==> setting MTU ${MTU} on all endpoint links"
+    # rxe picks its path MTU from the netdev at device-creation time, so the
+    # devices have to be rebuilt for a new MTU to take effect.
+    for i in "${VETHS[@]}"; do
+      ip link set "$i" mtu "$MTU" 2>/dev/null && echo "  $i -> $MTU"
+      ip link set "$i-br" mtu "$MTU" 2>/dev/null || true
+    done
+    ip link set {{ rdma_bridge }} mtu "$MTU" 2>/dev/null || true
+    echo
+    echo "Now re-create the rxe devices so they pick up the new MTU:"
+    echo "  rdma-lab-up"
+    ;;
+  show)
+    echo "==> current qdiscs"
+    for i in "${VETHS[@]}"; do
+      printf '  %-16s %s\n' "$i" "$(tc qdisc show dev "$i" | head -1)"
+    done
+    echo
+    echo "==> MTUs"
+    for i in "${VETHS[@]}"; do
+      printf '  %-16s %s\n' "$i" "$(cat /sys/class/net/"$i"/mtu 2>/dev/null)"
+    done
+    ;;
+  clear)
+    echo "==> removing impairment"
+    for i in "${VETHS[@]}"; do
+      tc qdisc del dev "$i" root 2>/dev/null && echo "  $i: cleared" || true
+    done
+    ;;
+  *)
+    echo "usage: rdma-lab-impair {loss|delay|reorder|rate|mtu|show|clear} [args]" >&2
+    exit 1
+    ;;
+esac

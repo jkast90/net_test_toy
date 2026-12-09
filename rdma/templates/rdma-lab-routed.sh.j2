@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# Build a routed RDMA fabric: two subnets with a real Arista cEOS switch
+# between them, instead of the flat bridge rdma-lab-up creates.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-routed up       build the topology and boot cEOS
+#   rdma-lab-routed down     tear it down
+#   rdma-lab-routed status   interfaces, ARP, routes, counters
+#   rdma-lab-routed cli      drop into the EOS CLI
+#   rdma-lab-routed test     run RoCE across the router
+#
+# WHY THIS EXISTS
+#
+# The flat lab puts every endpoint on one L2 segment, so nothing is ever
+# routed. That hides the half of RoCEv2 that only matters across subnets:
+# RoCEv2 is UDP/IP precisely so it can be routed, which is the whole reason
+# it replaced RoCEv1's raw-Ethernet framing.
+#
+#   {{ ceos_left_subnet }}.0/{{ ceos_prefix_len }}                        {{ ceos_right_subnet }}.0/{{ ceos_prefix_len }}
+#   left ({{ ceos_left_subnet }}.1) ── Et1 [ cEOS ] Et2 ── right ({{ ceos_right_subnet }}.1)
+#          rxe_left                              rxe_right
+#
+# EXPECT IT TO BE SLOW. cEOS forwards in userspace, so RoCE across it runs
+# around 0.17 Gb/s against ~4 Gb/s on the flat bridge, and ~3.9 Gb/s through
+# a plain kernel-router namespace. That gap is the cost of the software
+# dataplane, not a fault in the setup — the point here is real EOS routing,
+# ARP, and per-interface counters, not throughput.
+set -euo pipefail
+
+IMAGE="{{ ceos_image }}"
+RTR="{{ ceos_router }}"
+LEFT_IP="{{ ceos_left_subnet }}.1"
+RIGHT_IP="{{ ceos_right_subnet }}.1"
+LEFT_GW="{{ ceos_left_subnet }}.2"
+RIGHT_GW="{{ ceos_right_subnet }}.2"
+PLEN="{{ ceos_prefix_len }}"
+LEFT_VETH=ceos-left
+RIGHT_VETH=ceos-right
+
+log()  { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m!\033[0m %s\n' "$*"; }
+
+# cEOS needs these both as environment and as systemd.setenv, because its
+# init re-execs systemd and the plain environment does not survive.
+ceos_env=(
+  INTFTYPE=eth
+  ETBA=1
+  SKIP_ZEROTOUCH_BARRIER_IN_SYSDBINIT=1
+  CEOS=1
+  EOS_PLATFORM=ceoslab
+  container=docker
+)
+
+# Feed configuration to EOS on stdin. This build's Cli has no -f, and
+# `docker cp` lands files where Cli cannot read them, so stdin it is.
+eos_config() {
+  docker exec -i "$RTR" Cli -p 15 2>&1
+}
+
+wait_for_eos() {
+  local i
+  for i in $(seq 1 30); do
+    if docker exec "$RTR" Cli -p 15 -c "show version" 2>/dev/null | grep -q "Software image"; then
+      log "EOS ready after ~$((i * 5))s"
+      return 0
+    fi
+    sleep 5
+  done
+  warn "EOS did not come up; try: docker logs $RTR"
+  return 1
+}
+
+guard_routed() {
+  docker info >/dev/null
+  if docker container inspect "$RTR" >/dev/null 2>&1; then
+    label=$(docker inspect --format '{% raw %}{{ index .Config.Labels "io.net-test-toy.rdma.routed" }}{% endraw %}' "$RTR")
+    [ "$label" = owned ] || { echo "RDMA ownership conflict: foreign router $RTR" >&2; exit 1; }
+  fi
+  if [ "$(cat '{{ rdma_root }}/routed-owner' 2>/dev/null || true)" != net-test-toy-rdma-routed ]; then
+    for link in "$LEFT_VETH" "$RIGHT_VETH"; do
+      if ip link show "$link" >/dev/null 2>&1; then echo "RDMA ownership conflict: unowned $link" >&2; exit 1; fi
+    done
+    for dev in rxe_left rxe_right; do
+      if rdma link show "$dev" >/dev/null 2>&1; then echo "RDMA ownership conflict: unowned $dev" >&2; exit 1; fi
+    done
+  fi
+}
+case "${1:-status}" in up|down|test|cli) guard_routed ;; esac
+
+case "${1:-status}" in
+  up)
+    if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+      echo "error: $IMAGE not present in this VM." >&2
+      echo "Import it first:  sudo docker import /path/to/ceos.tar {{ ceos_image }}" >&2
+      exit 1
+    fi
+
+    # Do not replace unrelated host routes, even if the fabric owns its devices.
+    for address in "$LEFT_IP" "$RIGHT_IP"; do
+      route=$(ip route show exact "$address/32")
+      if [ -n "$route" ] && [ "$(cat '{{ rdma_root }}/routed-owner' 2>/dev/null || true)" != net-test-toy-rdma-routed ]; then
+        echo "RDMA ownership conflict: existing route $address/32" >&2; exit 1
+      fi
+    done
+    printf '%s\n' net-test-toy-rdma-routed > '{{ rdma_root }}/routed-owner'
+    log "Removing any previous routed topology"
+    docker rm -f "$RTR" >/dev/null 2>&1 || true
+    rdma link del rxe_left 2>/dev/null || true
+    rdma link del rxe_right 2>/dev/null || true
+    ip link del "$LEFT_VETH" 2>/dev/null || true
+    ip link del "$RIGHT_VETH" 2>/dev/null || true
+
+    log "Starting $RTR"
+    # --net=none: the veths are attached by hand below, so EOS sees them as
+    # Ethernet1/Ethernet2 rather than inheriting a docker bridge.
+    env_args=()
+    setenv_args=()
+    for e in "${ceos_env[@]}"; do
+      env_args+=(-e "$e")
+      setenv_args+=("systemd.setenv=$e")
+    done
+    docker run -d --name "$RTR" --label io.net-test-toy.rdma.routed=owned --privileged --net=none \
+      "${env_args[@]}" "$IMAGE" /sbin/init "${setenv_args[@]}" >/dev/null
+
+    PID=$(docker inspect -f '{% raw %}{{.State.Pid}}{% endraw %}' "$RTR")
+
+    # Attach both links before EOS finishes scanning interfaces, or they do
+    # not appear as Ethernet ports at all.
+    log "Attaching $LEFT_VETH -> Et1 and $RIGHT_VETH -> Et2"
+    ip link add "$LEFT_VETH" type veth peer name eth1 netns "$PID"
+    ip link add "$RIGHT_VETH" type veth peer name eth2 netns "$PID"
+    nsenter -t "$PID" -n ip link set eth1 up
+    nsenter -t "$PID" -n ip link set eth2 up
+
+    ip addr add "$LEFT_IP/$PLEN" dev "$LEFT_VETH"
+    ip addr add "$RIGHT_IP/$PLEN" dev "$RIGHT_VETH"
+    ip link set "$LEFT_VETH" up
+    ip link set "$RIGHT_VETH" up
+
+    for i in "$LEFT_VETH" "$RIGHT_VETH"; do
+      sysctl -qw "net.ipv4.conf.$i.accept_local=1"
+      sysctl -qw "net.ipv4.conf.$i.rp_filter=0"
+    done
+
+    # Force each far-side address through the router. Both veths live in
+    # this namespace, so without a host route the kernel would answer
+    # locally and the traffic would never reach cEOS at all — the
+    # benchmark would pass while proving nothing.
+    ip route add "$RIGHT_IP/32" via "$LEFT_GW" dev "$LEFT_VETH" onlink
+    ip route add "$LEFT_IP/32" via "$RIGHT_GW" dev "$RIGHT_VETH" onlink
+
+    wait_for_eos || exit 1
+
+    log "Configuring L3 interfaces"
+    eos_config <<EOF | tail -2
+configure
+ip routing
+interface Ethernet1
+no switchport
+ip address $LEFT_GW/$PLEN
+no shutdown
+interface Ethernet2
+no switchport
+ip address $RIGHT_GW/$PLEN
+no shutdown
+end
+EOF
+
+    log "Creating SoftRoCE devices on both sides"
+    rdma link add rxe_left type rxe netdev "$LEFT_VETH"
+    rdma link add rxe_right type rxe netdev "$RIGHT_VETH"
+
+    echo
+    log "Routed fabric up:"
+    echo "  left   $LEFT_IP  rxe_left   -> Et1 ($LEFT_GW)"
+    echo "  right  $RIGHT_IP  rxe_right  -> Et2 ($RIGHT_GW)"
+    echo
+    echo "  rdma-lab-routed test      RoCE across the router"
+    echo "  rdma-lab-routed status    ARP, routes, counters"
+    echo "  rdma-lab-routed cli       EOS CLI"
+    ;;
+
+  down)
+    log "Tearing down the routed fabric"
+    rdma link del rxe_left 2>/dev/null || true
+    rdma link del rxe_right 2>/dev/null || true
+    docker rm -f "$RTR" >/dev/null 2>&1 || true
+    ip link del "$LEFT_VETH" 2>/dev/null || true
+    ip link del "$RIGHT_VETH" 2>/dev/null || true
+    # Deleting our veths removes only their routes.
+    rm -f "{{ rdma_root }}/routed-owner"
+    log "Done."
+    ;;
+
+  test)
+    if ! docker inspect "$RTR" >/dev/null 2>&1; then
+      echo "error: $RTR is not running. Run: rdma-lab-routed up" >&2
+      exit 1
+    fi
+    echo "=== ICMP through the router ==="
+    ping -c2 -W2 -I "$LEFT_IP" "$RIGHT_IP" 2>&1 | tail -2
+
+    echo
+    echo "=== RoCE across cEOS (slow by design — software dataplane) ==="
+    pkill -9 -f '^ib_send_bw -d rxe_(left|right) ' 2>/dev/null || true
+    sleep 1
+    ib_send_bw -d rxe_left -x 1 --report_gbits >/tmp/routed-srv.log 2>&1 &
+    sleep 3
+    timeout 40 ib_send_bw -d rxe_right -x 1 --report_gbits "$LEFT_IP" 2>&1 \
+      | grep -E "^ 65536|Completion|Unable|Couldn" | head -3
+    pkill -9 -f '^ib_send_bw -d rxe_(left|right) ' 2>/dev/null || true
+
+    echo
+    echo "=== proof it really traversed the switch ==="
+    docker exec "$RTR" Cli -p 15 -c "show interfaces Ethernet1 counters" 2>&1 | head -5
+    ;;
+
+  status)
+    if ! docker inspect "$RTR" >/dev/null 2>&1; then
+      echo "routed fabric: not running"
+      exit 0
+    fi
+    echo "=== interfaces ==="
+    docker exec "$RTR" Cli -p 15 -c "show ip interface brief" 2>&1 | head -8
+    echo
+    echo "=== ARP ==="
+    docker exec "$RTR" Cli -p 15 -c "show ip arp" 2>&1 | tail -4
+    echo
+    echo "=== routes ==="
+    docker exec "$RTR" Cli -p 15 -c "show ip route" 2>&1 | grep -E "^ [CS]" | head -6
+    echo
+    echo "=== rdma devices ==="
+    rdma link show 2>/dev/null | grep -E "rxe_(left|right)" || echo "  none"
+    ;;
+
+  cli)
+    docker exec -it "$RTR" Cli -p 15
+    ;;
+
+  *)
+    echo "usage: rdma-lab-routed {up|down|status|test|cli}" >&2
+    exit 1
+    ;;
+esac

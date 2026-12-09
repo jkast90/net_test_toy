@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Refuse to adopt/delete an existing standalone RDMA lab or unrelated container.
+set -euo pipefail
+fail() { echo "RDMA ownership conflict: $*" >&2; exit 1; }
+if [ "$#" -ne 0 ]; then
+  [ "$#" -eq 3 ] && [ "$1" = "{{ rdma_endpoint_count }}" ] && [ "$2" = "{{ rdma_bridge }}" ] && [ "$3" = "{{ rdma_subnet }}" ] || fail "agent/CLI configuration differs from installed helpers; reprovision first"
+fi
+docker info >/dev/null
+{% for ep in rdma_endpoints %}
+if docker container inspect {{ ep.name }} >/dev/null 2>&1; then
+  label=$(docker inspect --format '{% raw %}{{ index .Config.Labels "io.net-test-toy.rdma" }}{% endraw %}' {{ ep.name }})
+  [ "$label" = owned ] || fail "container {{ ep.name }} belongs to another lab"
+fi
+{% endfor %}
+if [ "$(cat '{{ rdma_root }}/owner' 2>/dev/null || true)" != net-test-toy-rdma ]; then
+  [ ! -f "{{ rdma_root }}/active.clab.yml" ] || fail "unowned containerlab state"
+  for link in {{ rdma_bridge }} {% for ep in rdma_endpoints %}{{ ep.veth }} {{ ep.veth }}-br {% endfor %}; do
+    if ip link show "$link" >/dev/null 2>&1; then fail "unowned link $link"; fi
+  done
+{% for ep in rdma_endpoints %}
+  if rdma link show {{ ep.rxe_dev }} >/dev/null 2>&1; then fail "unowned device {{ ep.rxe_dev }}"; fi
+{% endfor %}
+fi

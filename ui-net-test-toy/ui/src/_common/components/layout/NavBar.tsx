@@ -49,6 +49,9 @@ export default function NavBar() {
         <Link to="/testing" className={`${styles.link} ${pathname === "/testing" ? styles.active : ""}`}>
           Testing
         </Link>
+        <Link to="/rdma" className={`${styles.link} ${pathname === "/rdma" ? styles.active : ""}`}>
+          RDMA
+        </Link>
         <Link to="/topology" className={`${styles.link} ${pathname === "/topology" ? styles.active : ""}`}>
           Topology
         </Link>

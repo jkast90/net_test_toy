@@ -10,7 +10,7 @@ test.describe("App shell", () => {
   test("renders the navigation", async ({ page }) => {
     await page.goto("/");
     await expect(page).toHaveTitle(/Route Herald/);
-    for (const name of ["Dashboard", "BMP", "NetFlow", "Testing", "Topology"]) {
+    for (const name of ["Dashboard", "BMP", "NetFlow", "Testing", "RDMA", "Topology"]) {
       await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
     }
   });

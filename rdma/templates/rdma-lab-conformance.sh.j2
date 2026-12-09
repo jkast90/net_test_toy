@@ -1,0 +1,190 @@
+#!/usr/bin/env bash
+# Check what the lab puts on the wire against the RoCEv2 specification.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-conformance          run every check
+#   rdma-lab-conformance -v       also print the captured packets
+#
+# WHICH SPEC. RoCEv2 is not an RFC. It is IBTA Annex A17 to the InfiniBand
+# Architecture Specification (Vol 1, Release 1.2.1, September 2014), which is
+# a paywalled IBTA document rather than an open standard. The IETF RDMA RFCs
+# — 5040 (RDMAP), 5041 (DDP), 5044 (MPA) — describe iWARP, a *different*
+# RDMA-over-IP transport that this lab does not use. Checking this lab
+# against them would be checking it against the wrong protocol.
+#
+# `ibv_devinfo` says which one you have:
+#   transport: InfiniBand + link_layer: Ethernet  -> RoCE (this lab)
+#   transport: iWARP                              -> the RFC stack
+#
+# So the checks below come from the parts of A17 that are publicly
+# documented and observable on the wire, plus the IETF specs that RoCEv2
+# genuinely depends on: RFC 768 (UDP), RFC 3168 (ECN) and RFC 6335 (the
+# IANA port registry).
+set -uo pipefail
+
+rdma-lab-guard || exit 1
+
+VERBOSE=0
+[ "${1:-}" = "-v" ] && VERBOSE=1
+
+PASS=0
+FAIL=0
+WARN=0
+
+ok()   { printf '  \033[32m✓\033[0m %s\n' "$*"; PASS=$((PASS + 1)); }
+bad()  { printf '  \033[31m✗\033[0m %s\n' "$*"; FAIL=$((FAIL + 1)); }
+warn() { printf '  \033[33m!\033[0m %s\n' "$*"; WARN=$((WARN + 1)); }
+hdr()  { printf '\n\033[1;36m── %s ──\033[0m\n' "$*"; }
+
+SRV={{ rdma_endpoints[0].name }}
+CLI={{ rdma_endpoints[1].name }}
+SRV_DEV={{ rdma_endpoints[0].rxe_dev }}
+CLI_DEV={{ rdma_endpoints[1].rxe_dev }}
+SRV_IP={{ rdma_endpoints[0].ip }}
+CAP_IF={{ rdma_endpoints[1].veth }}
+CAP=/tmp/rdma-conformance.cap
+
+# ---------------------------------------------------------------- transport
+hdr "Transport identification"
+
+INFO=$(docker exec "$SRV" ibv_devinfo -d "$SRV_DEV" 2>/dev/null)
+if grep -q "transport:.*InfiniBand" <<<"$INFO" && grep -q "link_layer:.*Ethernet" <<<"$INFO"; then
+  ok "RoCE: transport InfiniBand over link_layer Ethernet (IBTA A17)"
+elif grep -q "transport:.*iWARP" <<<"$INFO"; then
+  warn "iWARP device — RFC 5040/5041/5044 apply, not A17. These checks do not."
+else
+  bad "could not identify the transport from ibv_devinfo"
+fi
+
+MTU=$(grep -oE "active_mtu:[[:space:]]+[0-9]+" <<<"$INFO" | grep -oE "[0-9]+$")
+case "${MTU:-0}" in
+  256|512|1024|2048|4096)
+    ok "active_mtu ${MTU} is a legal IBA path MTU" ;;
+  *)
+    bad "active_mtu ${MTU:-unknown} is not one of 256/512/1024/2048/4096" ;;
+esac
+
+# ------------------------------------------------------------------ capture
+hdr "Capturing RoCEv2 traffic"
+
+docker exec "$SRV" pkill -9 -f '^([^ ]*/)?ib_(send|write|read|atomic)_(bw|lat) .* -p 18[0-9]{3}( |$)' 2>/dev/null || true
+docker exec "$CLI" pkill -9 -f '^([^ ]*/)?ib_(send|write|read|atomic)_(bw|lat) .* -p 18[0-9]{3}( |$)' 2>/dev/null || true
+sleep 1
+
+timeout 25 tcpdump -ni "$CAP_IF" -c 40 -vv 'udp port 4791' >"$CAP" 2>&1 &
+TCPDUMP_PID=$!
+sleep 2
+
+docker exec -d "$SRV" ib_send_bw -d "$SRV_DEV" -x 1 -p 18515 --report_gbits
+sleep 2
+docker exec "$CLI" timeout 10 ib_send_bw -d "$CLI_DEV" -x 1 -p 18515 --report_gbits "$SRV_IP" \
+  >/dev/null 2>&1 || true
+wait $TCPDUMP_PID 2>/dev/null || true
+docker exec "$SRV" pkill -9 -f '^([^ ]*/)?ib_(send|write|read|atomic)_(bw|lat) .* -p 18[0-9]{3}( |$)' 2>/dev/null || true
+
+PKTS=$(grep -cE "\.4791:" "$CAP" 2>/dev/null || echo 0)
+if [ "$PKTS" -gt 0 ]; then
+  ok "captured $PKTS RoCEv2 packets on $CAP_IF"
+else
+  bad "no UDP/4791 traffic captured — the rest of the checks cannot run"
+  echo
+  echo "Summary: $PASS passed, $FAIL failed, $WARN warnings"
+  exit 1
+fi
+
+[ "$VERBOSE" = 1 ] && grep -vE "^tcpdump|^listening" "$CAP" | head -8
+
+# ------------------------------------------------------------- encapsulation
+hdr "Encapsulation (A17 §A17.4, RFC 6335)"
+
+# A17 fixes the destination port; IANA records 4791 for roce.
+if grep -qE "> [0-9.]+\.4791:" "$CAP"; then
+  ok "destination UDP port is 4791 (IANA-registered for roce)"
+else
+  bad "destination port is not 4791"
+fi
+
+# A17 uses the UDP source port as flow entropy for ECMP, and requires it to
+# come from the IANA ephemeral range so it cannot be mistaken for a service.
+SPORTS=$(grep -oE "^[0-9:.]+ IP .*[0-9.]+\.[0-9]+ > " "$CAP" 2>/dev/null |
+         grep -oE "\.[0-9]+ > $" | tr -d '. >' | sort -u)
+if [ -z "$SPORTS" ]; then
+  SPORTS=$(grep -oE "[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+ >" "$CAP" |
+           awk -F. '{print $5}' | tr -d ' >' | sort -u)
+fi
+BAD_PORT=0
+for p in $SPORTS; do
+  if [ "$p" -lt 49152 ] || [ "$p" -gt 65535 ]; then
+    bad "source port $p is outside the IANA ephemeral range 49152-65535"
+    BAD_PORT=1
+  fi
+done
+if [ "$BAD_PORT" = 0 ] && [ -n "$SPORTS" ]; then
+  ok "source port(s) $(tr '\n' ' ' <<<"$SPORTS")in the ephemeral range (ECMP entropy)"
+fi
+
+# RFC 768 permits a zero UDP checksum on IPv4, and A17 relies on the IB
+# transport's own ICRC instead, so "no cksum" is correct rather than a bug.
+if grep -q "no cksum" "$CAP"; then
+  ok "UDP checksum omitted — permitted by RFC 768, ICRC covers the payload"
+else
+  ok "UDP checksum present"
+fi
+
+# --------------------------------------------------------------- congestion
+hdr "Congestion signalling (RFC 3168)"
+
+# The low two bits of the IP ToS byte are the ECN field. 00 = Not-ECT, so
+# routers will drop rather than mark these packets under load.
+TOS=$(grep -oE "tos 0x[0-9a-f]+" "$CAP" | sort -u | head -3)
+if [ -z "$TOS" ]; then
+  warn "no ToS field seen in the capture"
+else
+  NOT_ECT=1
+  while read -r t; do
+    [ -n "$t" ] || continue
+    # The low two bits of the ToS byte are the ECN field; nonzero means the
+    # sender marked the packet ECN-capable.
+    if [ $(( t & 3 )) -ne 0 ]; then NOT_ECT=0; fi
+  done < <(grep -oE "0x[0-9a-f]+" <<<"$TOS")
+  if [ "$NOT_ECT" = 1 ]; then
+    warn "ECN is Not-ECT (${TOS//$'\n'/ }) — DCQCN cannot work"
+    echo "      SoftRoCE does not set ECT, and rxe exposes no ToS/DSCP control."
+    echo "      On real hardware this is where DCQCN marking would happen; the"
+    echo "      lab can show the CONSEQUENCE of congestion (rdma-lab-impair)"
+    echo "      but not the hardware's response to it."
+  else
+    ok "ECN-capable transport marked (${TOS//$'\n'/ })"
+  fi
+fi
+
+# ------------------------------------------------------------------ addresses
+hdr "Addressing (A17 §A17.2)"
+
+# RoCEv2 carries an IPv4 address in an IPv4-mapped IPv6 GID, so GID index 1
+# is the routable one. Index 0 is the link-local IPv6 GID and does not route.
+GID1=$(docker exec "$SRV" cat "/sys/class/infiniband/$SRV_DEV/ports/1/gids/1" 2>/dev/null)
+if [[ "$GID1" == 0000:0000:0000:0000:0000:ffff:* ]]; then
+  ok "GID index 1 is an IPv4-mapped GID ($GID1)"
+else
+  warn "GID index 1 is $GID1 — expected an ::ffff: IPv4-mapped address"
+fi
+
+GID0=$(docker exec "$SRV" cat "/sys/class/infiniband/$SRV_DEV/ports/1/gids/0" 2>/dev/null)
+if [[ "$GID0" == fe80:* ]]; then
+  ok "GID index 0 is link-local ($GID0) — correctly not used for routing"
+else
+  warn "GID index 0 is $GID0 — expected a link-local fe80: address"
+fi
+
+# --------------------------------------------------------------------- done
+hdr "Summary"
+printf '  %d passed, %d failed, %d warnings\n' "$PASS" "$FAIL" "$WARN"
+echo
+echo "  Warnings are lab limitations, not misconfiguration: SoftRoCE"
+echo "  implements the wire format faithfully but leaves the hardware"
+echo "  congestion-control machinery (PFC, ECN marking, DCQCN) to the NIC."
+
+[ "$FAIL" -gt 0 ] && exit 1
+exit 0

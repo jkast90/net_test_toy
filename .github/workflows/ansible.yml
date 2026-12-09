@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - "ansible/**"
+      - "rdma/templates/**"
       - "check.sh"
       - ".github/kast-config/**"
       - ".github/workflows/ansible.yml"
   pull_request:
     paths:
       - "ansible/**"
+      - "rdma/templates/**"
       - "check.sh"
       - ".github/kast-config/**"
       - ".github/workflows/ansible.yml"

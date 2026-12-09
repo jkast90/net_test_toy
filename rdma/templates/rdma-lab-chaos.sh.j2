@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Break things on purpose, and show how RDMA connections actually die.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-chaos qp                    show queue-pair states
+#   rdma-lab-chaos kill-device rdma-b    delete an rxe device under traffic
+#   rdma-lab-chaos kill-container rdma-b stop a container mid-transfer
+#   rdma-lab-chaos link-down rdma-b      take the veth down
+#   rdma-lab-chaos link-up rdma-b
+#   rdma-lab-chaos restore               put everything back (runs rdma-lab-up)
+#
+# The point of each failure:
+#
+#   kill-device      the device disappears while QPs are using it. The
+#                    kernel tears down the QPs; the application sees
+#                    completion errors on operations already posted.
+#   kill-container   the peer process vanishes without closing its QPs.
+#                    The survivor does NOT get an immediate error — it
+#                    waits for its retry count to expire first, which is
+#                    why RDMA failure detection is slower than a TCP RST.
+#   link-down        the path breaks but both endpoints stay alive. This
+#                    is the closest analogue to a real cable pull or
+#                    switch failure.
+#
+# Queue-pair states, which `qp` shows:
+#
+#   RESET -> INIT -> RTR -> RTS      normal bring-up
+#   RTS -> ERROR                     something failed
+#
+# A QP in ERROR does not recover on its own. Every subsequent post fails
+# immediately, and the application must destroy and recreate it. There is
+# no equivalent of TCP's retransmit-and-carry-on: that difference is the
+# reason RDMA applications need explicit reconnection logic.
+set -uo pipefail
+
+case "${1:-qp}" in qp) ;; *) rdma-lab-guard || exit 1;; esac
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*"; }
+
+dev_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}|{{ ep.rxe_dev }}) echo {{ ep.rxe_dev }} ;;
+{% endfor %}
+    *) echo "unknown endpoint: $1" >&2; exit 1 ;;
+  esac
+}
+veth_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}|{{ ep.veth }}) echo {{ ep.veth }} ;;
+{% endfor %}
+    *) echo "unknown endpoint: $1" >&2; exit 1 ;;
+  esac
+}
+
+# Queue pairs live in /sys/kernel/debug/rxe when debugfs is mounted; when it
+# is not, `rdma resource show qp` is the portable view and is what we use.
+show_qp() {
+  echo "==> queue pairs"
+  if ! rdma resource show qp 2>/dev/null | head -40; then
+    echo "  (rdma resource show qp unavailable)"
+    return
+  fi
+  echo
+  echo "  state meanings: RTS = ready to send (healthy),"
+  echo "                  ERR = error, will not recover without teardown,"
+  echo "                  INIT/RTR = still coming up."
+  echo
+  echo "==> per-device error counters (nonzero = something went wrong)"
+  {% raw %}for d in {% endraw %}{% for ep in rdma_endpoints %}{{ ep.rxe_dev }} {% endfor %}; do
+    base=/sys/class/infiniband/$d/ports/1/hw_counters
+    [ -d "$base" ] || continue
+    errs=""
+    for c in retry_exceeded_err retry_rnr_exceeded_err send_err completer_retry_err; do
+      v=$(cat "$base/$c" 2>/dev/null || echo 0)
+      [ "${v:-0}" -gt 0 ] && errs="$errs $c=$v"
+    done
+    printf '  %-8s %s\n' "$d" "${errs:-clean}"
+  done
+}
+
+CMD=${1:-qp}
+TARGET=${2:-}
+
+case "$CMD" in
+  qp)
+    show_qp
+    ;;
+
+  kill-device)
+    [ -n "$TARGET" ] || { echo "usage: rdma-lab-chaos kill-device <endpoint>" >&2; exit 1; }
+    DEV=$(dev_for "$TARGET")
+    log "Deleting rxe device $DEV (QPs on it will be torn down)"
+    rdma link del "$DEV"
+    echo
+    echo "The device is gone. Any in-flight operation fails; ibv_devinfo -d $DEV"
+    echo "now reports the device as missing. Restore with:"
+    echo "  rdma-lab-chaos restore"
+    ;;
+
+  kill-container)
+    [ -n "$TARGET" ] || { echo "usage: rdma-lab-chaos kill-container <endpoint>" >&2; exit 1; }
+    case "$TARGET" in
+      {% for ep in rdma_endpoints %}{{ ep.name }}{% if not loop.last %}|{% endif %}{% endfor %}) ;;
+      *) echo "unknown endpoint: $TARGET" >&2; exit 1 ;;
+    esac
+    log "Killing container $TARGET (peer QPs are left dangling)"
+    docker kill "$TARGET" >/dev/null
+    echo
+    echo "Note what does NOT happen: the peer gets no immediate error. It"
+    echo "keeps retrying until retry_exceeded_err trips, which takes seconds."
+    echo "Watch it with:  rdma-lab-counters --watch"
+    echo "Restore with:   rdma-lab-chaos restore"
+    ;;
+
+  link-down)
+    [ -n "$TARGET" ] || { echo "usage: rdma-lab-chaos link-down <endpoint>" >&2; exit 1; }
+    VETH=$(veth_for "$TARGET")
+    log "Taking $VETH down (path breaks, both endpoints stay alive)"
+    ip link set "$VETH" down
+    echo "Bring it back with: rdma-lab-chaos link-up $TARGET"
+    ;;
+
+  link-up)
+    [ -n "$TARGET" ] || { echo "usage: rdma-lab-chaos link-up <endpoint>" >&2; exit 1; }
+    VETH=$(veth_for "$TARGET")
+    log "Bringing $VETH up"
+    ip link set "$VETH" up
+    echo
+    echo "The link is back, but QPs that already hit their retry limit stay"
+    echo "in ERROR — the application has to rebuild them. Check with:"
+    echo "  rdma-lab-chaos qp"
+    ;;
+
+  restore)
+    log "Rebuilding the lab"
+    rdma-lab-up
+    ;;
+
+  *)
+    echo "usage: rdma-lab-chaos {qp|kill-device|kill-container|link-down|link-up|restore} [endpoint]" >&2
+    exit 1
+    ;;
+esac

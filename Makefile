@@ -329,3 +329,22 @@ clean-images:
 
 clean-all: clean clean-containers clean-images network-delete
 	@echo "✅ Complete cleanup finished"
+
+# Optional SoftRoCE runtime; native UI lives at /rdma. See docs/rdma.md.
+RDMA_GOARCH ?= amd64
+RDMA_BACKEND ?= docker
+RDMA_INVENTORY ?= ansible/inventory.yml
+RDMA_ANSIBLE_ARGS ?=
+.PHONY: rdma-build rdma-provision rdma-check rdma-types
+rdma-build:
+	cd rdma/api && GOOS=linux GOARCH=$(RDMA_GOARCH) go build -o bin/rdma-lab-api .
+	cd rdma/api && GOOS=linux GOARCH=$(RDMA_GOARCH) go build -o bin/rdma-lab ./cmd/rdma-lab
+
+rdma-provision: rdma-build
+	ansible-playbook -i $(RDMA_INVENTORY) ansible/rdma-host.yml -e rdma_backend=$(RDMA_BACKEND) -e rdma_install_api=true $(RDMA_ANSIBLE_ARGS)
+
+rdma-check:
+	./check.sh rdma
+
+rdma-types:
+	cd rdma/api && go run ./cmd/tsgen

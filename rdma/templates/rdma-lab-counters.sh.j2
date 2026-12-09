@@ -1,0 +1,202 @@
+#!/usr/bin/env bash
+# Read the per-device RDMA hardware counters.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-counters              one-shot table of all endpoints
+#   rdma-lab-counters --watch      deltas, refreshed every second
+#   rdma-lab-counters --json       machine-readable, for the agent
+#   rdma-lab-counters --reset      re-baseline the delta view
+#   rdma-lab-counters rdma-a       just one endpoint
+#
+# These are the numbers real RDMA operators watch. The kernel exposes them
+# under /sys/class/infiniband/<dev>/ports/1/hw_counters/ (note: hw_counters,
+# not counters — the latter is an InfiniBand-only path that rxe does not
+# create). On real hardware these come straight off the NIC.
+#
+# What each one tells you:
+#
+#   retry_exceeded_err     a queue pair gave up after exhausting its retry
+#                          count. This is the loss cliff in TOUR.md §5,
+#                          named: the QP goes to ERROR and stays there.
+#                          On a healthy fabric it must be 0.
+#   rcvd_seq_err           a packet arrived with an unexpected sequence
+#                          number — something was lost or reordered.
+#   out_of_seq_request     the responder saw a gap in the sequence space.
+#   duplicate_request      the peer retransmitted something already had.
+#                          Climbs whenever retransmission is happening.
+#   rcvd_rnr_err /         "receiver not ready": no posted receive buffer.
+#   send_rnr_err           An application flow-control problem, not a
+#                          network one — the distinction matters when
+#                          diagnosing.
+#   retry_rnr_exceeded_err gave up retrying after repeated RNR NAKs.
+#   completer_retry_err /  transport-level errors on each side of an
+#   send_err               operation.
+#   sent_pkts / rcvd_pkts  raw packet counts, for context.
+#
+# Try: apply `rdma-lab-impair loss 1`, run a benchmark, and watch
+# duplicate_request and rcvd_seq_err climb. That is the loss cliff visible
+# as a cause rather than just an effect on the throughput number.
+set -uo pipefail
+
+COUNTER_DIR_FOR() { echo "/sys/class/infiniband/$1/ports/1/hw_counters"; }
+
+# The subset worth showing, error counters first so a problem is visible
+# without scrolling. rxe exposes a few more that are always zero here.
+COUNTERS=(
+  retry_exceeded_err
+  retry_rnr_exceeded_err
+  rcvd_seq_err
+  out_of_seq_request
+  duplicate_request
+  rcvd_rnr_err
+  send_rnr_err
+  send_err
+  completer_retry_err
+  sent_pkts
+  rcvd_pkts
+)
+
+STATE_DIR=/run/rdma-lab
+BASELINE="$STATE_DIR/counters.baseline"
+
+DEVS=()
+NAMES=()
+{% for ep in rdma_endpoints %}
+DEVS+=({{ ep.rxe_dev }}); NAMES+=({{ ep.name }})
+{% endfor %}
+
+# Restrict to one endpoint if named.
+filter_to() {
+  local want=$1 i out_d=() out_n=()
+  for i in "${!DEVS[@]}"; do
+    if [ "${NAMES[$i]}" = "$want" ] || [ "${DEVS[$i]}" = "$want" ]; then
+      out_d+=("${DEVS[$i]}"); out_n+=("${NAMES[$i]}")
+    fi
+  done
+{% raw %}  if [ ${#out_d[@]} -eq 0 ]; then{% endraw %}
+    echo "unknown endpoint: $want" >&2; exit 1
+  fi
+  DEVS=("${out_d[@]}"); NAMES=("${out_n[@]}")
+}
+
+read_counter() {
+  local dev=$1 name=$2 path
+  path="$(COUNTER_DIR_FOR "$dev")/$name"
+  [ -r "$path" ] && cat "$path" 2>/dev/null || echo 0
+}
+
+emit_json() {
+  local first_dev=1 i c v
+  printf '{"collectedAt":"%s","devices":[' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  for i in "${!DEVS[@]}"; do
+    [ $first_dev -eq 1 ] || printf ','
+    first_dev=0
+    printf '{"endpoint":"%s","device":"%s","counters":{' "${NAMES[$i]}" "${DEVS[$i]}"
+    local first_c=1
+    for c in "${COUNTERS[@]}"; do
+      v=$(read_counter "${DEVS[$i]}" "$c")
+      [ $first_c -eq 1 ] || printf ','
+      first_c=0
+      printf '"%s":%s' "$c" "${v:-0}"
+    done
+    printf '}}'
+  done
+  printf ']}\n'
+}
+
+emit_table() {
+  printf '%-10s %-8s' "ENDPOINT" "DEVICE"
+  for c in "${COUNTERS[@]}"; do printf ' %14s' "$c"; done
+  printf '\n'
+  local i c v
+  for i in "${!DEVS[@]}"; do
+    printf '%-10s %-8s' "${NAMES[$i]}" "${DEVS[$i]}"
+    for c in "${COUNTERS[@]}"; do
+      v=$(read_counter "${DEVS[$i]}" "$c")
+      printf ' %14s' "${v:-0}"
+    done
+    printf '\n'
+  done
+}
+
+# Snapshot every counter as "dev.counter value" lines, for delta maths.
+snapshot() {
+  local i c v
+  for i in "${!DEVS[@]}"; do
+    for c in "${COUNTERS[@]}"; do
+      v=$(read_counter "${DEVS[$i]}" "$c")
+      echo "${DEVS[$i]}.$c ${v:-0}"
+    done
+  done
+}
+
+emit_delta() {
+  local base=$1
+  printf '%-10s %-8s' "ENDPOINT" "DEVICE"
+  for c in "${COUNTERS[@]}"; do printf ' %14s' "$c"; done
+  printf '\n'
+  local i c now was delta flag
+  for i in "${!DEVS[@]}"; do
+    printf '%-10s %-8s' "${NAMES[$i]}" "${DEVS[$i]}"
+    for c in "${COUNTERS[@]}"; do
+      now=$(read_counter "${DEVS[$i]}" "$c")
+      was=$(awk -v k="${DEVS[$i]}.$c" '$1==k{print $2}' "$base" 2>/dev/null)
+      delta=$(( ${now:-0} - ${was:-0} ))
+      # Highlight error counters that moved: those are the interesting ones.
+      flag=""
+      case "$c" in
+        # *_err covers retry_exceeded_err, rcvd_seq_err, send_err and the
+        # rest; the other two are the error counters that are not suffixed.
+        *_err|out_of_seq_request|duplicate_request)
+          [ "$delta" -gt 0 ] && flag="*" ;;
+      esac
+      printf ' %13s%s' "$delta" "${flag:- }"
+    done
+    printf '\n'
+  done
+}
+
+MODE=table
+TARGET=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --watch) MODE=watch ;;
+    --json)  MODE=json ;;
+    --reset) MODE=reset ;;
+    -h|--help)
+      sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0 ;;
+    -*) echo "unknown flag: $1" >&2; exit 1 ;;
+    *)  TARGET=$1 ;;
+  esac
+  shift
+done
+
+[ -n "$TARGET" ] && filter_to "$TARGET"
+mkdir -p "$STATE_DIR"
+
+case "$MODE" in
+  json)
+    emit_json
+    ;;
+  reset)
+    snapshot > "$BASELINE"
+    echo "baseline reset"
+    ;;
+  table)
+    emit_table
+    ;;
+  watch)
+    # Re-baseline on entry so the first screen is not a huge cumulative number.
+    snapshot > "$BASELINE"
+    echo "counters since start (* = error counter moved); ctrl-c to stop"
+    while true; do
+      sleep 1
+      clear 2>/dev/null || true
+      echo "counters since start (* = error counter moved); ctrl-c to stop"
+      echo
+      emit_delta "$BASELINE"
+    done
+    ;;
+esac

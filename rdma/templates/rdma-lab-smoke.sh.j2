@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Bounded active verbs checks. Run explicitly after rdma-lab-up with the lab idle.
+set -euo pipefail
+rdma-lab-doctor
+rdma-lab-guard
+output=$(mktemp)
+cleanup() {
+  rm -f "$output"
+{% for ep in rdma_endpoints %}
+  docker exec {{ ep.name }} pkill -f '^([^ ]*/)?ib_(send|write|read|atomic)_(bw|lat) .* -p 18[0-9]{3}( |$)' 2>/dev/null || true
+{% endfor %}
+}
+trap cleanup EXIT
+{% for ep in rdma_endpoints %}
+docker exec {{ ep.name }} ibv_devinfo -d {{ ep.rxe_dev }} >/dev/null
+{% endfor %}
+for mode in send write read; do
+  before_a=$(cat /sys/class/infiniband/{{ rdma_endpoints[0].rxe_dev }}/ports/1/hw_counters/sent_pkts)
+  before_b=$(cat /sys/class/infiniband/{{ rdma_endpoints[1].rxe_dev }}/ports/1/hw_counters/sent_pkts)
+  net_before_a=$(cat /sys/class/net/{{ rdma_endpoints[0].veth }}/statistics/tx_packets)
+  net_before_b=$(cat /sys/class/net/{{ rdma_endpoints[1].veth }}/statistics/tx_packets)
+  timeout 45 rdma-lab-bench "$mode" {{ rdma_endpoints[0].name }} {{ rdma_endpoints[1].name }} -n 1000 -s 65536 | tee "$output"
+  # QP setup/counter activity alone can coexist with a zero-work perftest result.
+  awk '$1 == 65536 && $2 > 0 && $4 > 0 { good = 1 } END { exit !good }' "$output" || {
+    echo "FAIL $mode: no completed iterations with positive throughput" >&2
+    exit 1
+  }
+  net_after_a=$(cat /sys/class/net/{{ rdma_endpoints[0].veth }}/statistics/tx_packets)
+  net_after_b=$(cat /sys/class/net/{{ rdma_endpoints[1].veth }}/statistics/tx_packets)
+  after_a=$(cat /sys/class/infiniband/{{ rdma_endpoints[0].rxe_dev }}/ports/1/hw_counters/sent_pkts)
+  after_b=$(cat /sys/class/infiniband/{{ rdma_endpoints[1].rxe_dev }}/ports/1/hw_counters/sent_pkts)
+  if (( after_a <= before_a || after_b <= before_b || net_after_a <= net_before_a || net_after_b <= net_before_b )); then
+    echo "FAIL $mode: traffic did not increment both RDMA and veth transmit counters" >&2
+    exit 1
+  fi
+  echo "PASS $mode: completed work; both RDMA and veth transmit counters advanced"
+done

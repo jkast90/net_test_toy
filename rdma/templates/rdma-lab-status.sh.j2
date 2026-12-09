@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Show the state of the RDMA lab: modules, devices, links, containers.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+set -uo pipefail
+
+hdr() { printf '\n\033[1;36m─── %s ───\033[0m\n' "$*"; }
+
+hdr "kernel modules"
+lsmod | grep -E '^(rdma_rxe|rdma_ucm|ib_uverbs|ib_core)' || echo "rdma_rxe NOT loaded"
+
+hdr "rdma links"
+rdma link show 2>&1 || echo "  (none)"
+
+hdr "sysctls that RoCE-over-veth depends on"
+sysctl net.ipv4.conf.all.accept_local net.ipv4.conf.all.rp_filter 2>&1
+
+hdr "interfaces"
+{% for ep in rdma_endpoints %}
+ip -brief addr show {{ ep.veth }} 2>/dev/null || echo "  {{ ep.veth }}: missing"
+{% endfor %}
+
+hdr "impairment (tc qdisc)"
+{% for ep in rdma_endpoints %}
+printf '  %-16s %s\n' "{{ ep.veth }}" "$(tc qdisc show dev {{ ep.veth }} 2>/dev/null | head -1)"
+{% endfor %}
+
+hdr "containers"
+docker ps --filter "name=rdma-" --format 'table {% raw %}{{.Names}}\t{{.Status}}\t{{.Image}}{% endraw %}' 2>/dev/null \
+  || echo "docker unavailable"
+
+{% for ep in rdma_endpoints %}
+hdr "{{ ep.name }} ({{ ep.ip }}, {{ ep.rxe_dev }})"
+if docker inspect {{ ep.name }} >/dev/null 2>&1; then
+  docker exec {{ ep.name }} ibv_devinfo -d {{ ep.rxe_dev }} 2>&1 \
+    | grep -E 'hca_id|state:|active_mtu|link_layer' || echo "  cannot open device"
+else
+  echo "  not running"
+fi
+{% endfor %}

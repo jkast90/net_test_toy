@@ -30,3 +30,9 @@ yarn e2e           # starts `yarn dev` on port 3100 and runs the specs in Chromi
   the top and stay out of the default run.
 
 `yarn typecheck` checks the specs with `kast-config/tsconfig/e2e.json`; `yarn lint` lints them with the `e2e()` preset.
+
+- **rdma.spec.ts** uses fixture APIs and WebSockets to check the native RDMA page,
+  streamed benchmark results, offline errors, and local theme switching.
+  `RDMA_SCREENSHOTS=1 yarn e2e e2e/rdma.spec.ts` refreshes the two labeled PNGs in
+  `docs/images/` used by the READMEs. Live verbs validation is `rdma-lab-smoke`
+  on the Linux host; see [RDMA setup](../../../docs/rdma.md).

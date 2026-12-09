@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Read-only checks, run on the Linux host that will own the RDMA fabric.
+set -euo pipefail
+fail() { echo "RDMA unavailable: $*" >&2; exit 1; }
+[ "$(uname -s)" = Linux ] || fail "Linux with rdma_rxe is required (macOS needs a Linux VM)."
+for tool in docker rdma ip tc iptables; do
+  command -v "$tool" >/dev/null || fail "missing $tool; run make rdma-provision"
+done
+engine=${DOCKER_HOST:-$(docker context inspect --format '{% raw %}{{.Endpoints.docker.Host}}{% endraw %}')}
+case "$engine" in
+  unix://*) ;;
+  *) fail "use a local Docker socket; devices and containers must be on the same host" ;;
+esac
+docker info >/dev/null || fail "cannot reach the local Docker daemon"
+[ -d /sys/module/rdma_rxe ] || fail "rdma_rxe is not loaded"
+[ -c /dev/infiniband/rdma_cm ] || fail "rdma_ucm /dev/infiniband/rdma_cm is missing"
+[ "$(sysctl -n net.ipv4.conf.all.accept_local)" = 1 ] || fail "accept_local must be 1"
+[ "$(sysctl -n net.ipv4.conf.all.rp_filter)" = 0 ] || fail "rp_filter must be 0"
+{% if rdma_backend == 'containerlab' %}
+command -v containerlab >/dev/null || fail "containerlab {{ rdma_clab_version }} is required; run make lab-host"
+containerlab version | grep -Eq 'version:[[:space:]]*{{ rdma_clab_version | replace('.', '[.]') }}([[:space:]]|$)' || fail "containerlab must be {{ rdma_clab_version }}"
+{% endif %}
+echo "RDMA prerequisites ready; backend={{ rdma_backend }}, host network namespace."
+echo "Device-open and bounded verbs tests are still required to prove the data path."

@@ -1,134 +1,95 @@
 # Container Management API
 
-A standalone FastAPI microservice for managing Docker containers, networks, BGP daemons, hosts, and network topologies in the NetStream lab environment.
+FastAPI manages BGP daemons, hosts, networks, GRE/IPsec links and topology state
+in SQLite. It creates nodes through either the Docker SDK or containerlab and
+applies routing, BMP and NetFlow configuration after wiring is ready.
 
-## Overview
+## Source map
 
-This API provides comprehensive container lifecycle management for the NetStream platform, including:
+| Path | Responsibility |
+| --- | --- |
+| `core/container_api.py` | FastAPI application, lifecycle and route registration |
+| `core/container_manager.py` | Manager facade |
+| `routes/` | HTTP/WebSocket routes and request handling |
+| `managers/` | Daemons, hosts, networking, topology and configuration operations |
+| `backends/` | Docker implementation, containerlab renderer/runner and reconciliation |
+| `repositories/` and `core/database.py` | SQLite state and migrations |
+| `models/models.py` | Shared request models |
 
-- **BGP Daemon Management**: Create and manage GoBGP, FRR, and ExaBGP containers
-- **Host Management**: Create and manage host containers with network interfaces
-- **Network Management**: Manage Docker networks, IP addresses, and interface configurations
-- **GRE Tunnel Management**: Create and manage GRE tunnels between containers
-- **Topology Management**: Standup and teardown complete network topologies
-- **Synchronization**: Sync container state with database
+See [AGENTS.md](AGENTS.md) for development rules and
+[containerlab behavior](../docs/containerlab.md) for ownership and recovery.
 
-## Architecture
+## Running
 
-### Modular Design
+From the repository root, use `make up` after building the images. It creates the
+external management network and chooses containerlab on Linux, Docker elsewhere.
+`TOPOLOGY_BACKEND=docker make up` explicitly selects the Docker fallback.
+The manager is exposed at `http://localhost:5010` (container port 5000).
 
-The API follows a facade pattern with specialized manager modules:
+For a local Python development process, with Docker available:
 
-```
-api-container/
-├── container_api.py          # FastAPI endpoints
-├── container_manager.py      # Main facade
-├── database.py               # Database operations
-├── managers/                 # Specialized managers
-│   ├── daemon_manager.py    # BGP daemon operations
-│   ├── host_manager.py      # Host container operations
-│   ├── network_manager.py   # Network management
-│   ├── tunnel_manager.py    # GRE tunnel operations
-│   ├── topology_manager.py  # Topology lifecycle
-│   ├── sync_manager.py      # Docker-to-DB sync
-│   └── utils.py             # Utility functions
-└── main.py                  # Entry point
-```
-
-## API Endpoints
-
-### Daemon Management
-- `GET /daemons` - List all BGP daemons
-- `POST /daemons` - Create new BGP daemon
-- `DELETE /daemons/{name}` - Delete daemon
-- `POST /daemons/{name}/start` - Start daemon
-- `POST /daemons/{name}/stop` - Stop daemon
-
-### Host Management
-- `GET /hosts` - List all hosts
-- `POST /hosts` - Create new host
-- `DELETE /hosts/{name}` - Delete host
-- `POST /hosts/{name}/exec` - Execute command in host
-
-### Network Management
-- `GET /networks` - List all networks
-- `POST /networks` - Create network
-- `DELETE /networks/{name}` - Delete network
-- `POST /networks/connect` - Connect container to network
-- `POST /networks/disconnect` - Disconnect container from network
-
-### Tunnel Management
-- `GET /tunnels` - List all GRE tunnels
-- `POST /tunnels` - Create GRE tunnel
-- `DELETE /tunnels/{container}/{tunnel}` - Delete tunnel
-- `GET /tunnels/{container}/{tunnel}/state` - Get tunnel state
-- `POST /tunnels/{container}/{tunnel}/diagnose` - Diagnose tunnel
-- `POST /tunnels/{container}/{tunnel}/fix` - Auto-fix tunnel issues
-
-### Topology Management
-- `GET /topologies` - List topologies
-- `POST /topologies` - Create topology
-- `DELETE /topologies/{id}` - Delete topology
-- `POST /topologies/{id}/activate` - Activate topology
-- `POST /topology/standup` - Standup topology
-- `POST /topology/teardown` - Teardown topology
-
-## Running the API
-
-### With Docker Compose
-
-```bash
-docker-compose -f docker-compose.unified.yml up container-manager
+```sh
+python3 -m venv api-container/.venv
+api-container/.venv/bin/python -m pip install -r api-container/requirements.txt
+CONTAINER_DB_PATH="$PWD/api-container/container_manager.db" TOPOLOGY_BACKEND=docker \
+  api-container/.venv/bin/python -m uvicorn api-container.core.container_api:app \
+  --host 127.0.0.1 --port 5010 --reload
 ```
 
-The API will be available at `http://localhost:5010`
+Compose stores SQLite at `/app/data/container_manager.db` in the
+`container_manager_data` volume. `CONTAINER_DB_PATH` overrides that path.
 
-### Standalone
+## API entry points
 
-```bash
-pip install -r requirements.txt
-python main.py
-```
+The running application's `/docs` and `/openapi.json` are the complete contract;
+these are common entry points, not a second complete API specification.
 
-## Dependencies
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/info`, `/backends`, `/config` | Runtime/backend and discovery information |
+| GET | `/topologies` | Saved topologies |
+| POST / PATCH | `/topologies/{name}` | Create or edit a topology |
+| POST | `/topologies/{name}/activate` | Apply the topology; switches the active lab |
+| POST | `/topologies/{name}/stop` | Pause the topology, preserving its definition |
+| DELETE | `/topologies/{name}` | Tear down the lab, then delete its rows |
+| GET | `/topologies/{name}/details` | Topology state |
+| GET / POST | `/daemons`, `/hosts` | List or create nodes |
+| DELETE | `/daemons/{name}`, `/hosts/{name}` | Remove nodes and their definitions |
+| GET / POST | `/networks` | List or create networks |
+| POST | `/containers/{container_name}/networks/{network_name}/connect` | Attach a node |
+| POST | `/containers/{container_name}/networks/{network_name}/disconnect` | Detach a node |
+| GET / POST | `/containers/{container_name}/tunnels` | Low-level GRE tunnels |
+| GET | `/gre-tunnels` | GRE links for UI discovery |
+| GET / POST | `/topologies/{topology_name}/gre/links` | Topology GRE links |
+| GET / POST | `/topologies/{topology_name}/ipsec/links` | Topology IPsec links |
+| GET / POST | `/topologies/{topology_name}/bgp/sessions` | BGP sessions |
+| POST | `/daemons/{name}/configure-bmp` | Configure and remember a BMP target |
 
-- FastAPI - Web framework
-- Uvicorn - ASGI server
-- Docker SDK for Python - Container management
-- Pydantic - Data validation
-- aiohttp/httpx - HTTP client libraries
+Network membership, GRE/IPsec links and sessions have corresponding delete
+routes in the live OpenAPI contract. Request models live alongside their routes
+or in `models/models.py`; topology network creation uses query parameters.
 
-## Database
+## Lifecycle and recent fixes
 
-Uses SQLite database (`container_manager.db`) to store:
-- Daemon configurations
-- Host configurations
-- Network topologies
-- IP address allocations
-- Tunnel configurations
+Deleting an active topology first tears down its containers, networks and clab
+state. If teardown fails, the endpoint returns an error and keeps the definition
+for recovery. Deleting a daemon removes its running container too. Ordinary
+teardown/pause preserves the topology definition; permanent deletion removes it.
+Session deletion removes both stored peers and the daemon neighbor configuration.
 
-## Docker Socket Access
+Containerlab reconciles at startup and every 30 seconds. Re-created nodes receive
+addresses, BGP update-source, GRE, routes, remembered BMP targets and NetFlow
+configuration again; IPsec links are reapplied. NetFlow export uses short expiry
+and polling intervals, including tap exporters. The UI discovers daemons through
+each Container Manager's proxy rather than assuming browser access to node ports.
 
-The container requires access to the Docker socket to manage containers:
+[PARITY.md](../PARITY.md) records the dated live tests, reboot recovery and all
+eight UI workflow steps. The RDMA agent is separate: these topology operations
+do not create or delete its endpoints. See [RDMA](../docs/rdma.md).
 
-```yaml
-volumes:
-  - /var/run/docker.sock:/var/run/docker.sock
-```
+## Checks and access
 
-## Integration
-
-This API is designed to be consumed by:
-- NetStream UI (React frontend)
-- Other microservices in the NetStream platform
-- CLI tools and scripts
-
-## Development
-
-The API runs in development mode with hot-reload enabled for quick iteration.
-
-## Security Notes
-
-- This API requires Docker socket access and should be run in trusted environments
-- CORS is configured for development (allows all origins)
-- No authentication is currently implemented
+Run `./check.sh api-container` from the repository root for Ruff, strict mypy
+and pytest. The app needs Docker socket access and has no authentication;
+keep it on a trusted lab path. Development CORS is permissive. Compose uses
+source mounts and Uvicorn reload; local unit tests do not prove live networking.

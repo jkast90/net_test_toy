@@ -1,0 +1,20 @@
+# Containerlab owns the containers; rdma-lab-up owns the host RXE fabric.
+name: ntt_rdma
+prefix: ""
+topology:
+  defaults:
+    kind: linux
+    image: ntt-rdma:latest
+    image-pull-policy: never
+    network-mode: host
+    privileged: true
+    restart-policy: "no"
+    binds:
+      - /dev/infiniband:/dev/infiniband
+      - {{ rdma_root }}/src:/src
+    labels:
+      io.net-test-toy.rdma: owned
+  nodes:
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}: {}
+{% endfor %}

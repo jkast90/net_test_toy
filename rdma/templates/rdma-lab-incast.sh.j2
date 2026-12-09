@@ -1,0 +1,89 @@
+#!/usr/bin/env bash
+# Incast: every other endpoint sends to one receiver simultaneously.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-incast [receiver] [seconds]
+#
+# This is the pattern that breaks real fabrics: N senders converge on one
+# receiver, the switch buffer at the last hop fills, and something has to
+# give. On real RoCE the answer is PFC / DCQCN; SoftRoCE has neither, so
+# what you see here is the *shape* of the problem (aggregate bandwidth
+# divided among senders, growing latency) rather than a faithful model of
+# hardware congestion control.
+#
+# Compare the per-sender numbers against a single point-to-point run:
+#   rdma-lab-bench send
+set -euo pipefail
+
+rdma-lab-guard || exit 1
+
+RECEIVER=${1:-{{ rdma_endpoints[0].name }}}
+DURATION=${2:-10}
+
+dev_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}) echo {{ ep.rxe_dev }} ;;
+{% endfor %}
+  esac
+}
+ip_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}) echo {{ ep.ip }} ;;
+{% endfor %}
+  esac
+}
+
+ALL=({% for ep in rdma_endpoints %}{{ ep.name }} {% endfor %})
+SENDERS=()
+for e in "${ALL[@]}"; do
+  [ "$e" = "$RECEIVER" ] || SENDERS+=("$e")
+done
+
+RECV_DEV=$(dev_for "$RECEIVER")
+RECV_IP=$(ip_for "$RECEIVER")
+
+{% raw %}echo "==> incast: ${#SENDERS[@]} senders -> $RECEIVER ($RECV_IP), ${DURATION}s"
+echo{% endraw %}
+
+# One server instance per sender, each on its own port, so the sends are
+# genuinely concurrent rather than queued behind a single QP.
+PORT=18515
+declare -A SENDER_PORT
+for s in "${SENDERS[@]}"; do
+  SENDER_PORT[$s]=$PORT
+  docker exec -d "$RECEIVER" ib_send_bw -d "$RECV_DEV" -x 1 -p "$PORT" \
+    -D "$DURATION" --report_gbits
+  PORT=$((PORT + 1))
+done
+sleep 2
+
+# Fire all senders at once and collect their results.
+TMP=$(mktemp -d)
+for s in "${SENDERS[@]}"; do
+  (
+    docker exec "$s" ib_send_bw -d "$(dev_for "$s")" -x 1 \
+      -p "${SENDER_PORT[$s]}" -D "$DURATION" --report_gbits "$RECV_IP" \
+      > "$TMP/$s.log" 2>&1
+  ) &
+done
+wait
+
+printf '%-12s %14s %14s\n' "SENDER" "BW avg[Gb/s]" "MsgRate[Mpps]"
+TOTAL=0
+for s in "${SENDERS[@]}"; do
+  # perftest's summary line is the one starting with the message size.
+  line=$(grep -E '^\s*[0-9]+\s+[0-9]+\s+[0-9.]+\s+[0-9.]+' "$TMP/$s.log" | tail -1 || true)
+  bw=$(awk '{print $4}' <<<"$line")
+  mr=$(awk '{print $5}' <<<"$line")
+  printf '%-12s %14s %14s\n' "$s" "${bw:-—}" "${mr:-—}"
+  [ -n "${bw:-}" ] && TOTAL=$(awk -v t="$TOTAL" -v b="$bw" 'BEGIN{print t+b}')
+done
+printf '%-12s %14s\n' "TOTAL" "$TOTAL"
+echo
+echo "Compare with a single sender:  rdma-lab-bench send"
+
+docker exec "$RECEIVER" pkill -f '^([^ ]*/)?ib_(send|write|read|atomic)_(bw|lat) .* -p 18[0-9]{3}( |$)' 2>/dev/null || true
+rm -rf "$TMP"

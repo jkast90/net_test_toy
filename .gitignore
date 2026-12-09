@@ -32,3 +32,8 @@ ui-net-test-toy/ssl/ca/
 
 # Ansible collections the check and make lab-host install (ansible/requirements.yml)
 ansible/collections/
+
+# RDMA agent and verbs examples
+rdma/api/bin/
+rdma/files/src/rdma_pingpong
+rdma/files/src/rdma_write

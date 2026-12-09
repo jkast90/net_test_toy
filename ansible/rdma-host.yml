@@ -1,0 +1,189 @@
+---
+# Optional RDMA support on the existing Ubuntu lab host. Does not replace Docker,
+# start endpoints, or restart the network lab. See docs/rdma.md.
+- name: Provision the RDMA runtime
+  hosts: lab_host
+  vars:
+    rdma_backend: docker
+    rdma_clab_version: 0.83.0
+    rdma_endpoint_count: 4
+    rdma_letters: abcdefghijklmnopqrstuvwxyz
+    rdma_subnet: "10.55.0"
+    rdma_subnet_cidr: 24
+    rdma_bridge: rdma-br0
+    rdma_root: "{{ ansible_env.HOME }}/ntt-rdma"
+    rdma_api_address: "127.0.0.1:8080"
+    rdma_api_origins: "http://localhost:3000,http://127.0.0.1:3000"
+    rdma_install_api: false
+    rdma_api_binary: "{{ playbook_dir }}/../rdma/api/bin/rdma-lab-api"
+    ceos_image: "ceosimage:4.35.1F"
+    ceos_router: ceos-rtr
+    ceos_left_subnet: "10.60.1"
+    ceos_right_subnet: "10.60.2"
+    ceos_prefix_len: 24
+  tasks:
+    - name: Validate the supported host and settings
+      ansible.builtin.assert:
+        that:
+          - ansible_facts.system == 'Linux'
+          - ansible_facts.distribution == 'Ubuntu'
+          - rdma_backend in ['docker', 'containerlab']
+          - rdma_endpoint_count | int >= 2
+          - rdma_endpoint_count | int <= 26
+          - rdma_api_origins is match('^https?://[a-zA-Z0-9.:/-]+(,https?://[a-zA-Z0-9.:/-]+)*$')
+          - rdma_root is match('^/[a-zA-Z0-9_./-]+$')
+        fail_msg: RDMA requires Ubuntu, 2..26 endpoints, and a docker or containerlab backend.
+
+    - name: Check the existing Docker engine
+      become: true
+      ansible.builtin.command: docker info
+      changed_when: false
+
+    - name: Install SoftRoCE and host tools
+      become: true
+      ansible.builtin.apt:
+        name:
+          - "linux-modules-extra-{{ ansible_facts.kernel }}"
+          - rdma-core
+          - ibverbs-utils
+          - rdmacm-utils
+          - perftest
+          - iproute2
+          - iptables
+          - tcpdump
+          - jq
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Load RDMA modules
+      become: true
+      community.general.modprobe:
+        name: "{{ item }}"
+        state: present
+      loop: [rdma_rxe, rdma_ucm]
+
+    - name: Persist RDMA modules
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/modules-load.d/ntt-rdma.conf
+        content: |
+          rdma_rxe
+          rdma_ucm
+        mode: "0644"
+
+    - name: Permit local SoftRoCE traffic
+      become: true
+      ansible.posix.sysctl:
+        name: "{{ item.name }}"
+        value: "{{ item.value }}"
+        sysctl_file: /etc/sysctl.d/99-ntt-rdma.conf
+        state: present
+        reload: true
+      loop:
+        - {name: net.ipv4.conf.all.accept_local, value: "1"}
+        - {name: net.ipv4.conf.all.rp_filter, value: "0"}
+
+    - name: Generate endpoint identities
+      ansible.builtin.set_fact:
+        rdma_endpoints: >-
+          {{ rdma_endpoints | default([]) + [{
+            'name': 'rdma-' ~ rdma_letters[item],
+            'ip': rdma_subnet ~ '.' ~ (item + 1),
+            'veth': 'rxe-veth-' ~ rdma_letters[item],
+            'rxe_dev': 'rxe_' ~ rdma_letters[item]
+          }] }}
+      loop: "{{ range(rdma_endpoint_count | int) | list }}"
+
+    - name: Create RDMA payload directories
+      become: true
+      ansible.builtin.file:
+        path: "{{ rdma_root }}/{{ item }}"
+        state: directory
+        mode: "0755"
+      loop: [image, src]
+
+    - name: Install the endpoint build context
+      become: true
+      ansible.builtin.copy:
+        src: ../rdma/files/Dockerfile
+        dest: "{{ rdma_root }}/image/Dockerfile"
+        mode: "0644"
+
+    - name: Install the verbs examples
+      become: true
+      ansible.builtin.copy:
+        src: ../rdma/files/src/
+        dest: "{{ rdma_root }}/src/"
+        mode: "0644"
+
+    - name: Install RDMA helpers
+      become: true
+      ansible.builtin.template:
+        src: "{{ item }}"
+        dest: "/usr/local/bin/{{ item | basename | regex_replace('\\.sh\\.j2$', '') }}"
+        mode: "0755"
+      with_fileglob: ../rdma/templates/*.sh.j2
+
+    - name: Render the optional containerlab topology
+      become: true
+      ansible.builtin.template:
+        src: ../rdma/templates/rdma.clab.yml.j2
+        dest: "{{ rdma_root }}/rdma.clab.yml"
+        mode: "0644"
+
+    - name: Install the RDMA API binary
+      become: true
+      ansible.builtin.copy:
+        src: "{{ rdma_api_binary }}"
+        dest: /usr/local/bin/rdma-lab-api
+        mode: "0755"
+      when: rdma_install_api | bool
+      notify: Restart RDMA API
+
+    - name: Install the RDMA CLI binary
+      become: true
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../rdma/api/bin/rdma-lab"
+        dest: /usr/local/bin/rdma-lab
+        mode: "0755"
+      when: rdma_install_api | bool
+
+    - name: Install the RDMA API unit
+      become: true
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/ntt-rdma-api.service
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Net test toy RDMA API
+          After=docker.service snap.docker.dockerd.service
+          [Service]
+          Type=simple
+          User=root
+          ExecStart=/usr/local/bin/rdma-lab-api -addr {{ rdma_api_address }} \
+            -endpoints {{ rdma_endpoint_count }} -bridge {{ rdma_bridge }} -subnet {{ rdma_subnet }} \
+            -origins {{ rdma_api_origins }}
+          Restart=on-failure
+          RestartSec=3
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart RDMA API
+
+    - name: Enable the installed RDMA API
+      become: true
+      ansible.builtin.systemd_service:
+        name: ntt-rdma-api
+        daemon_reload: true
+        enabled: true
+        state: started
+      when: rdma_install_api | bool
+
+  handlers:
+    - name: Restart RDMA API
+      become: true
+      ansible.builtin.systemd_service:
+        name: ntt-rdma-api
+        daemon_reload: true
+        state: restarted
+      when: rdma_install_api | bool

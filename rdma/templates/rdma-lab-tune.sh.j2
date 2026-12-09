@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Sweep the tuning knobs that matter in real RDMA deployments.
+#
+# Managed by Ansible ({{ ansible_managed }}) — edit the template, not this file.
+#
+#   rdma-lab-tune qp        1, 2, 4, 8 queue pairs
+#   rdma-lab-tune size      message size sweep, 64B .. 1MB
+#   rdma-lab-tune depth     tx queue depth sweep
+#   rdma-lab-tune inline    with and without inline data
+#   rdma-lab-tune all
+#
+# What each knob does, and why production configs look the way they do:
+#
+#   -q  queue pairs. One QP is one ordered stream, and a single QP cannot
+#       saturate a fast link because completion processing serialises. Real
+#       deployments (NCCL, storage targets) open several per peer for
+#       exactly this reason.
+#
+#   -s  message size. RDMA has meaningful per-operation overhead, so small
+#       messages are dominated by it. The curve from 64B to 1MB shows where
+#       a workload stops being latency-bound and starts being
+#       bandwidth-bound — which is the number that decides whether batching
+#       is worth it.
+#
+#   -t  tx depth: how many work requests can be outstanding. Too shallow
+#       and the pipeline drains between completions; the knee in this curve
+#       is the bandwidth-delay product of the path.
+#
+#   -I  inline data. Small payloads can be written straight into the work
+#       request, skipping a DMA read of the buffer. Cuts small-message
+#       latency, costs nothing for large messages because it does not apply.
+set -uo pipefail
+
+rdma-lab-guard || exit 1
+
+SERVER=${SERVER:-{{ rdma_endpoints[0].name }}}
+CLIENT=${CLIENT:-{{ rdma_endpoints[1].name }}}
+
+dev_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}) echo {{ ep.rxe_dev }} ;;
+{% endfor %}
+  esac
+}
+ip_for() {
+  case "$1" in
+{% for ep in rdma_endpoints %}
+    {{ ep.name }}) echo {{ ep.ip }} ;;
+{% endfor %}
+  esac
+}
+
+SRV_DEV=$(dev_for "$SERVER"); CLI_DEV=$(dev_for "$CLIENT"); SRV_IP=$(ip_for "$SERVER")
+ALL=({% for ep in rdma_endpoints %}{{ ep.name }} {% endfor %})
+
+kill_stale() {
+  for e in "${ALL[@]}"; do
+    docker exec "$e" pkill -9 -f '^([^ ]*/)?ib_(send|write|read|atomic)_(bw|lat) .* -p 18[0-9]{3}( |$)' 2>/dev/null || true
+  done
+  sleep 1
+}
+
+# Run one ib_write_bw pair and echo just the average-bandwidth figure.
+run_one() {
+  kill_stale
+  docker exec -d "$SERVER" ib_write_bw -d "$SRV_DEV" -x 1 -p 18515 --report_gbits "$@" >/dev/null 2>&1
+  sleep 2
+  local out
+  out=$(docker exec "$CLIENT" ib_write_bw -d "$CLI_DEV" -x 1 -p 18515 --report_gbits "$@" "$SRV_IP" 2>/dev/null)
+  # The summary row starts with the message size; field 4 is average BW.
+  grep -E '^[[:space:]]*[0-9]+[[:space:]]+[0-9]+' <<<"$out" | tail -1 | awk '{print $4}'
+}
+
+sweep_qp() {
+  echo "==> queue pairs (-q), 64KB messages"
+  printf '%8s %14s\n' "QPs" "BW avg[Gb/s]"
+  for q in 1 2 4 8; do
+    printf '%8s %14s\n' "$q" "$(run_one -q "$q" -s 65536)"
+  done
+  echo
+  echo "More QPs means more parallelism in completion processing. The gain"
+  echo "flattens once the CPU, not the queue, is the bottleneck."
+}
+
+sweep_size() {
+  echo "==> message size (-s)"
+  printf '%10s %14s\n' "bytes" "BW avg[Gb/s]"
+  for s in 64 256 1024 4096 16384 65536 262144 1048576; do
+    printf '%10s %14s\n' "$s" "$(run_one -s "$s")"
+  done
+  echo
+  echo "Small messages are overhead-bound: the per-operation cost dominates."
+  echo "Where the curve flattens is where the link, not the CPU, is the limit."
+}
+
+sweep_depth() {
+  echo "==> tx queue depth (-t), 64KB messages"
+  printf '%8s %14s\n' "depth" "BW avg[Gb/s]"
+  for t in 1 2 8 32 128; do
+    printf '%8s %14s\n' "$t" "$(run_one -t "$t" -s 65536)"
+  done
+  echo
+  echo "Depth 1 means one operation in flight at a time — the pipeline drains"
+  echo "on every completion. The knee is roughly the bandwidth-delay product."
+}
+
+sweep_inline() {
+  echo "==> inline data (-I), small messages where it matters"
+  printf '%10s %14s %14s\n' "bytes" "no inline" "inline"
+  for s in 64 256; do
+    a=$(run_one -s "$s")
+    b=$(run_one -s "$s" -I "$s")
+    printf '%10s %14s %14s\n' "$s" "$a" "$b"
+  done
+  echo
+  echo "Inline copies the payload into the work request, avoiding a separate"
+  echo "DMA read of the buffer. Only applies below the device's inline limit."
+}
+
+case "${1:-all}" in
+  qp)     sweep_qp ;;
+  size)   sweep_size ;;
+  depth)  sweep_depth ;;
+  inline) sweep_inline ;;
+  all)
+    sweep_qp; echo; sweep_size; echo; sweep_depth; echo; sweep_inline ;;
+  *)
+    echo "usage: rdma-lab-tune {qp|size|depth|inline|all}" >&2
+    exit 1 ;;
+esac
+
+kill_stale
