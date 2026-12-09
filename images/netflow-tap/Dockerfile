@@ -1,6 +1,6 @@
 # NetFlow Tap Container
 # Runs pmacct (nfacctd in probe mode) to export NetFlow data
-FROM alpine:3.24
+FROM alpine:3.25
 
 # Install pmacct and networking tools
 # pmacct is a mature, well-tested NetFlow/sFlow/IPFIX tool
