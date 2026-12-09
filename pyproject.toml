@@ -9,7 +9,7 @@ description = "Unified BGP API for FRR and GoBGP routers"
 requires-python = ">=3.11"
 
 [tool.setuptools.packages.find]
-where = ["."]
+where = ["services"]
 include = ["api-routing*"]
 
 # ---------------------------------------------------------------------------
@@ -27,8 +27,8 @@ extend-exclude = [
     "**/*_pb2.py",           # generated protobuf code
     "**/*_pb2_grpc.py",
     "**/.venv",
-    "api-routing/PyGoBGP",   # vendored third-party library (Apache-2.0), kept as upstream wrote it
-    "ui-net-test-toy",       # the UI is TypeScript and has its own checks
+    "services/api-routing/PyGoBGP",   # vendored third-party library (Apache-2.0), kept as upstream wrote it
+    "ui",       # the UI is TypeScript and has its own checks
 ]
 
 [tool.ruff.lint]
@@ -49,14 +49,14 @@ extend-immutable-calls = [
 # These packages are deployed under their hyphenated directory names
 # (uvicorn api-container.core.container_api:app, python -m api-routing...),
 # which is not a valid module name by design.
-"api-container/**" = ["N999"]
-"api-monitoring/**" = ["N999"]
-"api-routing/**" = ["N999"]
+"services/api-container/**" = ["N999"]
+"services/api-monitoring/**" = ["N999"]
+"services/api-routing/**" = ["N999"]
 # Live test ids start with the parity-matrix row they prove (test_N6_..., test_C1_...), which are upper case.
-"api-container/tests/live/**" = ["N802"]
+"services/api-container/tests/live/**" = ["N802"]
 # The traceroute tool's API field is "maxHops": the UI sends it and
 # tool_runner reads it by that name, so the wire name cannot be renamed.
-"api-netknight/netknight/models.py" = ["N815"]
+"services/api-netknight/netknight/models.py" = ["N815"]
 
 [tool.mypy]
 python_version = "3.13"
@@ -70,7 +70,7 @@ pretty = false
 # --- api-routing ---
 [[tool.mypy.overrides]]
 # Imports that cannot resolve from the repo: pygobgp is the vendored library
-# (api-routing/PyGoBGP, not on PyPI, excluded from checks), netstream_common is
+# (services/api-routing/PyGoBGP, not on PyPI, excluded from checks), netstream_common is
 # an optional package the images do not install (the managers fall back to
 # object), and the flat names are what the standalone *_http_api scripts import
 # when their own directory is the working directory.
@@ -107,6 +107,8 @@ disallow_subclassing_any = false
 # --- end api-routing ---
 
 [tool.pytest.ini_options]
+# Preserve the deployed hyphenated package imports from the grouped source tree.
+pythonpath = ["services"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 # Zero warnings: a warning in a test run is a failure.

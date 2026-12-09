@@ -16,16 +16,16 @@ source .github/kast-config/check-lib.sh
 
 PY_DEPS='^(pyproject\.toml|requirements-dev\.txt|\.python-version)$'
 
-area ui '^(ui-net-test-toy/ui/|\.nvmrc$)'
-area api-container "^(api-container/|$PY_DEPS)"
-area api-monitoring "^(api-monitoring/|$PY_DEPS)"
-area netstream-common "^(netstream-common/|$PY_DEPS)"
-area netknight "^(api-netknight/netknight/|api-netknight/pyproject\.toml|api-netknight/tests/|$PY_DEPS)"
-area routing "^(api-routing/|docker_base/frr-unified/flowspec_enforcer\.py|configs/|$PY_DEPS)"
-area images '^(docker_base/|netflow-tap/|api-[a-z]+/([Dd]ockerfile|\.dockerignore|entrypoint\.sh)|docker-compose(\.containerlab)?\.yml|docker-bake\.hcl|\.hadolint\.yaml)'
+area ui '^(ui/|\.nvmrc$)'
+area api-container "^(services/api-container/|$PY_DEPS)"
+area api-monitoring "^(services/api-monitoring/|$PY_DEPS)"
+area netstream-common "^(packages/netstream-common/|$PY_DEPS)"
+area netknight "^(services/api-netknight/netknight/|services/api-netknight/pyproject\.toml|services/api-netknight/tests/|$PY_DEPS)"
+area routing "^(services/api-routing/|images/frr-unified/flowspec_enforcer\.py|configs/|$PY_DEPS)"
+area images '^(images/|services/api-[a-z]+/([Dd]ockerfile|\.dockerignore|entrypoint\.sh)|docker-compose(\.containerlab)?\.yml|docker-bake\.hcl|\.hadolint\.yaml)'
 area shell '^(scripts/|build\.sh|install-hooks\.sh|check\.sh|Makefile|\.github/(hooks|kast-config)/)'
 area ansible '^(ansible/|rdma/templates/)'
-area rdma '^(rdma/|ansible/rdma-host\.yml|ui-net-test-toy/ui/src/rdma/types\.gen\.ts)'
+area rdma '^(rdma/|ansible/rdma-host\.yml|ui/src/rdma/types\.gen\.ts)'
 
 fail() {
   echo "$1" >&2
@@ -78,7 +78,8 @@ py_lint() {
 py_mypy() {
   local dir=$1 alias tmp status=0
   shift
-  alias=${dir//-/_}
+  alias=${dir##*/}
+  alias=${alias//-/_}
   tmp=$(mktemp -d)
   # Only a directory that is itself the package (it has an __init__.py) needs
   # the alias; netknight and netstream-common hold their package inside.
@@ -97,64 +98,64 @@ py_test() {
 # Yarn 4 through corepack (the UI's packageManager field); never npm here.
 check_ui() {
   require yarn "corepack enable (Node 26 has no corepack: npm install -g corepack first)"
-  in_dir ui-net-test-toy/ui yarn install --immutable
-  in_dir ui-net-test-toy/ui yarn check
+  in_dir ui yarn install --immutable
+  in_dir ui yarn check
 }
 
 check_api_container() {
-  py_venv api-container -r api-container/requirements.txt
-  py_lint api-container
-  py_mypy api-container -p api_container
-  py_test api-container
+  py_venv services/api-container -r services/api-container/requirements.txt
+  py_lint services/api-container
+  py_mypy services/api-container -p api_container
+  py_test services/api-container
 }
 
 check_api_monitoring() {
-  py_venv api-monitoring -r api-monitoring/requirements.txt
-  py_lint api-monitoring
+  py_venv services/api-monitoring -r services/api-monitoring/requirements.txt
+  py_lint services/api-monitoring
   # Flat modules (run as `python3 main.py`): the service dir and the tests dir
   # are the import roots; __init__.py is a package marker with nothing to check.
-  MYPYPATH="$PWD/api-monitoring:$PWD/api-monitoring/tests" api-monitoring/.venv/bin/mypy --config-file pyproject.toml \
-    --cache-dir api-monitoring/.mypy_cache --explicit-package-bases \
-    api-monitoring/bmp_server.py api-monitoring/main.py api-monitoring/netflow_collector.py \
-    api-monitoring/unified_monitoring_api.py api-monitoring/tests
-  py_test api-monitoring
+  MYPYPATH="$PWD/services/api-monitoring:$PWD/services/api-monitoring/tests" services/api-monitoring/.venv/bin/mypy --config-file pyproject.toml \
+    --cache-dir services/api-monitoring/.mypy_cache --explicit-package-bases \
+    services/api-monitoring/bmp_server.py services/api-monitoring/main.py services/api-monitoring/netflow_collector.py \
+    services/api-monitoring/unified_monitoring_api.py services/api-monitoring/tests
+  py_test services/api-monitoring
 }
 
 check_netstream_common() {
-  py_venv netstream-common -e netstream-common
-  py_lint netstream-common
-  py_mypy netstream-common netstream-common/netstream_common netstream-common/tests
-  py_test netstream-common
+  py_venv packages/netstream-common -e packages/netstream-common
+  py_lint packages/netstream-common
+  py_mypy packages/netstream-common packages/netstream-common/netstream_common packages/netstream-common/tests
+  py_test packages/netstream-common
 }
 
 check_netknight() {
-  py_venv api-netknight -e api-netknight
-  py_lint api-netknight
-  py_mypy api-netknight -p netknight
-  py_test api-netknight
+  py_venv services/api-netknight -e services/api-netknight
+  py_lint services/api-netknight
+  py_mypy services/api-netknight -p netknight
+  py_test services/api-netknight
 }
 
 check_routing() {
-  py_venv api-routing -r api-routing/requirements.txt
-  py_lint api-routing
+  py_venv services/api-routing -r services/api-routing/requirements.txt
+  py_lint services/api-routing
   # flowspec_enforcer.py ships in the frr image but is checked with this venv.
-  api-routing/.venv/bin/ruff check --config pyproject.toml docker_base/frr-unified/flowspec_enforcer.py
-  api-routing/.venv/bin/ruff format --check --config pyproject.toml docker_base/frr-unified/flowspec_enforcer.py
+  services/api-routing/.venv/bin/ruff check --config pyproject.toml images/frr-unified/flowspec_enforcer.py
+  services/api-routing/.venv/bin/ruff format --check --config pyproject.toml images/frr-unified/flowspec_enforcer.py
   # The vendored PyGoBGP library is not ours to type; --exclude keeps mypy from walking into it.
-  py_mypy api-routing --exclude 'PyGoBGP/' -p api_routing
-  py_mypy api-routing docker_base/frr-unified/flowspec_enforcer.py
-  py_test api-routing
+  py_mypy services/api-routing --exclude 'PyGoBGP/' -p api_routing
+  py_mypy services/api-routing images/frr-unified/flowspec_enforcer.py
+  py_test services/api-routing
 }
 
 # Dockerfiles and shell scripts are tracked files, so git finds them all.
-dockerfiles() { git ls-files | grep -iE '(^|/)dockerfile$' | grep -v '^ui-net-test-toy/'; }
+dockerfiles() { git ls-files | grep -iE '(^|/)dockerfile$' | grep -v '^ui/'; }
 
 check_images() {
   require hadolint "brew install hadolint, or https://github.com/hadolint/hadolint/releases"
   require shellcheck "brew install shellcheck, or apt install shellcheck"
   require docker "https://docs.docker.com/get-docker/"
   dockerfiles | xargs hadolint
-  git ls-files 'docker_base/*.sh' 'netflow-tap/*.sh' 'api-netknight/*.sh' | xargs shellcheck -x
+  git ls-files 'images/*.sh' 'services/api-netknight/*.sh' | xargs shellcheck -x
   docker compose config -q
   docker compose -f docker-compose.yml -f docker-compose.containerlab.yml config -q
   docker buildx bake --print >/dev/null

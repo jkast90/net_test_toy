@@ -6,11 +6,11 @@ collector, and a React UI. Features and API documentation are in
 [README.md](README.md).
 
 The container manager builds the lab through a topology backend (`docker`, or `containerlab` on Linux hosts); read
-[api-container/AGENTS.md](api-container/AGENTS.md) and [docs/containerlab.md](docs/containerlab.md) before touching
-`api-container/`. The parity suite and its manual rows are in [backend parity record](docs/validation/backend-parity.md).
+[api-container/AGENTS.md](services/api-container/AGENTS.md) and [docs/containerlab.md](docs/containerlab.md) before touching
+`services/api-container/`. The parity suite and its manual rows are in [backend parity record](docs/validation/backend-parity.md).
 
-The UI is its own area: read [ui-net-test-toy/AGENTS.md](ui-net-test-toy/AGENTS.md)
-before touching `ui-net-test-toy/`. This file covers everything else.
+The UI is its own area: read [ui/AGENTS.md](ui/AGENTS.md)
+before touching `ui/`. This file covers everything else.
 
 ## Areas
 
@@ -21,12 +21,12 @@ skipped: a missing tool fails the check and says how to install it.
 
 | Area | What it checks |
 | --- | --- |
-| `ui` | `yarn install --immutable && yarn check` in `ui-net-test-toy/ui` |
-| `api-container` | the container manager (`api-container/`): ruff, mypy, pytest |
+| `ui` | `yarn install --immutable && yarn check` in `ui` |
+| `api-container` | the container manager (`services/api-container/`): ruff, mypy, pytest |
 | `api-monitoring` | the BMP server and NetFlow collector API: ruff, mypy, pytest |
 | `netstream-common` | the shared pydantic models library: ruff, mypy, pytest |
-| `netknight` | `api-netknight/` (the host-side test API): ruff, mypy, pytest |
-| `routing` | `api-routing/` (ExaBGP handlers, FRR/GoBGP managers and configs) and `flowspec_enforcer.py` |
+| `netknight` | `services/api-netknight/` (the host-side test API): ruff, mypy, pytest |
+| `routing` | `services/api-routing/` (ExaBGP handlers, FRR/GoBGP managers and configs) and `flowspec_enforcer.py` |
 | `images` | hadolint over every Dockerfile, shellcheck over the images' scripts, `docker compose config -q`, `docker buildx bake --print` |
 | `shell` | shellcheck over `scripts/`, `build.sh`, `check.sh`, the hook |
 | `rdma` | Go vet/race tests, generated UI types, both runtime templates and containerlab schema, endpoint Dockerfile |
@@ -39,7 +39,8 @@ Ruff (lint and format) and mypy (strict) are configured only in the root
 override there, never an inline `type: ignore`. Tooling pins are in
 `requirements-dev.txt`, each service's runtime pins in its `requirements.txt`
 (or `pyproject.toml`). The hyphenated directories (`api-container`,
-`api-routing`) are the deployed package names, so tests import them with
+`api-routing`) retain their deployed package names. Pytest adds `services/` to the import path,
+so tests import them with
 `importlib.import_module("api-container....")`.
 
 Hosts: `make lab-host` runs [ansible/lab-host.yml](ansible/lab-host.yml) against
@@ -50,7 +51,7 @@ the Linux lab host; the credentials come from the environment
 
 net_test_toy is public, so it uses no private packages, no private reusable
 workflows and no org runner. What it takes from the family's kast-config is
-copied into [.github/kast-config/](.github/kast-config/) (`check-lib.sh`,
+copied into [.github/kast-config/](.github/kast-config) (`check-lib.sh`,
 `format-staged`, and the hook in `.github/hooks/pre-commit`), each file with a
 two-line header naming its source, and the version is in
 `.github/kast-config/VERSION`. Update them with
@@ -69,8 +70,8 @@ never hand-edit them. Workflows in `.github/workflows/` are inline and run on
   pre-commit hook runs `./check.sh --staged`); no stash, branch switch or reset
   unless told; no AI attribution.
 - **No secrets.** The repo is public. `.gitignore` refuses keys, certificates
-  and `.env` files; `ui-net-test-toy/ssl/make-dev-certs.sh` writes local dev
-  certificates, and `ui-net-test-toy/ui/.env.example` shows the settings.
+  and `.env` files; `ui/ssl/make-dev-certs.sh` writes local dev
+  certificates, and `ui/.env.example` shows the settings.
 - Yarn 4 through corepack for the UI; never `npm install` there.
 - Nothing is deployed or built into images without the owner; `make setup` and
   `make up` need Docker and are not part of the checks.
@@ -78,7 +79,7 @@ never hand-edit them. Workflows in `.github/workflows/` are inline and run on
 ## Optional RDMA runtime
 
 `rdma/` owns the Linux Go agent/CLI, endpoint image, C examples and guarded host
-helpers. Its UI is `ui-net-test-toy/ui/src/rdma/`; the wire types are generated
+helpers. Its UI is `ui/src/rdma/`; the wire types are generated
 with `make rdma-types` and checked by `./check.sh rdma`. Read
 [docs/rdma.md](docs/rdma.md) before provisioning or running active experiments.
 `RDMA_BACKEND` is independent of the BGP `TOPOLOGY_BACKEND`; the manager database

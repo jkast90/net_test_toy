@@ -19,13 +19,13 @@ group "services" {
 
 # Base images
 target "python-base" {
-  context = "./docker_base/python-base"
+  context = "./images/python-base"
   dockerfile = "dockerfile"
   tags = ["python-base:latest"]
 }
 
 target "bullseye-base" {
-  context = "./docker_base/bullseye-base"
+  context = "./images/bullseye-base"
   dockerfile = "dockerfile"
   tags = ["bullseye-base:latest"]
 }
@@ -33,7 +33,7 @@ target "bullseye-base" {
 # Daemon images (depend on base images)
 target "gobgp-unified" {
   context = "."
-  dockerfile = "docker_base/gobgp-unified/dockerfile"
+  dockerfile = "images/gobgp-unified/dockerfile"
   tags = ["gobgp-unified:latest"]
   contexts = {
     python-base = "target:python-base"
@@ -42,7 +42,7 @@ target "gobgp-unified" {
 
 target "frr-unified" {
   context = "."
-  dockerfile = "docker_base/frr-unified/dockerfile"
+  dockerfile = "images/frr-unified/dockerfile"
   tags = ["frr-unified:latest"]
   contexts = {
     bullseye-base = "target:bullseye-base"
@@ -51,7 +51,7 @@ target "frr-unified" {
 
 target "exabgp-unified" {
   context = "."
-  dockerfile = "docker_base/exabgp-unified/dockerfile"
+  dockerfile = "images/exabgp-unified/dockerfile"
   tags = ["exabgp-unified:latest"]
   contexts = {
     python-base = "target:python-base"
@@ -60,7 +60,7 @@ target "exabgp-unified" {
 
 target "host-netknight" {
   context = "."
-  dockerfile = "docker_base/host-netknight/dockerfile"
+  dockerfile = "images/host-netknight/dockerfile"
   tags = ["host-netknight:latest"]
   contexts = {
     python-base = "target:python-base"
@@ -69,20 +69,20 @@ target "host-netknight" {
 
 # NetFlow tap: the sidecar that exports flows for a node's interface (a containerlab node or a Docker-run container)
 target "netflow-tap" {
-  context = "./netflow-tap"
+  context = "./images/netflow-tap"
   dockerfile = "Dockerfile"
   tags = ["netflow-tap:latest"]
 }
 
 # Service images
 target "container-manager" {
-  context = "./api-container"
+  context = "./services/api-container"
   dockerfile = "Dockerfile"
   tags = ["net_test_toy-container-manager:latest"]
 }
 
 target "monitoring" {
-  context = "./api-monitoring"
+  context = "./services/api-monitoring"
   dockerfile = "Dockerfile"
   tags = ["net_test_toy-monitoring:latest"]
 }

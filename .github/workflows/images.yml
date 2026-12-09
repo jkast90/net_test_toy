@@ -4,12 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "docker_base/**"
-      - "netflow-tap/**"
-      - "api-*/Dockerfile"
-      - "api-*/dockerfile"
-      - "api-*/.dockerignore"
-      - "api-*/entrypoint.sh"
+      - "images/**"
+      - "services/api-*/Dockerfile"
+      - "services/api-*/dockerfile"
+      - "services/api-*/.dockerignore"
+      - "services/api-*/entrypoint.sh"
       - "docker-compose.yml"
       - "docker-bake.hcl"
       - ".hadolint.yaml"
@@ -24,12 +23,11 @@ on:
       - ".github/workflows/images.yml"
   pull_request:
     paths:
-      - "docker_base/**"
-      - "netflow-tap/**"
-      - "api-*/Dockerfile"
-      - "api-*/dockerfile"
-      - "api-*/.dockerignore"
-      - "api-*/entrypoint.sh"
+      - "images/**"
+      - "services/api-*/Dockerfile"
+      - "services/api-*/dockerfile"
+      - "services/api-*/.dockerignore"
+      - "services/api-*/entrypoint.sh"
       - "docker-compose.yml"
       - "docker-bake.hcl"
       - ".hadolint.yaml"

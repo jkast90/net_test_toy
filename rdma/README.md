@@ -19,7 +19,7 @@ covers both backends, real cancellation cleanup and a 26-endpoint queued stop.
 | `files/` | Endpoint image and C verbs examples |
 | `tests/` | Template, shell, ownership, and pinned containerlab schema checks |
 | `../ansible/rdma-host.yml` | Optional provisioning on the existing lab host |
-| `../ui-net-test-toy/ui/src/rdma/` | Native React workspace, built by the main Yarn UI project |
+| `../ui/src/rdma/` | Native React workspace, built by the main Yarn UI project |
 
 Imported from `rdma_testing` at `b548ba9b327f2061efe269f687101fbb17626dc2`.
 The Go module path is retained to avoid changing every internal import; this

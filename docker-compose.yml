@@ -9,14 +9,14 @@ services:
   _python-base:
     image: python-base:latest
     build:
-      context: ./docker_base/python-base
+      context: ./images/python-base
       dockerfile: dockerfile
     command: ["true"]
 
   _bullseye-base:
     image: bullseye-base:latest
     build:
-      context: ./docker_base/bullseye-base
+      context: ./images/bullseye-base
       dockerfile: dockerfile
     command: ["true"]
 
@@ -29,7 +29,7 @@ services:
     image: frr-unified:latest
     build:
       context: .
-      dockerfile: docker_base/frr-unified/dockerfile
+      dockerfile: images/frr-unified/dockerfile
     depends_on:
       _bullseye-base:
         condition: service_completed_successfully
@@ -39,7 +39,7 @@ services:
     image: gobgp-unified:latest
     build:
       context: .
-      dockerfile: docker_base/gobgp-unified/dockerfile
+      dockerfile: images/gobgp-unified/dockerfile
     depends_on:
       _python-base:
         condition: service_completed_successfully
@@ -49,7 +49,7 @@ services:
     image: exabgp-unified:latest
     build:
       context: .
-      dockerfile: docker_base/exabgp-unified/dockerfile
+      dockerfile: images/exabgp-unified/dockerfile
     depends_on:
       _python-base:
         condition: service_completed_successfully
@@ -64,7 +64,7 @@ services:
     image: host-netknight:latest
     build:
       context: .
-      dockerfile: docker_base/host-netknight/dockerfile
+      dockerfile: images/host-netknight/dockerfile
     depends_on:
       _python-base:
         condition: service_completed_successfully
@@ -73,7 +73,7 @@ services:
   _netflow-tap:
     image: netflow-tap:latest
     build:
-      context: ./netflow-tap
+      context: ./images/netflow-tap
       dockerfile: Dockerfile
     command: ["true"]
 
@@ -81,7 +81,7 @@ services:
   # Monitoring API (Unified BMP + NetFlow)
   ##################################################
   monitoring:
-    build: ./api-monitoring
+    build: ./services/api-monitoring
     container_name: netstream-monitoring
     hostname: netstream-monitoring
     ports:
@@ -97,7 +97,7 @@ services:
       # NetFlow Collector
       - NETFLOW_PORT=2055
     volumes:
-      - ./api-monitoring:/app/api-monitoring
+      - ./services/api-monitoring:/app/api-monitoring
     command: >
       sh -c "
       pip3 install -q -r /app/api-monitoring/requirements.txt &&
@@ -113,13 +113,13 @@ services:
   # Container Management API
   ##################################################
   container-manager:
-    build: ./api-container
+    build: ./services/api-container
     container_name: container-manager
     hostname: container-manager
     ports:
       - "5010:5000"  # Container management API
     volumes:
-      - ./api-container:/app/api-container
+      - ./services/api-container:/app/api-container
       - container_manager_data:/app/data  # Persistent database storage
       - /var/run/docker.sock:/var/run/docker.sock  # Docker socket for container management
     environment:
@@ -142,13 +142,13 @@ services:
   ##################################################
   ui:
     build:
-      context: ./ui-net-test-toy/ui
+      context: ./ui
       dockerfile: Dockerfile.dev
     container_name: netstream-ui
     ports:
       - "3000:3000"
     volumes:
-      - ./ui-net-test-toy/ui:/app
+      - ./ui:/app
       - /app/node_modules  # Prevent overwriting node_modules
     extra_hosts:
       - "host.docker.internal:host-gateway"

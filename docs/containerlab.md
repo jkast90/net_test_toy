@@ -41,7 +41,7 @@ manager, after the nodes exist and are wired. The database, the REST surface and
 ## How a change reaches the lab
 
 1. The manager **renders the whole desired topology** from the database into
-   `<NTT_LABS_DIR>/ntt_<topology>/ntt_<topology>.clab.yml` (`api-container/backends/clab_render.py`). The file is
+   `<NTT_LABS_DIR>/ntt_<topology>/ntt_<topology>.clab.yml` (`services/api-container/backends/clab_render.py`). The file is
    deterministic: an unchanged database gives identical bytes, and the manager then does not call containerlab at all.
 2. It runs `containerlab deploy` against the running lab. Since containerlab 0.78 `deploy` **reconciles in place**: it
    adds and removes nodes and links, and recreates only nodes whose definition changed. Nodes you did not touch keep
@@ -151,7 +151,7 @@ wrapper in its `support/`, and the runner image. The labs directory lives under 
 Ubuntu's Docker is the snap, which can bind-mount only paths under home; `NTT_LABS_DIR` overrides it everywhere
 (the play, compose, the doctor, `make`), and it must be the same absolute path on the host, in the manager and in
 the runner. `make clab-doctor` reports what is missing. The version is pinned (0.83.0): `deploy`'s reconcile is
-young, so upgrade by changing the pin after the live suite passes (`api-container/tests/live`,
+young, so upgrade by changing the pin after the live suite passes (`services/api-container/tests/live`,
 [backend parity record](validation/backend-parity.md)).
 
 ## Operating it by hand

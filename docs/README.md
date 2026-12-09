@@ -15,15 +15,15 @@ Commands in these guides run from the repository root unless a guide says otherw
 
 | Area | Entry point |
 | --- | --- |
-| UI and static hosting | [UI README](../ui-net-test-toy/README.md) |
-| Container manager | [API, database, and backend setup](../api-container/README.md) |
-| Monitoring | [BMP and NetFlow API](../api-monitoring/README.md) |
-| Routing daemons | [FRR, GoBGP, and ExaBGP APIs](../api-routing/README.md) |
-| Host tools | [NetKnight API](../api-netknight/README.md) |
-| Shared Python contracts | [netstream-common](../netstream-common/README.md) |
+| UI and static hosting | [UI README](../ui/README.md) |
+| Container manager | [API, database, and backend setup](../services/api-container/README.md) |
+| Monitoring | [BMP and NetFlow API](../services/api-monitoring/README.md) |
+| Routing daemons | [FRR, GoBGP, and ExaBGP APIs](../services/api-routing/README.md) |
+| Host tools | [NetKnight API](../services/api-netknight/README.md) |
+| Shared Python contracts | [netstream-common](../packages/netstream-common/README.md) |
 | RDMA runtime | [Source layout](../rdma/README.md) |
 | Checks and contribution rules | [Working agreements](../AGENTS.md) |
-| Browser tests and README images | [Playwright guide](../ui-net-test-toy/ui/e2e/README.md) |
+| Browser tests and README images | [Playwright guide](../ui/e2e/README.md) |
 
 ## Validation records
 
@@ -33,20 +33,51 @@ record the earlier experiments that informed the backend design. These are dated
 evidence, not instructions to provision a current lab; use the operating guides above.
 RDMA's dated Linux validation remains next to its [verification instructions](rdma.md#verify-and-recover).
 
+## Repository layout
+
+```text
+ui/                         React app, browser tests, nginx configs, and SSL helper
+services/
+  api-container/            Topology persistence and orchestration
+  api-monitoring/           BMP and NetFlow collectors
+  api-routing/              FRR, GoBGP, and ExaBGP APIs
+  api-netknight/            Host test tools
+packages/netstream-common/ Shared Python models and interfaces
+images/                     Base, daemon, host, and NetFlow tap images
+rdma/                       Linux agent, endpoints, and fabric helpers
+ansible/                    Host provisioning
+scripts/                    Repository and lab maintenance helpers
+docs/                       Operating guides, screenshots, and validation records
+```
+
 ## Repository boundaries
 
-- `api-container/` owns topology persistence and orchestration. Its schema is
+- `services/api-container/` owns topology persistence and orchestration. Its schema is
   created in code; local SQLite files are runtime state, not source or fixtures.
   Compose keeps the database in the `container_manager_data` volume.
-- `api-routing/` runs inside routing nodes; `api-monitoring/` collects BMP and
-  NetFlow; `api-netknight/` runs tools inside test hosts.
-- `ui-net-test-toy/ui/` is the React app. Its sibling `ssl/` holds the certificate
+- `services/api-routing/` runs inside routing nodes; `services/api-monitoring/` collects BMP and
+  NetFlow; `services/api-netknight/` runs tools inside test hosts.
+- `ui/` is the React app. Its `ssl/` subdirectory holds the certificate
   helper. `rdma/` owns the separate Linux runtime used by the app's RDMA page.
-- `docker_base/`, `netflow-tap/`, Compose, and Bake define lab images and services.
+- `images/`, `images/netflow-tap/`, Compose, and Bake define lab images and services.
   `make build` owns image build ordering; `build.sh` delegates to it.
 - `scripts/` and `ansible/` contain host setup and maintenance helpers.
 - Generated protobuf files, RDMA wire types, vendored PyGoBGP, and copied
   `kast-config` tooling have separate owners. Follow their generation/sync paths.
 
-The hyphenated service directory names are also deployed package paths. Keep
-those paths stable when reorganizing internal modules.
+The service directories are grouped under `services/`, but their hyphenated
+package names and `/app/api-*` paths inside containers remain stable.
+
+## Updating an existing checkout
+
+After pulling the layout change, use `ui/` for Yarn commands and
+`services/api-*/` or `packages/netstream-common/` for Python environments.
+Recreate Python virtual environments at their new paths; their installed scripts
+and editable package references contain absolute paths. `./check.sh` creates the
+new environments when absent.
+
+Git moves source files only. Move any local `.env.local`, certificates, or SQLite
+files from the old directories to the corresponding new location before removing
+those old local directories. Compose's database volume, service names, published
+ports, and paths inside containers are unchanged. Restart/recreate the development
+stack when ready so its source bind mounts use the new checkout paths.

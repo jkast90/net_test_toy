@@ -5,7 +5,7 @@
 **/__pycache__/
 
 # PyGoBGP is a symlink to external repo (../../../PyGoBGP-v3)
-docker_base/gobgp-base/PyGoBGP
+images/gobgp-base/PyGoBGP
 
 # Dist
 **/*dist/**
@@ -17,11 +17,11 @@ docker_base/gobgp-base/PyGoBGP
 
 # Local certificates and environment files: this repo is public, so none is committed.
 # ssl/make-dev-certs.sh writes the first; copy ui/.env.example for the second.
-ui-net-test-toy/ssl/*.pem
-ui-net-test-toy/ssl/*.crt
-ui-net-test-toy/ssl/*.key
-ui-net-test-toy/ssl/*.csr
-ui-net-test-toy/ssl/ca/
+ui/ssl/*.pem
+ui/ssl/*.crt
+ui/ssl/*.key
+ui/ssl/*.csr
+ui/ssl/ca/
 .env.local
 .env.production
 

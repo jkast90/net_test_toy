@@ -2,7 +2,7 @@
 
 Experiments from the design's prototype list (P1 to P13), run by hand on the lab host (Ubuntu 24.04, Docker 29.10 from
 the `docker.io` package, containerlab 0.83.0 through the runner image) before the backend was written, and then
-repeated as the `live` tests in `api-container/tests/live/` (`test_prototypes.py`). Where a result changed the design,
+repeated as the `live` tests in `services/api-container/tests/live/` (`test_prototypes.py`). Where a result changed the design,
 the code says so.
 
 | # | Question | Result |

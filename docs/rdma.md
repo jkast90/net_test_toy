@@ -132,7 +132,7 @@ forward the agent's port:
 
 ```sh
 ssh -N -L 8080:127.0.0.1:8080 <lab-host>
-# In another terminal, from ui-net-test-toy/ui:
+# In another terminal, from ui:
 RDMA_API_URL=http://127.0.0.1:8080 yarn dev
 ```
 
@@ -307,7 +307,7 @@ by this run. BGP UI/reboot results remain the separate December 5 record in
 
 ## Screenshots and checks
 
-From `ui-net-test-toy/ui`:
+From `ui`:
 
 ```sh
 yarn e2e e2e/rdma.spec.ts

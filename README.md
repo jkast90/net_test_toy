@@ -30,7 +30,7 @@ The example below connects FRR edge routers and a GoBGP core with two test hosts
 
 *All gallery images use labeled documentation fixtures, including the test output.
 They are previews of the UI, not evidence of a live lab run. Click an image to
-view it at full size. [Regenerate the screenshots](ui-net-test-toy/ui/e2e/README.md#readme-screenshots).*
+view it at full size. [Regenerate the screenshots](ui/e2e/README.md#readme-screenshots).*
 
 ## RDMA workspace
 
@@ -282,7 +282,7 @@ ignored runtime state; a fresh checkout initializes its schema from code.
 ### UI Development
 
 ```bash
-cd ui-net-test-toy/ui
+cd ui
 corepack enable   # Node 26 has no corepack: npm install -g corepack first
 yarn install --immutable
 yarn dev
@@ -308,10 +308,10 @@ Ruff and mypy are configured in the root `pyproject.toml`. See [AGENTS.md](AGENT
 
 ```bash
 # Build a base image
-docker build -t python-base -f docker_base/python-base/dockerfile docker_base/python-base/
+docker build -t python-base -f images/python-base/dockerfile images/python-base/
 
 # Build a unified daemon image (from project root)
-docker build -t gobgp-unified -f docker_base/gobgp-unified/dockerfile .
+docker build -t gobgp-unified -f images/gobgp-unified/dockerfile .
 ```
 
 ## Troubleshooting

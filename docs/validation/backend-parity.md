@@ -4,9 +4,9 @@ Status of every row of the parity matrix (the design's section 1; the rows are e
 [docs/containerlab.md](../containerlab.md)) on the lab host, run on 2026-12-05 against a live stack:
 
 ```bash
-NTT_LIVE=1 NTT_BACKEND=docker       NTT_API=http://localhost:5010 pytest api-container/tests/live -k "not prototypes"
-NTT_LIVE=1 NTT_BACKEND=containerlab NTT_API=http://localhost:5010 pytest api-container/tests/live -k "not prototypes"
-NTT_LIVE=1 pytest api-container/tests/live/test_prototypes.py          # the backend on throwaway labs, no stack needed
+NTT_LIVE=1 NTT_BACKEND=docker       NTT_API=http://localhost:5010 pytest services/api-container/tests/live -k "not prototypes"
+NTT_LIVE=1 NTT_BACKEND=containerlab NTT_API=http://localhost:5010 pytest services/api-container/tests/live -k "not prototypes"
+NTT_LIVE=1 pytest services/api-container/tests/live/test_prototypes.py          # the backend on throwaway labs, no stack needed
 ```
 
 | Run | Result |
@@ -265,7 +265,7 @@ table 220 (F-1), and softflowd restarted with the short timeouts on re-created n
   172.31.60.2 on 'frr1'" at 19:40:06, and the tunnel session was Established about 4 s later (19:40:10), not 2 minutes.
 * **The tap's flows took up to five minutes**: pmacct ran with an ICMP timeout of 300 s and a TCP timeout of 3600 s.
   **Fixed** in 0b8d234: the tap writes `nfprobe_timeouts: tcp=60:tcp.rst=10:tcp.fin=10:udp=30:icmp=30:general=30:maxlife=60:expint=10`
-  (pmacct 1.7.8; overridable with `NFPROBE_TIMEOUTS`), from `netflow-tap/pmacctd-conf.sh`. The tap image has to be rebuilt
+  (pmacct 1.7.8; overridable with `NFPROBE_TIMEOUTS`), from `images/netflow-tap/pmacctd-conf.sh`. The tap image has to be rebuilt
   (`docker compose build _netflow-tap`). Live: 20 pings frr1 to frr2 ended at 19:41:10, the tap's two flows (20 packets
   each way, exporter 192.168.70.161) were in `/netflow/flows` at 19:41:44 (+34 s). A BGP session's TCP flow, reported
   every minute or so (the tap exports on the next packet after `maxlife`, the keepalives): 19:40:30, 19:42:00.
@@ -289,7 +289,7 @@ directories (`ntt_labfix`, `ntt_labcheck`, `ntt_parity`, `p1`, `p8`, `ntt_rbt`) 
 
 ## The UI against the live lab (2026-12-05)
 
-`ui-net-test-toy/ui/e2e/live-lab.spec.ts` (`LIVE_LAB=1 yarn e2e e2e/live-lab.spec.ts`, see `ui-net-test-toy/ui/e2e/README.md`)
+`ui/e2e/live-lab.spec.ts` (`LIVE_LAB=1 yarn e2e e2e/live-lab.spec.ts`, see `ui/e2e/README.md`)
 drives the real UI in Chromium against the lab on mini-pc through an ssh tunnel of :5010 and :5002: it creates topology
 `uitest`, deploys it, adds frr1, frr2 and a GoBGP daemon, a network, links and two BGP sessions, waits for four
 Established neighbors on the dashboard, configures BMP and sees three peers, sees NetFlow top talkers, creates two hosts

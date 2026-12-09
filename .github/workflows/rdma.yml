@@ -2,9 +2,9 @@ name: rdma
 on:
   push:
     branches: [main]
-    paths: ["rdma/**", "ansible/rdma-host.yml", "check.sh", ".github/workflows/rdma.yml", "ui-net-test-toy/ui/src/rdma/types.gen.ts"]
+    paths: ["rdma/**", "ansible/rdma-host.yml", "check.sh", ".github/workflows/rdma.yml", "ui/src/rdma/types.gen.ts"]
   pull_request:
-    paths: ["rdma/**", "ansible/rdma-host.yml", "check.sh", ".github/workflows/rdma.yml", "ui-net-test-toy/ui/src/rdma/types.gen.ts"]
+    paths: ["rdma/**", "ansible/rdma-host.yml", "check.sh", ".github/workflows/rdma.yml", "ui/src/rdma/types.gen.ts"]
 permissions:
   contents: read
 jobs:

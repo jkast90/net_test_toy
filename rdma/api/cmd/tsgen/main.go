@@ -1,4 +1,4 @@
-// Command tsgen generates ui-net-test-toy/ui/src/rdma/types.gen.ts from the Go wire structs.
+// Command tsgen generates ui/src/rdma/types.gen.ts from the Go wire structs.
 //
 //	go run ./cmd/tsgen            # write the file
 //	go run ./cmd/tsgen -check     # fail if the file is stale, write nothing
@@ -20,7 +20,7 @@ import (
 func main() {
 	var (
 		src   = flag.String("src", "internal/lab", "directory of Go wire types")
-		out   = flag.String("out", "../../ui-net-test-toy/ui/src/rdma/types.gen.ts", "TypeScript file to write")
+		out   = flag.String("out", "../../ui/src/rdma/types.gen.ts", "TypeScript file to write")
 		check = flag.Bool("check", false, "verify the file is up to date instead of writing it")
 	)
 	flag.Parse()

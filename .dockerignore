@@ -7,7 +7,7 @@
 **/.ruff_cache
 **/__pycache__
 **/tests
-ui-net-test-toy/ui/node_modules
+ui/node_modules
 
 # Runtime databases must not enter image build contexts.
 **/*.db

@@ -26,7 +26,7 @@ def portable_patterns(node):
     return node
 
 
-SCHEMA = portable_patterns(json.loads((ROOT / "api-container/tests/data/clab.schema.json").read_text()))
+SCHEMA = portable_patterns(json.loads((ROOT / "services/api-container/tests/data/clab.schema.json").read_text()))
 
 
 def context(backend, count):

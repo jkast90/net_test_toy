@@ -3,7 +3,7 @@
 // Everything here runs on the Linux host, where the rxe devices, the veth
 // pairs and the endpoint containers actually live. The types in this file
 // are the wire contract with the web UI; make rdma-types regenerates
-// ui-net-test-toy/ui/src/rdma/types.gen.ts.
+// ui/src/rdma/types.gen.ts.
 package lab
 
 // Health is a coarse rollup used for coloring nodes in the UI. Deriving it

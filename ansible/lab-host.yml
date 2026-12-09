@@ -307,16 +307,16 @@
 
     - name: Create the UI's .env.local from .env.example when absent
       ansible.builtin.copy:
-        src: "{{ lab_repo_dir }}/ui-net-test-toy/ui/.env.example"
-        dest: "{{ lab_repo_dir }}/ui-net-test-toy/ui/.env.local"
+        src: "{{ lab_repo_dir }}/ui/.env.example"
+        dest: "{{ lab_repo_dir }}/ui/.env.local"
         remote_src: true
         force: false
         mode: "0644"
 
     - name: Make the dev certificates for this host when none exist
-      ansible.builtin.command: "{{ lab_repo_dir }}/ui-net-test-toy/ssl/make-dev-certs.sh {{ ansible_facts['hostname'] }}"
+      ansible.builtin.command: "{{ lab_repo_dir }}/ui/ssl/make-dev-certs.sh {{ ansible_facts['hostname'] }}"
       args:
-        creates: "{{ lab_repo_dir }}/ui-net-test-toy/ssl/fullchain.pem"
+        creates: "{{ lab_repo_dir }}/ui/ssl/fullchain.pem"
 
     - name: Report the installed versions
       ansible.builtin.shell: |
