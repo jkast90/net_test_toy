@@ -73,6 +73,10 @@ async function shellFixtures(page: Page) {
 }
 
 async function screenshot(page: Page, filename: string) {
+  // Assert the surrounding chrome before every capture, including the first dark view.
+  const headerColor = filename.includes("-light") ? "rgb(255, 255, 255)" : "rgb(20, 26, 33)";
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCSS("background-color", headerColor);
+  await expect(page.locator("footer")).toHaveCSS("background-color", headerColor);
   if (process.env.RDMA_SCREENSHOTS !== "1") return;
   await page.evaluate(() => {
     document.getElementById("documentation-fixture-label")?.remove();
@@ -127,7 +131,7 @@ test("RDMA navigation, fabric and streamed benchmark results", async ({ page }) 
   await expect(page.getByRole("link", { name: "RDMA", exact: true })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Fabric", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".rdma-workspace").getByText("rdma-br0", { exact: true }).first()).toBeVisible();
-  await screenshot(page, "rdma-fabric.png");
+  await screenshot(page, "rdma-fabric-dark.png");
   await page.getByRole("tab", { name: "Benchmarks" }).click();
   await page.getByRole("button", { name: "Run benchmark", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Result · ib_send_bw" })).toBeVisible();
@@ -136,7 +140,7 @@ test("RDMA navigation, fabric and streamed benchmark results", async ({ page }) 
   await page.getByRole("tab", { name: "Impairment", exact: true }).click();
   await page.getByRole("tab", { name: "Benchmarks" }).click();
   await expect(page.getByRole("img", { name: "Bandwidth across the last 2 runs, in Gb/s" })).toBeVisible();
-  await screenshot(page, "rdma-benchmarks.png");
+  await screenshot(page, "rdma-benchmarks-dark.png");
   await page.getByRole("button", { name: "Toggle theme" }).click();
   await expect(page.locator(".rdma-workspace")).toHaveCSS("background-color", "rgb(242, 245, 248)");
   await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCSS(

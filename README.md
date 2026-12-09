@@ -40,9 +40,9 @@ mode with host-networked SoftRoCE devices. [Setup and verification](docs/rdma.md
 The header, menus, and workspace follow one light/dark preference;
 [both themes are pictured in the RDMA guide](docs/rdma.md#rdma-workspace).
 
-![RDMA fabric with four SoftRoCE endpoints](docs/images/rdma-fabric.png)
+![RDMA fabric with four SoftRoCE endpoints](docs/images/rdma-fabric-dark.png)
 
-![RDMA benchmark results and run comparison](docs/images/rdma-benchmarks.png)
+![RDMA benchmark results and run comparison](docs/images/rdma-benchmarks-dark.png)
 
 *Screenshots use labeled documentation fixtures; the displayed numbers are not
 measurements of a deployed lab.*

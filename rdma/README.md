@@ -4,7 +4,7 @@ SoftRoCE experiments are part of the main UI at **/rdma**: inspect a fabric,
 run SEND/WRITE/READ and latency benchmarks, compare runs, generate incast/load,
 apply impairment, and inspect counters, queue pairs, congestion, and tuning.
 
-![RDMA fabric](../docs/images/rdma-fabric.png)
+![RDMA fabric](../docs/images/rdma-fabric-dark.png)
 
 *Documentation fixture, not a live lab measurement.*
 

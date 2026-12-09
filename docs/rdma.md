@@ -11,9 +11,9 @@ It includes fabric inspection, two-sided and one-sided benchmarks, latency,
 incast, continuous load, impairment, hardware counters, queue-pair failures,
 ECN experiments, tuning, and the optional cEOS router view.
 
-![Fabric and endpoint controls](images/rdma-fabric.png)
+![Fabric and endpoint controls](images/rdma-fabric-dark.png)
 
-![Streaming benchmark output and comparison](images/rdma-benchmarks.png)
+![Streaming benchmark output and comparison](images/rdma-benchmarks-dark.png)
 
 <details>
 <summary>Light mode screenshots</summary>
