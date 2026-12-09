@@ -5,7 +5,7 @@
 
 NTT_BACKEND names the backend the stack runs (checked against GET /info) and selects the documented differences
 (restart policy, labels, environment). NTT_KEEP=1 leaves the lab running. Every test id starts with the id of its
-parity-matrix row (docs/containerlab.md, PARITY.md).
+parity-matrix row (docs/containerlab.md, docs/validation/backend-parity.md).
 """
 
 import os

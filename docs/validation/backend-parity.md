@@ -1,7 +1,7 @@
 # Parity of the two topology backends
 
 Status of every row of the parity matrix (the design's section 1; the rows are explained in
-[docs/containerlab.md](docs/containerlab.md)) on the lab host, run on 2026-12-05 against a live stack:
+[docs/containerlab.md](../containerlab.md)) on the lab host, run on 2026-12-05 against a live stack:
 
 ```bash
 NTT_LIVE=1 NTT_BACKEND=docker       NTT_API=http://localhost:5010 pytest api-container/tests/live -k "not prototypes"

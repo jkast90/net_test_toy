@@ -23,9 +23,9 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage      = "https://github.com/your-org/netknight"
-Source        = "https://github.com/your-org/netknight"
-Issues        = "https://github.com/your-org/netknight/issues"
+Homepage      = "https://github.com/jkast90/net_test_toy/tree/main/api-netknight"
+Source        = "https://github.com/jkast90/net_test_toy/tree/main/api-netknight"
+Issues        = "https://github.com/jkast90/net_test_toy/issues"
 
 # Optional dev / test extras (install with:  `pip install -e .[dev]`)
 [project.optional-dependencies]

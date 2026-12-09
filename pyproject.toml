@@ -14,10 +14,10 @@ include = ["api-routing*"]
 
 # ---------------------------------------------------------------------------
 # Python tooling. This file is the single source for ruff and mypy; every
-# service's check (./check.sh api-container, api-monitoring, api-routing,
+# service's check (./check.sh api-container, api-monitoring, routing,
 # netknight, netstream-common) passes it with --config. The Python version
-# is .python-version (3.13); the Docker images still run 3.11, so ruff
-# targets py311, the oldest interpreter the code has to run on.
+# is .python-version (3.13); the Docker images run 3.15. Ruff targets py311, the oldest interpreter
+# the Python packages declare support for.
 # ---------------------------------------------------------------------------
 
 [tool.ruff]
@@ -66,15 +66,6 @@ pretty = false
 # One section per module that is not yet typed far enough for strict mode.
 # Each carries a comment saying why and is listed in the PR/report; none is
 # an inline "type: ignore".
-
-# --- api-netknight ---
-[[tool.mypy.overrides]]
-# Dead module: nothing imports it, it needs the traffic_tester package (not in
-# this repo or on PyPI) and a TrafficTestArgs model that does not exist.
-module = ["netknight.traffic_test_manager"]
-ignore_errors = true
-ignore_missing_imports = true
-# --- end api-netknight ---
 
 # --- api-routing ---
 [[tool.mypy.overrides]]

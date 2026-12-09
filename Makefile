@@ -4,7 +4,7 @@
 # Auto-detect docker compose vs docker-compose
 COMPOSE_BIN := $(shell if docker compose version >/dev/null 2>&1; then echo "docker compose"; else echo "docker-compose"; fi)
 COMPOSE_FILE := docker-compose.yml
-# The topology backend: containerlab on Linux hosts (the parity suite passes on both backends, see PARITY.md), docker
+# The topology backend: containerlab on Linux hosts (the parity suite passes on both backends, see docs/validation/backend-parity.md), docker
 # elsewhere (containerlab needs a Linux kernel). `TOPOLOGY_BACKEND=docker make up` is the rollback.
 # containerlab adds the override that mounts the lab directory and selects the backend.
 TOPOLOGY_BACKEND ?= $(if $(filter Linux,$(shell uname -s)),containerlab,docker)
@@ -174,7 +174,7 @@ build:
 		docker buildx bake; \
 	else \
 		echo "BuildKit bake not available, falling back to sequential build..."; \
-		$(MAKE) build-images; \
+		$(MAKE) build-images && $(DOCKER_COMPOSE) build container-manager monitoring; \
 	fi
 
 build-base:

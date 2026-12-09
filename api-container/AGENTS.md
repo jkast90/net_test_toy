@@ -49,10 +49,4 @@ that only resolves when `core.container_api` is loaded first).
 `tests/live/` needs the lab host and is skipped everywhere else (`NTT_LIVE=1`): `test_prototypes.py` drives the real
 backend on a throwaway topology; `test_parity_core.py` and `test_external.py` run against a running stack and assert
 independent evidence (Docker inspect, exec inside nodes). Run the parity suite on `NTT_BACKEND=docker` first (that is the
-definition of parity), then on `containerlab`. See [PARITY.md](../PARITY.md).
-
-## Known broken code that is still here
-
-`api-netknight`'s `traffic_test_manager` is the only module under a `mypy` `ignore_errors` override (it is dead code
-that imports a package this repo does not have). The `attr-defined` overrides for this area were removed by fixing the
-code (tests: `tests/test_broken_paths.py`).
+definition of parity), then on `containerlab`. See [backend parity record](../docs/validation/backend-parity.md).

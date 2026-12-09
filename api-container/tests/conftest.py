@@ -49,7 +49,7 @@ def fake_from_env(*_args: Any, **_kwargs: Any) -> FakeDockerClient:
 
 @pytest.fixture(scope="session")
 def app_module(tmp_path_factory: pytest.TempPathFactory) -> Iterator[ModuleType]:
-    """Import the app with docker.from_env faked and CONTAINER_DB_PATH in a tmp dir (never the committed .db files)."""
+    """Import the app with docker.from_env faked and CONTAINER_DB_PATH in a tmp dir (never local runtime state)."""
     db_path: Path = tmp_path_factory.mktemp("db") / "container_manager.db"
     patcher = pytest.MonkeyPatch()
     patcher.setenv("CONTAINER_DB_PATH", str(db_path))

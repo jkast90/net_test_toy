@@ -5,9 +5,9 @@ yarn e2e:install   # the Chromium build, first time only
 yarn e2e           # starts `yarn dev` on port 3100 and runs the specs in Chromium
 ```
 
-- **smoke.spec.ts** runs against the dev server alone (no lab, no API): the navigation renders, pages navigate, an
-  unknown route shows the 404 page. The app logs failed requests to the container manager (`localhost:5010`) while no
-  lab is running; with the lab up (`make up` at the repo root) the console is clean.
+- **smoke.spec.ts** checks navigation, the NetFlow route, and the 404 page with
+  local API/WebSocket fixtures. It needs no lab and fails on browser warnings,
+  errors, or unexpected API calls.
 - **live-lab.spec.ts** drives the real UI against the running lab and is **skipped** unless `LIVE_LAB=1`. It creates
   topology `uitest`, deploys it, adds two FRR daemons, a GoBGP daemon and two hosts, a network, links and BGP sessions,
   waits for the sessions to show Established on the dashboard, looks at the BMP and NetFlow monitors, pings between
@@ -22,12 +22,6 @@ yarn e2e           # starts `yarn dev` on port 3100 and runs the specs in Chromi
   ```bash
   LIVE_LAB=1 yarn e2e e2e/live-lab.spec.ts
   ```
-
-- **auth, links, notes, search, workspace** (`*.spec.ts`) are **skipped** (`test.describe.skip`). They were written for
-  the app this UI was forked from (links, notes, workspaces, a Cognito redirect) and describe pages that do not exist
-  here. They typecheck and are kept for reference; replace them with specs for this app (topology builder, BMP,
-  NetFlow, testing) as the features need coverage. Specs that need the live lab (containers, daemons) must say so at
-  the top and stay out of the default run.
 
 `yarn typecheck` checks the specs with `kast-config/tsconfig/e2e.json`; `yarn lint` lints them with the `e2e()` preset.
 
@@ -57,3 +51,17 @@ tool views, plus RDMA Fabric and Benchmarks in dark and light themes. The root
 README embeds the BGP/tool gallery and dark RDMA views; the RDMA guide includes
 both themes. Review the images before committing them. These fixture screenshots
 do not replace the live lab tests or Linux RDMA validation.
+
+## Fixture ownership
+
+- `fixtures/lab.ts` provides the sample BGP topology and telemetry shared by the
+  smoke checks and documentation gallery.
+- `fixtures/test.ts` fails offline tests on unexpected browser console warnings/errors and
+  uncaught page errors. The unavailable-agent test asserts the exact browser 503
+  message from its deliberately failed request. Import its `test` and `expect` when adding an offline spec.
+- `rdma.spec.ts` owns the separate RDMA agent fixtures and streamed measurements.
+- `live-lab.spec.ts` uses real services and stricter request checks; it stays
+  opt-in because it creates and deletes a lab.
+
+Tests for the original fork's links, notes, workspaces, search, and authentication
+redirect were removed: those pages and flows are not part of this app.

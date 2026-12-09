@@ -37,3 +37,11 @@ ansible/collections/
 rdma/api/bin/
 rdma/files/src/rdma_pingpong
 rdma/files/src/rdma_write
+
+# Local SQLite runtime state; schemas are initialized by the services.
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

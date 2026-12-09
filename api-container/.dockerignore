@@ -4,6 +4,8 @@ __pycache__
 *.pyd
 .Python
 *.db
+*.db-*
+*.sqlite*
 *.log
 .git
 .gitignore

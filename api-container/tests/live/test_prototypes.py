@@ -1,6 +1,7 @@
 """Prototypes P1 to P13 of the design (DESIGN.md 4.2) as tests of the real backend: a temporary database, the real
 Docker daemon and the real runner container, on a throwaway topology. They need the lab host (NTT_LIVE=1) and its
-images (make build-images); they never touch the manager or its database. Findings: docs/clab-spike.md.
+images (make build-images); they never touch the manager or its database.
+Findings: docs/validation/containerlab-prototype.md.
 
     NTT_LIVE=1 NTT_LABS_DIR=$HOME/ntt-labs-proto pytest api-container/tests/live/test_prototypes.py
 """

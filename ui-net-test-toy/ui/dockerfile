@@ -1,18 +1,12 @@
 # Stage 1: Build the React app
 FROM node:26-alpine AS build
 
-# ENV http_proxy="http://proxy.scrubbingcenter.com:3128/"
-# ENV https_proxy="http://proxy.scrubbingcenter.com:3128/"
-
-
 WORKDIR /app
 
 COPY package.json yarn.lock .yarnrc.yml ./
-RUN corepack enable && yarn install --immutable
+RUN npm install -g corepack@0.29.4 && corepack enable && yarn install --immutable
 COPY . .
 RUN yarn build
-
-# RUN mkdir -p /app/dist/assets && cp -r /app/src/assets/* /app/dist/assets/
 
 # Stage 2: Serve with a lightweight static server
 FROM nginx:alpine
@@ -23,14 +17,10 @@ RUN rm -rf /usr/share/nginx/html/*
 # Copy build output
 COPY --from=build /app/dist /usr/share/nginx/html
 
-# Copy nginx configurations
+# HTTP is the default. For TLS, mount nginx.https.conf as default.conf
+# together with /etc/nginx/ssl/server.crt and server.key (see ../README.md).
 COPY nginx.http.conf /etc/nginx/conf.d/default.conf
-COPY nginx.https.conf /etc/nginx/conf.d/default.https.conf
-
-# Copy entrypoint script
-COPY docker-entrypoint.sh /docker-entrypoint.sh
-RUN chmod +x /docker-entrypoint.sh
 
 EXPOSE 80 443
-ENTRYPOINT ["/docker-entrypoint.sh"]
+# Keep the nginx base image's entrypoint.
 CMD ["nginx", "-g", "daemon off;"]

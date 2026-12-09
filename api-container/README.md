@@ -83,7 +83,7 @@ configuration again; IPsec links are reapplied. NetFlow export uses short expiry
 and polling intervals, including tap exporters. The UI discovers daemons through
 each Container Manager's proxy rather than assuming browser access to node ports.
 
-[PARITY.md](../PARITY.md) records the dated live tests, reboot recovery and all
+[backend parity record](../docs/validation/backend-parity.md) records the dated live tests, reboot recovery and all
 eight UI workflow steps. The RDMA agent is separate: these topology operations
 do not create or delete its endpoints. See [RDMA](../docs/rdma.md).
 

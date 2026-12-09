@@ -3,7 +3,7 @@ Runs containerlab. The manager is itself a container with no containerlab binary
 operation is a short-lived privileged container of the pinned ``ghcr.io/srl-labs/clab`` image, started through the
 Docker socket the manager already has (DESIGN.md 2.8, option R1).
 
-Findings from the lab host that shape the invocation (docs/clab-spike.md):
+Findings from the lab host that shape the invocation (docs/validation/containerlab-prototype.md):
   * the image has no entrypoint, so the command starts with ``containerlab``;
   * the lab directory is mounted at the same absolute path as on the host and in the manager, because bind sources in
     a topology file are host paths as the Docker daemon sees them;

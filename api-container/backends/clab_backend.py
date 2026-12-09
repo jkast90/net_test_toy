@@ -7,7 +7,8 @@ configuration path keep using the Docker SDK and the daemons' own APIs.
 
 How a change reaches the lab (DESIGN.md 2.4): the manager renders the complete desired topology from the database and
 runs ``containerlab deploy`` against the running lab, which since 0.78 reconciles in place (it adds and removes nodes
-and links and recreates only nodes whose tracked definition changed). Verified on the lab host (docs/clab-spike.md):
+and links and recreates only nodes whose tracked definition changed).
+Verified on the lab host (docs/validation/containerlab-prototype.md):
 unrelated nodes keep their container id and start time; ``labels`` and ``sysctls`` changes are not applied to an
 existing node; a vanished container is re-created with its links; an exited container makes ``deploy`` fail, so the
 manager removes exited lab containers before it applies.

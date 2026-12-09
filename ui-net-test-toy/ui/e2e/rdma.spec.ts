@@ -1,4 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import path from "node:path";
 import type { BenchResult, Fabric } from "../src/rdma/types";
 
@@ -96,11 +97,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("RDMA navigation, fabric and streamed benchmark results", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  page.on("console", (message) => {
-    if (["error", "warning"].includes(message.type())) errors.push(message.text());
-  });
   await page.route("**/api/rdma/fabric", (route) => route.fulfill({ json: fabric }));
   let runs = 0;
   await page.route("**/api/rdma/bench", async (route) => {
@@ -166,14 +162,20 @@ test("RDMA navigation, fabric and streamed benchmark results", async ({ page }) 
     "background-color",
     "rgb(10, 30, 60)",
   );
-  expect(errors).toEqual([]);
 });
 
-test("reports an unavailable RDMA agent", async ({ page }) => {
-  await page.route("**/api/rdma/fabric", (route) =>
-    route.fulfill({ status: 503, json: { error: "SoftRoCE host is offline" } }),
-  );
-  await page.goto("/rdma");
-  await expect(page.getByText(/Cannot reach the lab agent: SoftRoCE host is offline/)).toBeVisible();
-  await expect(page.getByRole("button", { name: "Run benchmark", exact: true })).toHaveCount(0);
+test.describe("agent unavailable", () => {
+  // Chromium reports this deliberately mocked HTTP failure. Assert that exact error;
+  // application errors, warnings, or extra failed requests must still fail the test.
+  test.use({
+    expectedConsoleErrors: ["Failed to load resource: the server responded with a status of 503 (Service Unavailable)"],
+  });
+  test("reports an unavailable RDMA agent", async ({ page }) => {
+    await page.route("**/api/rdma/fabric", (route) =>
+      route.fulfill({ status: 503, json: { error: "SoftRoCE host is offline" } }),
+    );
+    await page.goto("/rdma");
+    await expect(page.getByText(/Cannot reach the lab agent: SoftRoCE host is offline/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Run benchmark", exact: true })).toHaveCount(0);
+  });
 });

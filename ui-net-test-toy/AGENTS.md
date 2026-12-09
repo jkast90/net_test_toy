@@ -65,7 +65,7 @@ and `ui/kast-config/VERSION` holds the version.
   their components and hooks. `src/auth`: the Cognito sign-in path; `src/about`: the About page.
 - Pages load lazily from `src/App.tsx`, one chunk each; the libraries are a `vendor` chunk (`vite.config.ts`).
 - **Sign-in** is behind `DISABLE_AUTH` (`getAuthEnabled` in `src/_common/settings.ts`, from the container's
-  `window.RUNTIME_CONFIG`); the Cognito values come from `.env.local` or the runtime config
+  `window.RUNTIME_CONFIG` when supplied by the host); the Cognito values come from `.env.local` or that optional runtime config
   (`src/_common/deploymentConfig.ts`). `ProtectedRoute` gates a route when auth is on; no route uses it today.
 - Dev server on 3000; Playwright's own server on 3100.
 
@@ -73,8 +73,9 @@ and `ui/kast-config/VERSION` holds the version.
 
 `ui/src/rdma/` is the imported React workspace at `/rdma`. It uses the dedicated
 Linux Go agent, independently of the selected BGP topology. The browser calls
-`/api/rdma/*`; Vite/nginx forwards that prefix to the private `RDMA_API_URL`
-upstream as `/api/*`, preserving Origin. Configure the agent's exact trusted UI
+`/api/rdma/*`; Vite forwards that prefix to the private `RDMA_API_URL` upstream as `/api/*`.
+Static nginx uses the upstream in its selected configuration; see [hosting](README.md#static-nginx-hosting).
+Both preserve Origin. Configure the agent's exact trusted UI
 origins; see [RDMA setup](../docs/rdma.md).
 
 `types.gen.ts` is generated from Go wire structs by `make rdma-types`; do not edit

@@ -18,7 +18,7 @@ const GATEWAY = "10.79.1.1";
 const MANAGER = "http://localhost:5010";
 
 // Where a run of this spec finds a defect that is the manager's, not the UI's, the step is `test.fixme` with the
-// PARITY.md reference. None today.
+// docs/validation/backend-parity.md reference. None today.
 
 test.skip(!process.env.LIVE_LAB, "needs the live lab: LIVE_LAB=1 (see e2e/README.md)");
 test.describe.configure({ mode: "serial", timeout: 420_000 });
@@ -291,7 +291,7 @@ test("stop the topology, then bring it back", async ({}, testInfo) => {
   await shot(testInfo, "07-stopped-and-back");
 });
 
-// PARITY.md F-9: the manager answered 200 to DELETE of the active topology and left its daemons and hosts running
+// docs/validation/backend-parity.md F-9: the manager answered 200 to DELETE of the active topology and left its daemons and hosts running
 test("delete the running topology through the UI removes its nodes", async ({}, testInfo) => {
   await open("/topology");
   await page.getByRole("button", { name: "Topologies", exact: true }).click();

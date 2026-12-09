@@ -146,7 +146,7 @@ const stats: NetFlowStats = {
   last_update: time,
 };
 
-export async function galleryFixtures(page: Page) {
+export async function labFixtures(page: Page) {
   await page.addInitScript(() => {
     localStorage.setItem("hasSeenInstructions", "true");
     localStorage.setItem("theme", "routeherald-dark");

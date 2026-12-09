@@ -119,7 +119,7 @@ function AppWithPrompt() {
           <Route path="/auth" element={<Auth />} />
 
           <Route path="/bmp" element={<BMPMonitor />} />
-          <Route path="//netflow" element={<NetFlowMonitor />} />
+          <Route path="/netflow" element={<NetFlowMonitor />} />
           <Route path="/testing" element={<NetworkTesting />} />
           <Route path="/rdma" element={<RDMALab />} />
           <Route path="/dashboard" element={<Builder />} />

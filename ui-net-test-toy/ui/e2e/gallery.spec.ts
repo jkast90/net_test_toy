@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures/test";
 import path from "node:path";
-import { galleryFixtures } from "./fixtures/gallery";
+import { labFixtures } from "./fixtures/lab";
 
 // Representative fixture data only. This does not create containers or run network traffic.
 for (const [route, name, ready] of [
@@ -16,12 +16,7 @@ for (const [route, name, ready] of [
       height: name === "bgp-topology" || name === "network-testing" ? 900 : 1100,
     });
     await page.clock.setFixedTime(new Date("2026-12-08T12:00:10Z"));
-    const errors: string[] = [];
-    page.on("pageerror", (e) => errors.push(e.message));
-    page.on("console", (m) => {
-      if (["error", "warning"].includes(m.type())) errors.push(m.text());
-    });
-    const unhandled = await galleryFixtures(page);
+    const unhandled = await labFixtures(page);
     await page.goto(`http://localhost:3100${route}`);
     await expect(page.getByText(ready, { exact: false }).first()).toBeVisible();
     if (name === "bgp-topology") {
@@ -65,6 +60,5 @@ for (const [route, name, ready] of [
         animations: "disabled",
       });
     expect([...unhandled], "all API calls use deliberate fixtures").toEqual([]);
-    expect(errors, "browser console").toEqual([]);
   });
 }

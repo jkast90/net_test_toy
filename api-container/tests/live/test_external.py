@@ -4,7 +4,7 @@ The lab host's only uplink is Wi-Fi, where macvlan cannot work (one MAC per stat
 no ipvlan link type, so the manager creates the Docker ipvlan network and attaches nodes with `docker network connect`
 after each apply (docs/containerlab.md). The host cannot reach its own ipvlan children (a kernel rule, as with
 macvlan), so the tests check the interface from inside, reach it from a second child, and reachability from another
-LAN device is the manual row in PARITY.md (this row is observed from the owner's Mac).
+LAN device is the manual row in docs/validation/backend-parity.md (this row is observed from the owner's Mac).
 
     NTT_LAN_PARENT=wlp1s0 NTT_LAN_CIDR=192.168.50.0/24 NTT_LAN_GATEWAY=192.168.50.1 \
     NTT_LAN_IPS=192.168.50.245,192.168.50.246

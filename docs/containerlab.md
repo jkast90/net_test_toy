@@ -80,7 +80,7 @@ teardown error leaves the definition available for recovery. Deleting a daemon
 also removes its container; deleting BGP sessions removes stored peers and live
 neighbors. Pause/teardown still preserve definitions for later activation.
 The December 5 fixes and the eight-step live UI result are recorded in
-[PARITY.md](../PARITY.md#full-reboot-2026-12-05).
+[backend parity record](validation/backend-parity.md#full-reboot-2026-12-05).
 
 ### Surviving crashes and reboots
 
@@ -152,7 +152,7 @@ Ubuntu's Docker is the snap, which can bind-mount only paths under home; `NTT_LA
 (the play, compose, the doctor, `make`), and it must be the same absolute path on the host, in the manager and in
 the runner. `make clab-doctor` reports what is missing. The version is pinned (0.83.0): `deploy`'s reconcile is
 young, so upgrade by changing the pin after the live suite passes (`api-container/tests/live`,
-[PARITY.md](../PARITY.md)).
+[backend parity record](validation/backend-parity.md)).
 
 ## Operating it by hand
 

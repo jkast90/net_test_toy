@@ -303,7 +303,7 @@ this dated summary records the observed result. The browser screenshots still
 use labeled fixtures. Snap Docker provisioning, physical RNICs, multi-host RDMA,
 cEOS routing, congestion, chaos injection and tuning sweeps were not revalidated
 by this run. BGP UI/reboot results remain the separate December 5 record in
-[PARITY.md](../PARITY.md).
+[backend parity record](validation/backend-parity.md).
 
 ## Screenshots and checks
 

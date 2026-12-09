@@ -7,7 +7,7 @@ collector, and a React UI. Features and API documentation are in
 
 The container manager builds the lab through a topology backend (`docker`, or `containerlab` on Linux hosts); read
 [api-container/AGENTS.md](api-container/AGENTS.md) and [docs/containerlab.md](docs/containerlab.md) before touching
-`api-container/`. The parity suite and its manual rows are in [PARITY.md](PARITY.md).
+`api-container/`. The parity suite and its manual rows are in [backend parity record](docs/validation/backend-parity.md).
 
 The UI is its own area: read [ui-net-test-toy/AGENTS.md](ui-net-test-toy/AGENTS.md)
 before touching `ui-net-test-toy/`. This file covers everything else.

@@ -40,7 +40,7 @@ The host's Python checks use 3.13; deployed images currently use Python 3.15.
 
 The statistics route derives its values from the BMP server's state. The UI's
 monitor pages discover nodes through Container Manager proxies. Host reboot and
-short-timeout NetFlow export fixes are recorded in [PARITY.md](../PARITY.md);
+short-timeout NetFlow export fixes are recorded in [backend parity record](../docs/validation/backend-parity.md);
 this README does not claim a new live BGP validation run.
 
 The mounted applications expose their own OpenAPI documentation at `/bmp/docs`

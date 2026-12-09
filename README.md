@@ -140,7 +140,7 @@ TOPOLOGY_BACKEND=docker make up         # the Docker SDK backend; the default el
 ```
 
 How it works, the differences, the fallbacks and macOS: [docs/containerlab.md](docs/containerlab.md). Test status of each
-behaviour on each backend: [PARITY.md](PARITY.md).
+behaviour on each backend: [backend parity record](docs/validation/backend-parity.md).
 
 ## API Endpoints
 
@@ -242,7 +242,7 @@ curl -fsS -X POST "http://localhost:5010/topologies/mylab/activate"
 
 Wait for the daemon APIs and BGP adjacency to converge; the dashboard shows the
 neighbors. Containerlab also reconciles active definitions every 30 seconds.
-The [live parity record](PARITY.md) covers topology deletion, IPsec, BMP,
+The [live parity record](docs/validation/backend-parity.md) covers topology deletion, IPsec, BMP,
 NetFlow, reboot recovery and the eight-step UI workflow from December 5.
 
 ## External Networks (physical LAN)
@@ -270,6 +270,12 @@ ipvlan or macvlan children (a kernel rule); other LAN devices can. With the cont
 containerlab link and ipvlan is attached by the manager: see [docs/containerlab.md](docs/containerlab.md#external-networks-the-physical-lan).
 
 > Note: on macOS (Docker Desktop) use bridge networks instead.
+
+## Repository guide
+
+See the [documentation guide](docs/README.md) for component ownership, operating
+guides, browser tests, and dated validation records. Local SQLite databases are
+ignored runtime state; a fresh checkout initializes its schema from code.
 
 ## Development
 
@@ -357,4 +363,4 @@ docker network inspect <network-name>
 
 ## License
 
-MIT
+See [LICENSE](LICENSE) (GNU General Public License v3).

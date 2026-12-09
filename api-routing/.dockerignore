@@ -3,3 +3,8 @@
 .pytest_cache
 .ruff_cache
 tests
+
+# Runtime databases must not enter image build contexts.
+**/*.db
+**/*.db-*
+**/*.sqlite*
