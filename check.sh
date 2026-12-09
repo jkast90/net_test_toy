@@ -173,6 +173,10 @@ check_ansible() {
   # directory that ansible and ansible-lint both discover on their own (ansible-core
   # alone has no community.general or ansible.posix; --force, because a bundled copy
   # elsewhere makes galaxy say "nothing to do" and install nothing here).
+  # Named explicitly as well: on a fresh checkout (CI) galaxy warns that the -p path
+  # is not configured, and ansible-lint, which installs requirements.yml into its own
+  # cache, fails to load the modules until the collections are on the path.
+  export ANSIBLE_COLLECTIONS_PATH="$PWD/ansible/collections"
   [ -d ansible/collections/ansible_collections/community/general ] && [ -d ansible/collections/ansible_collections/ansible/posix ] ||
     ansible-galaxy collection install -r ansible/requirements.yml -p ansible/collections --force >/dev/null
   local playbook
