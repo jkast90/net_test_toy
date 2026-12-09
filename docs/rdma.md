@@ -1,5 +1,11 @@
 # RDMA workspace
 
+**net_test_toy is the maintained home for RDMA.** The standalone
+[rdma_testing repository](https://github.com/jkast90/rdma_testing) was retired on
+2026-12-08 and archived for historical reference. Use this guide for current setup
+and [net_test_toy issues](https://github.com/jkast90/net_test_toy/issues) for bugs
+and feature requests; future fixes are not backported to the standalone lab.
+
 The **RDMA** navigation item opens the imported SoftRoCE lab inside net_test_toy.
 It includes fabric inspection, two-sided and one-sided benchmarks, latency,
 incast, continuous load, impairment, hardware counters, queue-pair failures,

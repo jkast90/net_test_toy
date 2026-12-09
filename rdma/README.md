@@ -24,7 +24,10 @@ covers both backends, real cancellation cleanup and a 26-endpoint queued stop.
 Imported from `rdma_testing` at `b548ba9b327f2061efe269f687101fbb17626dc2`.
 The Go module path is retained to avoid changing every internal import; this
 checkout contains the implementation and does not fetch the sibling repository.
-The original checkout remains independent.
+**net_test_toy is the maintained home for RDMA.** The original
+[rdma_testing repository](https://github.com/jkast90/rdma_testing) is retired and
+archived as a historical snapshot. All RDMA development, fixes, documentation,
+and [issues](https://github.com/jkast90/net_test_toy/issues) belong here.
 
 From the repository root:
 
