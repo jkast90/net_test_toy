@@ -10,6 +10,7 @@
   padding: 0.75rem 1.25rem;
   background: var(--nav-bg);
   color: var(--text);
+  font-family: var(--font-sans, system-ui, sans-serif);
   box-shadow: 0 4px 10px var(--shadow-color);
 }
 
@@ -82,7 +83,7 @@ body.force-fixed-width .navbar {
 /* Navigation links */
 .link {
   text-decoration: none;
-  color: var(--accent-dark);
+  color: var(--link-color);
   font-weight: 500;
 }
 
@@ -117,7 +118,7 @@ body.force-fixed-width .navbar {
 .toggle {
   background: transparent;
   border: 1px solid var(--accent-dark);
-  color: var(--accent-dark);
+  color: var(--link-color);
   padding: 0.3rem 0.6rem;
   border-radius: 6px;
   cursor: pointer;
@@ -181,4 +182,20 @@ body.force-mobile-view .navbar {
   transform: translateX(-50%) !important;
   right: auto !important;
   width: 425px !important;
+}
+
+:global(body:has(.rdma-workspace)) .navbar {
+  min-height: 60px;
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+  font-size: 14px;
+}
+
+:global(body:has(.rdma-workspace)) .active::after {
+  box-shadow: none;
+}
+
+:global(body:has(.rdma-workspace)) .navbar :is(a, button, input):focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 4px;
 }

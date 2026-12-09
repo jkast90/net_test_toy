@@ -1,6 +1,7 @@
 import "./styles/theme.css";
 import "./styles/app.css";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { applyTheme, getCurrentTheme, getOppositeTheme, isDarkTheme } from "../_common/utils/themeManager";
 import type { RunState } from "./types";
 import { useFabric } from "./hooks/useFabric";
 import { Banner, StatusPill } from "./components/ui";
@@ -35,6 +36,11 @@ const TABS: { id: Tab; label: string }[] = [
 
 const IDLE: RunState = { running: false, senders: [], receiver: null };
 
+function subscribeTheme(onChange: () => void) {
+  window.addEventListener("themeChanged", onChange);
+  return () => window.removeEventListener("themeChanged", onChange);
+}
+
 export default function RDMALab() {
   const [tab, setTab] = useState<Tab>("fabric");
   const [activities, setActivities] = useState({ fabric: IDLE, bench: IDLE, tune: IDLE });
@@ -43,17 +49,15 @@ export default function RDMALab() {
   const setTuneRun = useCallback((state: RunState) => setActivities((prev) => ({ ...prev, tune: state })), []);
   const activeTab = (["fabric", "bench", "tune"] as const).find((key) => activities[key].running);
   const run = activeTab ? activities[activeTab] : IDLE;
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const appTheme = useSyncExternalStore(subscribeTheme, getCurrentTheme);
+  const theme = isDarkTheme(appTheme) ? "dark" : "light";
 
   // Polling pauses during a run: collecting state shells into every
   // container, which would contend with the benchmark being measured.
   const { fabric, error, loading, refresh } = useFabric(5000, run.running);
 
   const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark";
-      return next;
-    });
+    applyTheme(getOppositeTheme(getCurrentTheme()));
   }, []);
 
   const senders = useMemo(() => new Set(run.senders), [run.senders]);

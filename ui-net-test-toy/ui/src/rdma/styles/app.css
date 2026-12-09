@@ -139,9 +139,21 @@
     font: inherit;
     font-size: 13px;
     cursor: pointer;
+    text-transform: none;
+    letter-spacing: normal;
+    box-shadow: none;
     transition:
       background var(--transition),
       border-color var(--transition);
+  }
+
+  .btn::before {
+    content: none;
+  }
+
+  .btn:hover {
+    transform: none;
+    box-shadow: none;
   }
 
   .btn:hover:not(:disabled) {
@@ -156,14 +168,14 @@
   .btn-primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: #04161b;
+    color: var(--on-accent);
     font-weight: 600;
   }
 
   .btn-primary:hover:not(:disabled) {
     background: var(--accent-dim);
     border-color: var(--accent-dim);
-    color: #fff;
+    color: var(--on-accent);
   }
 
   .btn-danger {
@@ -198,6 +210,21 @@
     font: inherit;
     font-size: 13px;
     outline: none;
+  }
+
+  .input::placeholder {
+    color: var(--text-muted);
+    opacity: 1;
+  }
+
+  :is(button, a, input, select, [tabindex]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-sans);
+    text-shadow: none;
   }
 
   .select:focus,

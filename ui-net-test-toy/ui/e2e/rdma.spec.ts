@@ -40,6 +40,7 @@ const fabric: Fabric = {
 
 async function shellFixtures(page: Page) {
   await page.addInitScript(() => {
+    if (!localStorage.getItem("theme")) localStorage.setItem("theme", "routeherald-dark");
     localStorage.setItem("hasSeenInstructions", "true");
     localStorage.setItem(
       "netstream_container_managers",
@@ -138,6 +139,29 @@ test("RDMA navigation, fabric and streamed benchmark results", async ({ page }) 
   await screenshot(page, "rdma-benchmarks.png");
   await page.getByRole("button", { name: "Toggle theme" }).click();
   await expect(page.locator(".rdma-workspace")).toHaveCSS("background-color", "rgb(242, 245, 248)");
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(page.locator("footer")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await screenshot(page, "rdma-benchmarks-light.png");
+  await page.getByRole("tab", { name: "Fabric", exact: true }).click();
+  await screenshot(page, "rdma-fabric-light.png");
+  // Both theme controls update the same preference, including after a reload.
+  await page.reload();
+  await expect(page.locator(".rdma-workspace")).toHaveAttribute("data-theme", "light");
+  await page.getByRole("button", { name: "Change color theme", exact: true }).click();
+  await expect(page.locator(".rdma-workspace")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCSS(
+    "background-color",
+    "rgb(20, 26, 33)",
+  );
+  await page.getByRole("link", { name: "About", exact: true }).click();
+  await expect(page.locator(".rdma-workspace")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Main navigation" })).toHaveCSS(
+    "background-color",
+    "rgb(10, 30, 60)",
+  );
   expect(errors).toEqual([]);
 });
 

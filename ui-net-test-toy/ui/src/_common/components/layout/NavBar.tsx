@@ -17,7 +17,7 @@ export default function NavBar() {
   const { headerContent } = useNavBarHeader();
 
   return (
-    <nav className={styles.navbar}>
+    <nav className={styles.navbar} aria-label="Main navigation">
       <div className={styles.navLeft}>
         <Link to="/about" className={styles.logoLink} aria-label="About">
           <img src="/routeherald-logo.png" alt="Route Herald" className={styles.logo} />

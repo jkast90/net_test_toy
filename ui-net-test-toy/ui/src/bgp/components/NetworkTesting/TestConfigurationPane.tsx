@@ -241,7 +241,8 @@ export const TestConfigurationPane: React.FC<TestConfigurationPaneProps> = ({
           disabled={isRunning || !isConfigured}
           style={{
             flex: 1,
-            backgroundColor: isRunning ? "var(--border)" : "var(--success)",
+            backgroundColor: isRunning ? "var(--border)" : "var(--btn-primary-bg)",
+            color: "var(--btn-primary-text)",
             cursor: isRunning ? "not-allowed" : "pointer",
           }}
         >

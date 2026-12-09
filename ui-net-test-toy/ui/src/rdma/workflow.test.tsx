@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import RDMALab from "./App";
 import { FabricView } from "./views/FabricView";
 import { CountersView } from "./views/CountersView";
@@ -50,8 +50,12 @@ const result: BenchResult = {
   durationMs: 5000,
   startedAt: "2026-12-08T00:00:00Z",
 };
+beforeEach(() => {
+  localStorage.setItem("theme", "routeherald-dark");
+});
 afterEach(() => {
   cleanup();
+  localStorage.removeItem("theme");
   vi.resetAllMocks();
 });
 it("keeps the baseline after visiting impairment and returning", async () => {

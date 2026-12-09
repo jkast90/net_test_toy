@@ -11,11 +11,34 @@ A network simulation and BGP lab environment for building, testing, and visualiz
 - **RDMA Lab**: SoftRoCE fabric, SEND/WRITE/READ benchmarks, incast, impairment, counters, and tuning in the RDMA tab
 - **External Connectivity**: Put lab nodes on the physical LAN (ipvlan, which works over Wi-Fi, or macvlan on a wired NIC)
 
+## BGP topology and tools
+
+Build a topology with routing daemons, test hosts, networks, and BGP sessions.
+The example below connects FRR edge routers and a GoBGP core with two test hosts.
+
+![BGP topology builder with FRR, GoBGP, and test hosts](docs/images/bgp-topology.png)
+
+| Dashboard | BMP monitoring |
+| --- | --- |
+| ![Dashboard showing system health, BGP neighbors, and routes](docs/images/bgp-dashboard.png) | ![BMP route table and peer statistics](docs/images/bmp-monitor.png) |
+| Arrange status and routing panes into a custom dashboard. | Inspect received prefixes, next hops, AS paths, and peer statistics. |
+
+| NetFlow monitoring | Network testing |
+| --- | --- |
+| ![NetFlow traffic totals, protocol distribution, and top talkers](docs/images/netflow-monitor.png) | ![Network test configuration and streamed ping output](docs/images/network-testing.png) |
+| Explore traffic volume, protocol mix, and top talkers. | Run ping, iperf, curl, and hping from lab hosts; a sample ping is shown. |
+
+*All gallery images use labeled documentation fixtures, including the test output.
+They are previews of the UI, not evidence of a live lab run. Click an image to
+view it at full size. [Regenerate the screenshots](ui-net-test-toy/ui/e2e/README.md#readme-screenshots).*
+
 ## RDMA workspace
 
 Explore the fabric and run RDMA experiments directly from the **RDMA** tab.
 The optional Linux agent supports Docker endpoints and an experimental containerlab
 mode with host-networked SoftRoCE devices. [Setup and verification](docs/rdma.md).
+The header, menus, and workspace follow one light/dark preference;
+[both themes are pictured in the RDMA guide](docs/rdma.md#rdma-workspace).
 
 ![RDMA fabric with four SoftRoCE endpoints](docs/images/rdma-fabric.png)
 

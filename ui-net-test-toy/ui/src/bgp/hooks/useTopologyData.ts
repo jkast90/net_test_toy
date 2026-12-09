@@ -129,7 +129,7 @@ export const useTopologyData = (
         label: network.name,
         position,
         data: network,
-        color: "#90CAF9",
+        color: "#1565c0",
       });
     });
 

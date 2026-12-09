@@ -357,7 +357,7 @@ function FlowTag({ x, y, label, muted }: { x: number; y: number; label: string; 
         y={y - 1.5}
         fontSize={10}
         fontWeight={700}
-        fill={muted ? "var(--accent)" : "#04161b"}
+        fill={muted ? "var(--accent)" : "var(--on-accent)"}
         textAnchor="middle"
       >
         {label}

@@ -1,90 +1,133 @@
-@scope (.rdma-workspace) {
-  /* ═══════════════════════════════════════════════════════════════════════
-   RDMA Lab — design tokens
-   Dark by default; the light theme redefines only what must change.
-   ═══════════════════════════════════════════════════════════════════════ */
+/* One palette for the RDMA workspace and the surrounding app chrome.
+   Leaving the route restores the selected app palette without changing it. */
+:root:has(.rdma-workspace),
+.rdma-workspace {
+  --bg-app: #0b0f14;
+  --bg-panel: #141a21;
+  --bg-raised: #1b232c;
+  --bg-hover: #232d38;
+  --bg-inset: #0f141a;
 
-  :scope,
-  :scope[data-theme="dark"] {
-    --bg-app: #0b0f14;
-    --bg-panel: #141a21;
-    --bg-raised: #1b232c;
-    --bg-hover: #232d38;
-    --bg-inset: #0f141a;
+  --text-primary: #e4ecf2;
+  --text-secondary: #b1bfcb;
+  --text-muted: #93a3b1;
 
-    --text-primary: #e4ecf2;
-    --text-secondary: #93a3b1;
-    --text-muted: #5b6875;
+  --border: #222c36;
+  --border-strong: #657789;
 
-    --border: #222c36;
-    --border-strong: #33404d;
+  /* Accent — the fabric itself. Traffic and links read in this hue. */
+  --accent: #35c5e0;
+  --accent-dim: #49cde5;
+  --on-accent: #04161b;
+  --accent-glow: rgba(53, 197, 224, 0.16);
 
-    /* Accent — the fabric itself. Traffic and links read in this hue. */
-    --accent: #35c5e0;
-    --accent-dim: #1d7f93;
-    --accent-glow: rgba(53, 197, 224, 0.16);
+  /* Status. up/degraded/down map straight onto the agent's Health type. */
+  --up: #3ecf8e;
+  --up-bg: rgba(62, 207, 142, 0.12);
+  --degraded: #e0a23c;
+  --degraded-bg: rgba(224, 162, 60, 0.12);
+  --down: #ff8585;
+  --down-bg: rgba(239, 95, 95, 0.12);
 
-    /* Status. up/degraded/down map straight onto the agent's Health type. */
-    --up: #3ecf8e;
-    --up-bg: rgba(62, 207, 142, 0.12);
-    --degraded: #e0a23c;
-    --degraded-bg: rgba(224, 162, 60, 0.12);
-    --down: #ef5f5f;
-    --down-bg: rgba(239, 95, 95, 0.12);
-
-    /* One-sided verbs (write/read) are drawn apart from two-sided ones,
+  /* One-sided verbs (write/read) are drawn apart from two-sided ones,
      because "the remote CPU is not involved" is the point of the lab. */
-    --one-sided: #b47cf0;
-    --two-sided: #35c5e0;
+  --one-sided: #b47cf0;
+  --two-sided: #35c5e0;
 
-    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
-    --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.5);
-    --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
-    --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.5);
+  --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
+  --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
 
-    --radius: 10px;
-    --radius-sm: 6px;
-    --transition: 150ms ease;
-  }
+  --radius: 10px;
+  --radius-sm: 6px;
+  --transition: 150ms ease;
+}
 
-  :scope[data-theme="light"] {
-    --bg-app: #f2f5f8;
-    --bg-panel: #ffffff;
-    --bg-raised: #f7f9fb;
-    --bg-hover: #eaeff4;
-    --bg-inset: #eef2f6;
+:root[data-theme$="-light"]:has(.rdma-workspace),
+.rdma-workspace[data-theme="light"] {
+  --bg-app: #f2f5f8;
+  --bg-panel: #ffffff;
+  --bg-raised: #f7f9fb;
+  --bg-hover: #eaeff4;
+  --bg-inset: #eef2f6;
 
-    --text-primary: #14202b;
-    --text-secondary: #4d5f6f;
-    --text-muted: #8496a5;
+  --text-primary: #14202b;
+  --text-secondary: #4d5f6f;
+  --text-muted: #526474;
 
-    --border: #d9e2ea;
-    --border-strong: #b6c4d0;
+  --border: #d9e2ea;
+  --border-strong: #748696;
 
-    --accent: #0e7f96;
-    --accent-dim: #35c5e0;
-    --accent-glow: rgba(14, 127, 150, 0.12);
+  --accent: #086b80;
+  --accent-dim: #07596c;
+  --on-accent: #ffffff;
+  --accent-glow: rgba(14, 127, 150, 0.12);
 
-    --up: #17945f;
-    --up-bg: rgba(23, 148, 95, 0.1);
-    --degraded: #a86c12;
-    --degraded-bg: rgba(168, 108, 18, 0.1);
-    --down: #c33b3b;
-    --down-bg: rgba(195, 59, 59, 0.1);
+  --up: #107447;
+  --up-bg: rgba(23, 148, 95, 0.1);
+  --degraded: #855108;
+  --degraded-bg: rgba(168, 108, 18, 0.1);
+  --down: #b52e35;
+  --down-bg: rgba(195, 59, 59, 0.1);
 
-    --one-sided: #7b3fc4;
-    --two-sided: #0e7f96;
+  --one-sided: #7b3fc4;
+  --two-sided: #086b80;
 
-    --shadow-sm: 0 1px 3px rgba(16, 32, 48, 0.1);
-    --shadow-md: 0 6px 16px rgba(16, 32, 48, 0.12);
-  }
+  --shadow-sm: 0 1px 3px rgba(16, 32, 48, 0.1);
+  --shadow-md: 0 6px 16px rgba(16, 32, 48, 0.12);
+}
 
+:root:has(.rdma-workspace) {
+  color-scheme: dark;
+  --nav-bg: var(--bg-panel);
+  --background: var(--bg-app);
+  --card-bg: var(--bg-panel);
+  --surface-bg: var(--bg-raised);
+  --input-bg: var(--bg-inset);
+  --hover-bg: var(--bg-hover);
+  --text: var(--text-primary);
+  --text-light: var(--text-secondary);
+  --text-header: var(--text-primary);
+  --accent-dark: var(--accent);
+  --accent-light: var(--bg-hover);
+  --button: var(--bg-raised);
+  --border-color: var(--border-strong);
+  --link-color: var(--accent);
+  --link-hover: var(--accent-dim);
+  --shadow-color: rgb(0 0 0 / 20%);
+  --danger: var(--down);
+  --danger-bg: var(--down-bg);
+  --btn-primary-bg: var(--accent);
+  --btn-primary-hover: var(--accent-dim);
+  --btn-primary-text: var(--on-accent);
+  --btn-secondary-bg: var(--bg-raised);
+  --btn-secondary-hover: var(--bg-hover);
+  --btn-secondary-text: var(--text-primary);
+  --btn-secondary-border: var(--border-strong);
+}
+
+:root[data-theme$="-light"]:has(.rdma-workspace) {
+  color-scheme: light;
+}
+
+body:has(.rdma-workspace) {
+  background: var(--bg-app);
+  font-family: var(--font-sans);
+}
+
+body:has(.rdma-workspace)::before {
+  content: none;
+}
+
+@scope (.rdma-workspace) {
   * {
     box-sizing: border-box;
   }
 
   :scope {
-    height: calc(100dvh - 145px);
+    min-height: calc(100dvh - 60px);
+    padding-bottom: 72px;
     display: block;
   }
 

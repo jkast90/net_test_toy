@@ -32,7 +32,28 @@ yarn e2e           # starts `yarn dev` on port 3100 and runs the specs in Chromi
 `yarn typecheck` checks the specs with `kast-config/tsconfig/e2e.json`; `yarn lint` lints them with the `e2e()` preset.
 
 - **rdma.spec.ts** uses fixture APIs and WebSockets to check the native RDMA page,
-  streamed benchmark results, offline errors, and local theme switching.
-  `RDMA_SCREENSHOTS=1 yarn e2e e2e/rdma.spec.ts` refreshes the two labeled PNGs in
+  streamed benchmark results, offline errors, shared light/dark controls,
+  persistence across reloads, and restoration of the app palette on other routes.
+  `RDMA_SCREENSHOTS=1 yarn e2e e2e/rdma.spec.ts` refreshes the four labeled PNGs in
   `docs/images/` used by the READMEs. Live verbs validation is `rdma-lab-smoke`
   on the Linux host; see [RDMA setup](../../../docs/rdma.md).
+
+- **gallery.spec.ts** exercises the BGP topology, dashboard, BMP, NetFlow, and
+  network-testing views with sample API and WebSocket data. It checks for browser
+  errors and unexpected API calls; no containers are created and no traffic is
+  sent. The fixtures use a fixed browser clock so telemetry stays visible and
+  screenshot timestamps remain reproducible.
+
+## README screenshots
+
+From `ui-net-test-toy/ui`, regenerate the complete gallery with:
+
+```bash
+DOC_SCREENSHOTS=1 RDMA_SCREENSHOTS=1 yarn e2e e2e/gallery.spec.ts e2e/rdma.spec.ts
+```
+
+This writes nine labeled PNGs to the repository's `docs/images/`: five BGP and
+tool views, plus RDMA Fabric and Benchmarks in dark and light themes. The root
+README embeds the BGP/tool gallery and dark RDMA views; the RDMA guide includes
+both themes. Review the images before committing them. These fixture screenshots
+do not replace the live lab tests or Linux RDMA validation.

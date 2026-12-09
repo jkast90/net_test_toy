@@ -209,7 +209,7 @@
 
 .addBtn:hover {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent, white);
 }
 
 .addForm {
@@ -259,7 +259,7 @@
 
 .submitBtn {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent, white);
 }
 
 .submitBtn:hover {

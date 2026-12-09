@@ -15,8 +15,23 @@ ECN experiments, tuning, and the optional cEOS router view.
 
 ![Streaming benchmark output and comparison](images/rdma-benchmarks.png)
 
+<details>
+<summary>Light mode screenshots</summary>
+
+![Fabric and endpoint controls in light mode](images/rdma-fabric-light.png)
+
+![Streaming benchmark output and comparison in light mode](images/rdma-benchmarks-light.png)
+
+</details>
+
 These screenshots use **documentation fixtures**, labeled inside each image.
 The pictured rates illustrate the UI; they are not measurements of this host.
+
+The RDMA workspace, main navigation, footer, and menus share one light/dark
+preference. Either theme control updates the whole page, and the choice survives
+reloads. RDMA uses a slate/cyan palette; other routes retain the selected app
+palette. Labels, status colors, controls, and keyboard focus are tuned for both
+modes.
 
 ## Runtime boundary
 

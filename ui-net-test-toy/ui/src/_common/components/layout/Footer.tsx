@@ -277,21 +277,23 @@ export default function Footer({ onHelpClick }: FooterProps) {
           onMouseEnter={handleThemeDrawerMouseEnter}
           onMouseLeave={handleThemeDrawerMouseLeave}
         >
-          <div className={`${styles.themeDrawer} ${themeDrawerOpen ? styles.open : ""}`}>
+          <div className={`${styles.themeDrawer} ${themeDrawerOpen ? styles.open : ""}`} inert={!themeDrawerOpen}>
             <div className={styles.themeList}>
               {Object.entries(THEMES).map(([key, theme]) => (
-                <div
+                <button
+                  type="button"
                   key={key}
                   className={`${styles.themeItem} ${currentTheme === key ? styles.active : ""}`}
+                  aria-pressed={currentTheme === key}
                   onClick={() => handleThemeSelect(key as ThemeName)}
                 >
                   <span className={styles.themeName}>{theme.name}</span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
           <TooltipWrapper tooltip={`Theme: ${THEMES[currentTheme].name}`} direction="above">
-            <button className={buttonCss.button} onClick={cycleTheme}>
+            <button className={buttonCss.button} onClick={cycleTheme} aria-label="Change color theme">
               {currentTheme.includes("dark") ? "●" : "○"}
             </button>
           </TooltipWrapper>
