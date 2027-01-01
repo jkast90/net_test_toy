@@ -1,11 +1,11 @@
-fastapi==0.165.1
-uvicorn[standard]==0.55.0
+fastapi==0.170.3
+uvicorn[standard]==0.58.0
 pydantic==2.14.4
-grpcio==1.86.0
-protobuf==7.36.2
+grpcio==1.86.1
+protobuf==7.37.1
 httpx==0.29.0
 aiohttp==3.14.5
 requests==2.34.2
 docker==7.2.0
-opentelemetry-api==1.45.3
-python-multipart==0.0.34
+opentelemetry-api==1.46.2
+python-multipart==0.0.37
